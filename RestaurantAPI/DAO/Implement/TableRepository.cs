@@ -68,27 +68,39 @@ namespace RestaurantAPI.DAO.Implement
             string jsonData = JsonSerializer.Serialize(payload);
 
             string query = @"
+                DECLARE @Inserted TABLE (
+                    BanID INT,
+                    MaBan VARCHAR(10),
+                    TenBan NVARCHAR(50),
+                    SucChua INT,
+                    TrangThai NVARCHAR(30)
+                );
+
                 INSERT INTO BAN (MaBan, TenBan, SucChua, TrangThai)
-                OUTPUT
-                    INSERTED.BanID,
-                    INSERTED.MaBan,
-                    INSERTED.TenBan,
-                    INSERTED.SucChua,
-                    INSERTED.TrangThai
-                SELECT
-                    CASE
-                        WHEN j.MaBan IS NOT NULL THEN j.MaBan
-                        ELSE 'B' + FORMAT(NEXT VALUE FOR seq_MaBan, '00')
-                    END,
-                    j.TenBan,
-                    j.SucChua,
-                    N'Trống'
+                OUTPUT INSERTED.BanID, INSERTED.MaBan, INSERTED.TenBan, INSERTED.SucChua, INSERTED.TrangThai
+                INTO @Inserted
+                SELECT j.MaBan, j.TenBan, j.SucChua, N'Trống'
                 FROM OPENJSON(@JsonData)
                 WITH (
                     MaBan   VARCHAR(10)  '$.MaBan',
                     TenBan  NVARCHAR(50) '$.TenBan',
                     SucChua INT          '$.SucChua'
-                ) AS j;";
+                ) AS j
+                WHERE j.MaBan IS NOT NULL;
+
+                INSERT INTO BAN (MaBan, TenBan, SucChua, TrangThai)
+                OUTPUT INSERTED.BanID, INSERTED.MaBan, INSERTED.TenBan, INSERTED.SucChua, INSERTED.TrangThai
+                INTO @Inserted
+                SELECT 'B' + FORMAT(NEXT VALUE FOR seq_MaBan, '00'), j.TenBan, j.SucChua, N'Trống'
+                FROM OPENJSON(@JsonData)
+                WITH (
+                    MaBan   VARCHAR(10)  '$.MaBan',
+                    TenBan  NVARCHAR(50) '$.TenBan',
+                    SucChua INT          '$.SucChua'
+                ) AS j
+                WHERE j.MaBan IS NULL;
+
+                SELECT BanID, MaBan, TenBan, SucChua, TrangThai FROM @Inserted;";
 
             var inserted = await session.Connect.QueryAsync<TableDATA>(
                 query,

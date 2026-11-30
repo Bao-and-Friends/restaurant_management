@@ -22,4 +22,7 @@ public interface IApiService
     Task<ApiResponse> RegisterStaffAsync(RegisterAccountRequest request);
     Task<InsertTablesResponse> InsertTableAsync(AddTableRequest request);
     Task<InsertTablesResponse> InsertTablesAsync(List<AddTableRequest> requests);
+    Task<IEnumerable<DishCategoryDATA>> GetDishCategoriesAsync();
+    Task<InsertDishesResponse> InsertDishAsync(AddDishRequest request);
+    Task<InsertDishesResponse> InsertDishesAsync(List<AddDishRequest> requests);
 }

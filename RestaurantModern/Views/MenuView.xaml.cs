@@ -13,18 +13,26 @@ public partial class MenuView : UserControl
         InitializeComponent();
     }
 
-    private void AddDish_Click(object sender, RoutedEventArgs e)
+    private async void AddDish_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is MenuViewModel vm)
         {
-            var dlg = new DishModal
+            var dlg = new DishModal(vm.Categories)
             {
                 Owner = Window.GetWindow(this)
             };
 
-            if (dlg.ShowDialog() == true && dlg.ResultDish != null)
+            if (dlg.ShowDialog() == true && dlg.ResultRequest != null)
             {
-                vm.AddDish(dlg.ResultDish);
+                var res = await vm.AddDishAsync(dlg.ResultRequest);
+                if (res.IsSuccess)
+                {
+                    MessageBox.Show(res.Message ?? "Tạo món thành công!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    MessageBox.Show(res.Message ?? "Lỗi khi thêm món.", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
         }
     }
@@ -33,7 +41,7 @@ public partial class MenuView : UserControl
     {
         if (sender is Button btn && btn.Tag is MenuItemModel item && DataContext is MenuViewModel vm)
         {
-            var dlg = new DishModal(item)
+            var dlg = new DishModal(item, vm.Categories)
             {
                 Owner = Window.GetWindow(this)
             };

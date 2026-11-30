@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using RestaurantModern.Models;
 using RestaurantModern.Services;
 using RestaurantModern.ViewModels.Common;
+using RestaurantShared.DTOs;
+using RestaurantShared.Models.SQLData;
 
 namespace RestaurantModern.ViewModels;
 
@@ -20,6 +22,7 @@ public class MenuViewModel : ViewModelBase
     }
 
     public ObservableCollection<MenuItemModel> FilteredDishes { get; } = [];
+    public List<DishCategoryDATA> Categories { get; private set; } = [];
 
     public string SelectedCategory
     {
@@ -61,25 +64,51 @@ public class MenuViewModel : ViewModelBase
         ApplyFilter();
     }
 
+    public async Task<InsertDishesResponse> AddDishAsync(AddDishRequest request)
+    {
+        IsLoading = true;
+        try
+        {
+            var res = await _api.InsertDishAsync(request);
+            if (res.IsSuccess)
+            {
+                if (res.Dishes is { Count: > 0 })
+                {
+                    foreach (var created in res.Dishes)
+                    {
+                        _allDishes.Insert(0, MapToMenuItemModel(created));
+                    }
+                    ApplyFilter();
+                }
+                else
+                {
+                    await LoadMenuAsync();
+                }
+            }
+            return res;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
     public async Task LoadMenuAsync()
     {
         IsLoading = true;
         try
         {
-            var dishes = await _api.GetDishesAsync();
+            var dishesTask = _api.GetDishesAsync();
+            var categoriesTask = _api.GetDishCategoriesAsync();
+            await Task.WhenAll(dishesTask, categoriesTask);
+
+            Categories = (await categoriesTask).ToList();
+            var dishes = await dishesTask;
+
             _allDishes.Clear();
             foreach (var d in dishes)
             {
-                _allDishes.Add(new MenuItemModel
-                {
-                    MaMon = d.MaMon,
-                    TenMon = d.TenMon,
-                    DanhMuc = string.IsNullOrWhiteSpace(d.TenDanhMuc) ? "Món chính" : d.TenDanhMuc,
-                    DonGia = d.DonGia,
-                    DonViTinh = string.IsNullOrWhiteSpace(d.DonViTinh) ? "Đĩa" : d.DonViTinh,
-                    ConMon = !string.Equals(d.TrangThai, "Hết món", StringComparison.OrdinalIgnoreCase) && d.TrangThai != "0",
-                    Icon = ResolveCategoryIcon(d.TenDanhMuc)
-                });
+                _allDishes.Add(MapToMenuItemModel(d));
             }
             ApplyFilter();
         }
@@ -87,6 +116,20 @@ public class MenuViewModel : ViewModelBase
         {
             IsLoading = false;
         }
+    }
+
+    private static MenuItemModel MapToMenuItemModel(DishDATA d)
+    {
+        return new MenuItemModel
+        {
+            MaMon = d.MaMon,
+            TenMon = d.TenMon,
+            DanhMuc = string.IsNullOrWhiteSpace(d.TenDanhMuc) ? "Món chính" : d.TenDanhMuc,
+            DonGia = d.DonGia,
+            DonViTinh = string.IsNullOrWhiteSpace(d.DonViTinh) ? "Đĩa" : d.DonViTinh,
+            ConMon = !string.Equals(d.TrangThai, "Hết món", StringComparison.OrdinalIgnoreCase) && d.TrangThai != "0",
+            Icon = ResolveCategoryIcon(d.TenDanhMuc)
+        };
     }
 
     private static string ResolveCategoryIcon(string? category)

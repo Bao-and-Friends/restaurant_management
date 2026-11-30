@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RestaurantAPI.Common;
 using RestaurantAPI.Services.Interface;
+using RestaurantShared.DTOs;
 
 namespace RestaurantAPI.Controllers
 {
@@ -14,6 +16,36 @@ namespace RestaurantAPI.Controllers
         {
             var dishes = await dishService.GetAllDishesAsync();
             return Ok(dishes);
+        }
+
+        [Authorize(Roles = "Quản lý,Phục vụ")]
+        [HttpGet("categories")]
+        public async Task<IActionResult> GetCategories()
+        {
+            var categories = await dishService.GetCategoriesAsync();
+            return Ok(categories);
+        }
+
+        [Authorize(Roles = "Quản lý")]
+        [HttpPost("Insert-dish")]
+        public async Task<IActionResult> InsertDish([FromBody] AddDishRequest request)
+        {
+            var result = await dishService.InsertDishAsync(request);
+            return result.Match(
+                dish => Ok(new InsertDishesResponse(true, "Tạo món thành công!", [dish])),
+                errors => this.Problem(errors)
+            );
+        }
+
+        [Authorize(Roles = "Quản lý")]
+        [HttpPost("Insert-dishes")]
+        public async Task<IActionResult> InsertDishes([FromBody] List<AddDishRequest> requests)
+        {
+            var result = await dishService.InsertDishesAsync(requests);
+            return result.Match(
+                dishes => Ok(new InsertDishesResponse(true, $"Tạo {dishes.Count} món thành công!", dishes)),
+                errors => this.Problem(errors)
+            );
         }
     }
 }

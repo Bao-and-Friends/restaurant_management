@@ -33,8 +33,9 @@ DROP TABLE IF EXISTS CA_LAMVIEC;
 DROP TABLE IF EXISTS TAIKHOAN;
 DROP TABLE IF EXISTS NHANVIEN;
 
--- 8. Xóa sequence sinh mã nhân viên và mã bàn (nếu có)
+-- 8. Xóa sequence sinh mã nhân viên, mã bàn và mã món (nếu có)
 DROP SEQUENCE IF EXISTS seq_MaNV;
 DROP SEQUENCE IF EXISTS seq_MaBan;
+DROP SEQUENCE IF EXISTS seq_MaMon;
 
 PRINT N'>>> ĐÃ XÓA TOÀN BỘ CÁC BẢNG CŨ THÀNH CÔNG!';

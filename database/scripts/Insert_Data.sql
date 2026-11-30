@@ -49,6 +49,9 @@ VALUES
 ('M006', N'Bia Tiger Bạc', 25000, N'Lon', N'Bia Tiger lon 330ml', 4, N'Đang bán'),
 ('M007', N'Nước Suối Aquafina', 15000, N'Chai', N'Nước tinh khiết 500ml', 4, N'Đang bán');
 
+-- Đồng bộ sequence món ăn sau khi nạp dữ liệu mẫu
+ALTER SEQUENCE seq_MaMon RESTART WITH 8;
+
 -- 7. Thêm phương thức thanh toán
 INSERT INTO PHUONGTHUCTHANHTOAN (TenPTTT)
 VALUES 

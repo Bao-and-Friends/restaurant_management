@@ -277,6 +277,61 @@ public class ApiService : IApiService
     public Task<InsertTablesResponse> InsertTablesAsync(List<AddTableRequest> requests)
         => PostTablesAsync("api/table/Insert-tables", requests);
 
+    public async Task<IEnumerable<DishCategoryDATA>> GetDishCategoriesAsync()
+    {
+        try
+        {
+            var res = await _http.GetAsync("api/dish/categories");
+            var categories = await HandleResponse<List<DishCategoryDATA>>(res);
+            IsServerConnected = true;
+            return categories;
+        }
+        catch
+        {
+            IsServerConnected = false;
+            return [];
+        }
+    }
+
+    public Task<InsertDishesResponse> InsertDishAsync(AddDishRequest request)
+        => PostDishesAsync("api/dish/Insert-dish", request);
+
+    public Task<InsertDishesResponse> InsertDishesAsync(List<AddDishRequest> requests)
+        => PostDishesAsync("api/dish/Insert-dishes", requests);
+
+    private async Task<InsertDishesResponse> PostDishesAsync<TBody>(string endpoint, TBody body)
+    {
+        try
+        {
+            var res = await _http.PostAsJsonAsync(endpoint, body);
+            if (res.IsSuccessStatusCode)
+            {
+                var ok = await res.Content.ReadFromJsonAsync<InsertDishesResponse>(JsonOptions);
+                return ok ?? new InsertDishesResponse(true, "Tạo món thành công!");
+            }
+
+            if (res.StatusCode == HttpStatusCode.Unauthorized || res.StatusCode == HttpStatusCode.Forbidden)
+            {
+                var role = CurrentStaff?.VaiTro ?? "Nhân viên";
+                return new InsertDishesResponse(false, $"Từ chối quyền (401/403): Bạn đang đăng nhập vai trò '{role}'. Chỉ tài khoản 'Quản lý' mới có quyền thêm món ăn.");
+            }
+
+            var errMsg = await ExtractServerErrorMessage(res);
+            if (!string.IsNullOrWhiteSpace(errMsg))
+                return new InsertDishesResponse(false, errMsg);
+
+            return new InsertDishesResponse(false, $"Lỗi từ máy chủ (Mã: {(int)res.StatusCode})");
+        }
+        catch (HttpRequestException ex)
+        {
+            return new InsertDishesResponse(false, $"Không thể kết nối đến máy chủ: {ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            return new InsertDishesResponse(false, ex.Message);
+        }
+    }
+
     private async Task<InsertTablesResponse> PostTablesAsync<TBody>(string endpoint, TBody body)
     {
         try

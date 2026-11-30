@@ -40,9 +40,26 @@
             <!-- Form Body -->
             <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <!-- Tên món -->
-                    <TextBlock Text="Tên món ăn *" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                    <TextBox x:Name="TxtTenMon" Height="44" Margin="0,0,0,14" ToolTip="Ví dụ: Lẩu Thái Hải Sản"/>
+                    <!-- Tên món & Mã món -->
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Tên món ăn *" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                            <TextBox x:Name="TxtTenMon" Height="44" ToolTip="Ví dụ: Lẩu Thái Hải Sản"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Mã món (tùy chọn)" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                            <TextBox x:Name="TxtMaMon" Height="44" ToolTip="Để trống để tự sinh (M008...)"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="* Để trống mã món nếu muốn hệ thống tự động sinh số (M001, M002...)" 
+                               FontSize="11.5" Foreground="{StaticResource Brush.Text.Secondary}" Margin="0,0,0,14"/>
 
                     <!-- Danh mục & Đơn vị tính -->
                     <Grid Margin="0,0,0,14">
@@ -54,13 +71,7 @@
 
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Danh mục *" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                            <ComboBox x:Name="CmbDanhMuc" Height="44" SelectedIndex="0">
-                                <ComboBoxItem Content="Món chính"/>
-                                <ComboBoxItem Content="Lẩu &amp; Nướng"/>
-                                <ComboBoxItem Content="Hải sản"/>
-                                <ComboBoxItem Content="Khai vị"/>
-                                <ComboBoxItem Content="Đồ uống"/>
-                            </ComboBox>
+                            <ComboBox x:Name="CmbDanhMuc" Height="44" DisplayMemberPath="TenDanhMuc" SelectedValuePath="DanhMucID"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2">
