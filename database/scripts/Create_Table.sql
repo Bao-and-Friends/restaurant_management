@@ -1,5 +1,9 @@
--- 0. Sequence sinh mã nhân viên tự động (NV0001, NV0002, ...)
+-- 0. Sequence sinh mã nhân viên và mã bàn tự động
 CREATE SEQUENCE seq_MaNV
+    START WITH 1
+    INCREMENT BY 1;
+
+CREATE SEQUENCE seq_MaBan
     START WITH 1
     INCREMENT BY 1;
 

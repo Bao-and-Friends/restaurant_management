@@ -4,6 +4,5 @@
   </Folder>
   <Project Path="RestaurantAPI\RestaurantAPI.csproj" Id="56a9c689-c9fd-4d18-bad2-45f26e7f0545" />
   <Project Path="RestaurantShared\RestaurantShared.csproj" Id="2e729e49-1037-4962-8b3b-f2868c99244e" />
-  <Project Path="RestaurantClient\RestaurantClient.csproj" />
   <Project Path="RestaurantModern\RestaurantModern.csproj" />
 </Solution>

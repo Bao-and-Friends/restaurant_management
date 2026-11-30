@@ -270,4 +270,37 @@ public class ApiService : IApiService
             return new ApiResponse(false, $"Lỗi kết nối: {ex.Message}");
         }
     }
+
+    public async Task<ApiResponse> InsertTableAsync(AddTableRequest request)
+    {
+        try
+        {
+            var res = await _http.PostAsJsonAsync("api/table/Insert-table", request);
+            if (res.IsSuccessStatusCode)
+            {
+                var ok = await res.Content.ReadFromJsonAsync<ApiResponse>(JsonOptions);
+                return ok ?? new ApiResponse(true, "Tạo bàn thành công!");
+            }
+
+            if (res.StatusCode == HttpStatusCode.Unauthorized || res.StatusCode == HttpStatusCode.Forbidden)
+            {
+                var role = CurrentStaff?.VaiTro ?? "Nhân viên";
+                return new ApiResponse(false, $"Từ chối quyền (401/403): Bạn đang đăng nhập vai trò '{role}'. Cần đăng nhập tài khoản có quyền để tạo bàn.");
+            }
+
+            var errMsg = await ExtractServerErrorMessage(res);
+            if (!string.IsNullOrWhiteSpace(errMsg))
+                return new ApiResponse(false, errMsg);
+
+            return new ApiResponse(false, $"Lỗi từ máy chủ (Mã: {(int)res.StatusCode})");
+        }
+        catch (HttpRequestException ex)
+        {
+            return new ApiResponse(false, $"Không thể kết nối đến máy chủ: {ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            return new ApiResponse(false, ex.Message);
+        }
+    }
 }

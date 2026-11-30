@@ -27,6 +27,9 @@ VALUES
 ('B04', N'Bàn 04', 8, N'Trống'),
 ('VIP01', N'Phòng VIP 1', 12, N'Trống');
 
+-- Đồng bộ sequence bàn ăn sau khi nạp dữ liệu mẫu
+ALTER SEQUENCE seq_MaBan RESTART WITH 5;
+
 -- 5. Thêm danh mục món
 INSERT INTO DANHMUCMON (TenDanhMuc)
 VALUES 

@@ -1,5 +1,6 @@
 ﻿using Dapper;
 using RestaurantAPI.DAO.Interface;
+using RestaurantShared.DTOs;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantAPI.DAO.Implement
@@ -65,7 +66,6 @@ namespace RestaurantAPI.DAO.Implement
             return await session.Connect.QueryFirstOrDefaultAsync<StaffDATA>(query, new { MaNV = maNV.Trim() }, session.Transaction);
         }
 
-        private record InsertStaffResult(int NhanVienID, string MaNV);
 
         public async Task<(int Id, string MaNV)> InsertAsync(string hoTen, string gioiTinh, string vaiTro,
             DateTimeOffset? ngaySinh, string? sdt, string? diaChi)
@@ -87,7 +87,7 @@ namespace RestaurantAPI.DAO.Implement
                 DiaChi = diaChi?.Trim()
             };
 
-            var result = await session.Connect.QuerySingleAsync<InsertStaffResult>(query, param, session.Transaction);
+            var result = await session.Connect.QuerySingleAsync<InsertStaffResponse>(query, param, session.Transaction);
             return (result.NhanVienID, result.MaNV);
         }
     }

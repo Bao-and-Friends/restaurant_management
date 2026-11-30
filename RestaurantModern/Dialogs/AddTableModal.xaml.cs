@@ -35,10 +35,11 @@ public partial class AddTableModal : Window
         else if (sucChuaStr.StartsWith("10")) sucChua = 10;
 
         var khuVuc = (CmbKhuVuc.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Tầng 1";
+        var maBanInput = TxtMaBan.Text?.Trim();
 
         ResultTable = new TableItem
         {
-            MaBan = $"B{new Random().Next(20, 99)}",
+            MaBan = string.IsNullOrWhiteSpace(maBanInput) ? string.Empty : maBanInput,
             TenBan = TxtTenBan.Text.Trim(),
             SucChua = sucChua,
             KhuVuc = khuVuc,

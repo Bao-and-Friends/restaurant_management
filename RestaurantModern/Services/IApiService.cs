@@ -20,4 +20,5 @@ public interface IApiService
     Task<ApiResponse> VerifyOtpAsync(string username, string otp);
     Task<ApiResponse> ChangePasswordAsync(string username, string newPassword);
     Task<ApiResponse> RegisterStaffAsync(RegisterAccountRequest request);
+    Task<ApiResponse> InsertTableAsync(AddTableRequest request);
 }

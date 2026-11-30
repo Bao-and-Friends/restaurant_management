@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using RestaurantModern.Models;
 using RestaurantModern.Services;
 using RestaurantModern.ViewModels.Common;
+using RestaurantShared.DTOs;
 
 namespace RestaurantModern.ViewModels;
 
@@ -83,6 +84,29 @@ public class TableManagementViewModel : ViewModelBase
         _allTables.Add(table);
         UpdateCounts();
         ApplyFilters();
+    }
+
+    public async Task<ApiResponse> AddTableAsync(TableItem table)
+    {
+        IsLoading = true;
+        try
+        {
+            var req = new AddTableRequest(
+                table.TenBan,
+                table.SucChua,
+                string.IsNullOrWhiteSpace(table.MaBan) ? null : table.MaBan
+            );
+            var res = await _api.InsertTableAsync(req);
+            if (res.IsSuccess)
+            {
+                await LoadTablesAsync();
+            }
+            return res;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     public async Task LoadTablesAsync()
