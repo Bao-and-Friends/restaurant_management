@@ -154,12 +154,12 @@ public class ApiService : IApiService
         }
     }
 
-    public async Task<IEnumerable<OrderDATA>> GetDishesAsync()
+    public async Task<IEnumerable<DishDATA>> GetDishesAsync()
     {
         try
         {
-            var res = await _http.GetAsync("api/order");
-            var dishes = await HandleResponse<List<OrderDATA>>(res);
+            var res = await _http.GetAsync("api/dish");
+            var dishes = await HandleResponse<List<DishDATA>>(res);
             IsServerConnected = true;
             return dishes;
         }
@@ -271,36 +271,42 @@ public class ApiService : IApiService
         }
     }
 
-    public async Task<ApiResponse> InsertTableAsync(AddTableRequest request)
+    public Task<InsertTablesResponse> InsertTableAsync(AddTableRequest request)
+        => PostTablesAsync("api/table/Insert-table", request);
+
+    public Task<InsertTablesResponse> InsertTablesAsync(List<AddTableRequest> requests)
+        => PostTablesAsync("api/table/Insert-tables", requests);
+
+    private async Task<InsertTablesResponse> PostTablesAsync<TBody>(string endpoint, TBody body)
     {
         try
         {
-            var res = await _http.PostAsJsonAsync("api/table/Insert-table", request);
+            var res = await _http.PostAsJsonAsync(endpoint, body);
             if (res.IsSuccessStatusCode)
             {
-                var ok = await res.Content.ReadFromJsonAsync<ApiResponse>(JsonOptions);
-                return ok ?? new ApiResponse(true, "Tạo bàn thành công!");
+                var ok = await res.Content.ReadFromJsonAsync<InsertTablesResponse>(JsonOptions);
+                return ok ?? new InsertTablesResponse(true, "Tạo bàn thành công!");
             }
 
             if (res.StatusCode == HttpStatusCode.Unauthorized || res.StatusCode == HttpStatusCode.Forbidden)
             {
                 var role = CurrentStaff?.VaiTro ?? "Nhân viên";
-                return new ApiResponse(false, $"Từ chối quyền (401/403): Bạn đang đăng nhập vai trò '{role}'. Cần đăng nhập tài khoản có quyền để tạo bàn.");
+                return new InsertTablesResponse(false, $"Từ chối quyền (401/403): Bạn đang đăng nhập vai trò '{role}'. Cần đăng nhập tài khoản có quyền để tạo bàn.");
             }
 
             var errMsg = await ExtractServerErrorMessage(res);
             if (!string.IsNullOrWhiteSpace(errMsg))
-                return new ApiResponse(false, errMsg);
+                return new InsertTablesResponse(false, errMsg);
 
-            return new ApiResponse(false, $"Lỗi từ máy chủ (Mã: {(int)res.StatusCode})");
+            return new InsertTablesResponse(false, $"Lỗi từ máy chủ (Mã: {(int)res.StatusCode})");
         }
         catch (HttpRequestException ex)
         {
-            return new ApiResponse(false, $"Không thể kết nối đến máy chủ: {ex.Message}");
+            return new InsertTablesResponse(false, $"Không thể kết nối đến máy chủ: {ex.Message}");
         }
         catch (Exception ex)
         {
-            return new ApiResponse(false, ex.Message);
+            return new InsertTablesResponse(false, ex.Message);
         }
     }
 }

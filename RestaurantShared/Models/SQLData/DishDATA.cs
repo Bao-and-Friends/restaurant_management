@@ -1,8 +1,8 @@
-﻿namespace RestaurantShared.Models.SQLData
+namespace RestaurantShared.Models.SQLData
 {
-    public class OrderDATA
+    public class DishDATA
     {
-        public OrderDATA() { }
+        public DishDATA() { }
         public int MonID { get; set; }
         public string MaMon { get; set; } = string.Empty;
         public string TenMon { get; set; } = string.Empty;

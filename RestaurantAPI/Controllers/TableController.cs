@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantAPI.Common;
-using RestaurantAPI.Services;
 using RestaurantAPI.Services.Interface;
 using RestaurantShared.DTOs;
 
@@ -25,7 +24,18 @@ namespace RestaurantAPI.Controllers
         {
             var result = await tableService.InsertTableAsync(request);
             return result.Match(
-                _ => Ok(new ApiResponse(true, "Tạo bàn thành công!")),
+                table => Ok(new InsertTablesResponse(true, "Tạo bàn thành công!", [table])),
+                errors => this.Problem(errors)
+            );
+        }
+
+        [Authorize]
+        [HttpPost("Insert-tables")]
+        public async Task<IActionResult> InsertTables([FromBody] List<AddTableRequest> requests)
+        {
+            var result = await tableService.InsertTablesAsync(requests);
+            return result.Match(
+                tables => Ok(new InsertTablesResponse(true, $"Tạo {tables.Count} bàn thành công!", tables)),
                 errors => this.Problem(errors)
             );
         }

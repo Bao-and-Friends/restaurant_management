@@ -1,5 +1,4 @@
-﻿using ErrorOr;
-using RestaurantShared.DTOs;
+﻿using RestaurantShared.DTOs;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantAPI.DAO.Interface
@@ -7,8 +6,9 @@ namespace RestaurantAPI.DAO.Interface
     public interface ITableRepository
     {
         Task<IEnumerable<TableDATA>> GetAllTablesAsync();
-        Task<bool> AddTable(AddTableRequest request);
-        Task<bool> ExistsByMaBanAsync(string maBan);
-        Task<bool> ExistsByTenBanAsync(string tenBan);
+        Task<(List<string> ExistingTenBans, List<string> ExistingMaBans)> GetExistingConflictsAsync(
+            IReadOnlyList<string> tenBans,
+            IReadOnlyList<string> maBans);
+        Task<List<TableDATA>> AddTablesAsync(IReadOnlyList<AddTableRequest> requests);
     }
 }

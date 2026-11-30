@@ -1,14 +1,12 @@
-﻿using Dapper;
+using Dapper;
 using RestaurantAPI.DAO.Interface;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantAPI.DAO.Implement
 {
-    public class OrderRepository(DbSession _session) : IOrderRepository
+    public class DishRepository(DbSession session) : IDishRepository
     {
-        private readonly DbSession session = _session;
-
-        public async Task<IEnumerable<OrderDATA>> GetAllOrdersAsync()
+        public async Task<IEnumerable<DishDATA>> GetAllDishesAsync()
         {
             string query = @"
                 SELECT 
@@ -22,7 +20,7 @@ namespace RestaurantAPI.DAO.Implement
                     m.TrangThai
                 FROM MONAN m
                 JOIN DANHMUCMON d ON m.DanhMucID = d.DanhMucID";
-            return await session.Connect.QueryAsync<OrderDATA>(query, transaction: session.Transaction);
+            return await session.Connect.QueryAsync<DishDATA>(query, transaction: session.Transaction);
         }
     }
 }

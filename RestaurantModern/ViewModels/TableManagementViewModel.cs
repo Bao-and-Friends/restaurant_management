@@ -3,6 +3,7 @@ using RestaurantModern.Models;
 using RestaurantModern.Services;
 using RestaurantModern.ViewModels.Common;
 using RestaurantShared.DTOs;
+using RestaurantShared.Models.SQLData;
 
 namespace RestaurantModern.ViewModels;
 
@@ -86,7 +87,7 @@ public class TableManagementViewModel : ViewModelBase
         ApplyFilters();
     }
 
-    public async Task<ApiResponse> AddTableAsync(TableItem table)
+    public async Task<InsertTablesResponse> AddTableAsync(TableItem table)
     {
         IsLoading = true;
         try
@@ -99,7 +100,19 @@ public class TableManagementViewModel : ViewModelBase
             var res = await _api.InsertTableAsync(req);
             if (res.IsSuccess)
             {
-                await LoadTablesAsync();
+                if (res.Tables is { Count: > 0 })
+                {
+                    foreach (var created in res.Tables)
+                    {
+                        _allTables.Add(MapToTableItem(created));
+                    }
+                    UpdateCounts();
+                    ApplyFilters();
+                }
+                else
+                {
+                    await LoadTablesAsync();
+                }
             }
             return res;
         }
@@ -118,22 +131,7 @@ public class TableManagementViewModel : ViewModelBase
             _allTables.Clear();
             foreach (var t in raw)
             {
-                var khuVuc = "Tầng 1";
-                if (t.MaBan.StartsWith("VIP", StringComparison.OrdinalIgnoreCase))
-                    khuVuc = "VIP";
-                else if (int.TryParse(t.MaBan.TrimStart('B'), out var num) && num > 4)
-                    khuVuc = "Tầng 2";
-
-                _allTables.Add(new TableItem
-                {
-                    BanID = t.BanID,
-                    MaBan = t.MaBan,
-                    TenBan = t.TenBan,
-                    SucChua = t.SucChua,
-                    TrangThai = t.TrangThai,
-                    KhuVuc = khuVuc,
-                    CheckIn = t.CheckIn
-                });
+                _allTables.Add(MapToTableItem(t));
             }
             UpdateCounts();
             ApplyFilters();
@@ -142,6 +140,26 @@ public class TableManagementViewModel : ViewModelBase
         {
             IsLoading = false;
         }
+    }
+
+    private static TableItem MapToTableItem(TableDATA t)
+    {
+        var khuVuc = "Tầng 1";
+        if (t.MaBan.StartsWith("VIP", StringComparison.OrdinalIgnoreCase))
+            khuVuc = "VIP";
+        else if (int.TryParse(t.MaBan.TrimStart('B'), out var num) && num > 4)
+            khuVuc = "Tầng 2";
+
+        return new TableItem
+        {
+            BanID = t.BanID,
+            MaBan = t.MaBan,
+            TenBan = t.TenBan,
+            SucChua = t.SucChua,
+            TrangThai = t.TrangThai,
+            KhuVuc = khuVuc,
+            CheckIn = t.CheckIn
+        };
     }
 
     private void UpdateCounts()

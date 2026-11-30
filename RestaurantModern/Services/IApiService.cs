@@ -15,10 +15,11 @@ public interface IApiService
     Task<IEnumerable<TableDATA>> GetTablesAsync();
     Task<IEnumerable<StaffDATA>> GetStaffAsync();
     Task<IEnumerable<BillDATA>> GetBillsAsync();
-    Task<IEnumerable<OrderDATA>> GetDishesAsync();
+    Task<IEnumerable<DishDATA>> GetDishesAsync();
     Task<ApiResponse> ForgotPasswordAsync(string username);
     Task<ApiResponse> VerifyOtpAsync(string username, string otp);
     Task<ApiResponse> ChangePasswordAsync(string username, string newPassword);
     Task<ApiResponse> RegisterStaffAsync(RegisterAccountRequest request);
-    Task<ApiResponse> InsertTableAsync(AddTableRequest request);
+    Task<InsertTablesResponse> InsertTableAsync(AddTableRequest request);
+    Task<InsertTablesResponse> InsertTablesAsync(List<AddTableRequest> requests);
 }

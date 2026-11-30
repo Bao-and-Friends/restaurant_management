@@ -24,7 +24,7 @@ namespace RestaurantAPI.Services
             services.AddScoped<ITableRepository, TableRepository>();
             services.AddScoped<IAccountRepository, AccountRepository>();
             services.AddScoped<IStaffRepository, StaffRepository>();
-            services.AddScoped<IOrderRepository, OrderRepository>();
+            services.AddScoped<IDishRepository, DishRepository>();
             services.AddScoped<IBillRepository, BillRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             // Nghiệp vụ (JWT, Mail, OTP)
@@ -34,7 +34,7 @@ namespace RestaurantAPI.Services
             services.AddScoped<ITableService, TableService>();
             services.AddScoped<IAccountService, AccountService>();
             services.AddScoped<IStaffService, StaffService>();
-            services.AddScoped<IOrderService, OrderService>();
+            services.AddScoped<IDishService, DishService>();
             services.AddScoped<IBillService, BillService>();
 
             // SignalR Notifiers

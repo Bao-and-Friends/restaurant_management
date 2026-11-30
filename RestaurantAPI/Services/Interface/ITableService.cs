@@ -7,6 +7,7 @@ namespace RestaurantAPI.Services.Interface
     public interface ITableService
     {
         Task<IEnumerable<TableDATA>> GetAllTablesAsync();
-        Task<ErrorOr<Success>> InsertTableAsync(AddTableRequest request);
+        Task<ErrorOr<TableDATA>> InsertTableAsync(AddTableRequest request);
+        Task<ErrorOr<List<TableDATA>>> InsertTablesAsync(IReadOnlyList<AddTableRequest> requests);
     }
 }

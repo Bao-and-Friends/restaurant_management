@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantAPI.Services.Interface;
-using RestaurantShared.Models.SQLData;
 
 namespace RestaurantAPI.Controllers
 {
