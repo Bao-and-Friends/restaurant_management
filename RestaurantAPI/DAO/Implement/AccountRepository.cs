@@ -13,6 +13,30 @@ namespace RestaurantAPI.DAO.Implement
             return count > 0;
         }
 
+        public async Task<(List<string> ExistingUsernames, List<string> ExistingEmails)> GetExistingConflictsAsync(
+            IReadOnlyList<string> usernames,
+            IReadOnlyList<string> emails)
+        {
+            var existingUsernames = new List<string>();
+            var existingEmails = new List<string>();
+
+            if (usernames.Count > 0)
+            {
+                string sqlUser = "SELECT TenDangNhap FROM TAIKHOAN WHERE TenDangNhap IN @Usernames";
+                existingUsernames = (await session.Connect.QueryAsync<string>(
+                    sqlUser, new { Usernames = usernames }, session.Transaction)).ToList();
+            }
+
+            if (emails.Count > 0)
+            {
+                string sqlEmail = "SELECT Email FROM TAIKHOAN WHERE Email IN @Emails";
+                existingEmails = (await session.Connect.QueryAsync<string>(
+                    sqlEmail, new { Emails = emails }, session.Transaction)).ToList();
+            }
+
+            return (existingUsernames, existingEmails);
+        }
+
         public async Task<AccountDATA?> GetByUsernameAsync(string username)
         {
             string query = "SELECT TaiKhoanID, NhanVienID, TenDangNhap, MatKhau,Email, TrangThai, NgayTao FROM TAIKHOAN WHERE TenDangNhap = @Username";

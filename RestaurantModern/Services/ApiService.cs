@@ -28,7 +28,7 @@ public class ApiService : IApiService
         _http = new HttpClient(handler)
         {
             BaseAddress = new Uri("https://localhost:7216/"),
-            Timeout = TimeSpan.FromSeconds(5)
+            Timeout = TimeSpan.FromSeconds(10)
         };
     }
 

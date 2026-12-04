@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using RestaurantShared.Models.SQLData;
 
 namespace RestaurantShared.DTOs
 {
@@ -14,6 +16,8 @@ namespace RestaurantShared.DTOs
         string? Email,
         string? DiaChi
     );
+
+    public record RegisterStaffResponse(bool IsSuccess, string? Message, List<StaffDATA>? Staffs = null);
 
     // Thông tin tài khoản gửi qua SignalR khi tạo tài khoản thành công
     public record NewAccountNotification(

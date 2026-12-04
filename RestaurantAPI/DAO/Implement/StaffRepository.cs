@@ -67,6 +67,17 @@ namespace RestaurantAPI.DAO.Implement
         }
 
 
+        public async Task<List<string>> GetExistingPhoneConflictsAsync(IReadOnlyList<string> phones)
+        {
+            if (phones.Count == 0)
+                return [];
+
+            string query = "SELECT SoDienThoai FROM NHANVIEN WHERE SoDienThoai IN @Phones";
+            var existing = await session.Connect.QueryAsync<string>(
+                query, new { Phones = phones }, session.Transaction);
+            return existing.ToList();
+        }
+
         public async Task<(int Id, string MaNV)> InsertAsync(string hoTen, string gioiTinh, string vaiTro,
             DateTimeOffset? ngaySinh, string? sdt, string? diaChi)
         {
