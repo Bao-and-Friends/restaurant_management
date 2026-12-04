@@ -1,15 +1,361 @@
-﻿using RestaurantAPI.DAO.Interface;
+﻿using ErrorOr;
+using RestaurantAPI.DAO.Interface;
 using RestaurantAPI.Services.Interface;
+using RestaurantAPI.Services.Interface.IHubs;
+using RestaurantShared.DTOs;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantAPI.Services.Implement
 {
-    public class BillService(IBillRepository BillRepo):IBillService
+    public class BillService(
+        IUnitOfWork uow,
+        IBillRepository billRepo,
+        IBillDetailRepository billDetailRepo,
+        ITableRepository tableRepo,
+        IDishRepository dishRepo,
+        IReservationRepository reservationRepo,
+        IAdjustmentLogRepository adjustmentLogRepo,
+        IBillNotifier billNotifier) : IBillService
     {
-        public async  Task<IEnumerable<BillDATA>> GetAllBillsAsync()
+        public async Task<IEnumerable<BillDATA>> GetAllBillsAsync()
         {
-            return await BillRepo.GetAllBillAsync();
+            return await billRepo.GetAllBillAsync();
         }
 
+        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> GetActiveBillByTableAsync(int banId)
+        {
+            if (banId <= 0)
+                return Error.Validation("Table.InvalidId", "BanID không hợp lệ!");
+
+            var table = await tableRepo.GetTableByIdAsync(banId);
+            if (table is null)
+                return Error.NotFound("Table.NotFound", $"Không tìm thấy bàn có ID = {banId}!");
+
+            var bill = await billRepo.GetActiveBillByTableIdAsync(banId);
+            if (bill is null)
+                return Error.NotFound("Bill.NotOpen", $"Bàn '{table.TenBan}' hiện chưa có hóa đơn đang mở!");
+
+            var items = await billDetailRepo.GetBillDetailsAsync(bill.HoaDonID);
+            return (bill, items);
+        }
+
+        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> OpenTableAsync(int banId, int nhanVienId, string? ghiChu)
+        {
+            if (banId <= 0)
+                return Error.Validation("Table.InvalidId", "BanID không hợp lệ!");
+
+            var table = await tableRepo.GetTableByIdAsync(banId);
+            if (table is null)
+                return Error.NotFound("Table.NotFound", $"Không tìm thấy bàn có ID = {banId}!");
+
+            string status = table.TrangThai?.Trim() ?? string.Empty;
+            if (!status.Equals("Trống", StringComparison.OrdinalIgnoreCase) &&
+                !status.Equals("Đã Đặt", StringComparison.OrdinalIgnoreCase))
+            {
+                return Error.Conflict("Table.CannotOpen", $"Bàn '{table.TenBan}' đang ở trạng thái '{table.TrangThai}', không thể mở bàn!");
+            }
+
+            var existingActiveBill = await billRepo.GetActiveBillByTableIdAsync(banId);
+            if (existingActiveBill is not null)
+                return Error.Conflict("Bill.AlreadyOpen", $"Bàn '{table.TenBan}' đã có hóa đơn '{existingActiveBill.MaHoaDon}' chưa thanh toán!");
+
+            string? normalizedNote = string.IsNullOrWhiteSpace(ghiChu) ? null : ghiChu.Trim();
+            int newBillId;
+
+            await uow.BeginTransactionAsync();
+            try
+            {
+                // Nếu bàn đang đặt trước thì tự động chuyển phiếu đặt bàn sang Đã nhận bàn
+                if (status.Equals("Đã Đặt", StringComparison.OrdinalIgnoreCase))
+                    await reservationRepo.MarkPendingReservationAsArrivedAsync(banId);
+
+                await tableRepo.UpdateTableStatusAsync(banId, "Có Khách");
+                newBillId = await billRepo.CreateEmptyBillAsync(banId, nhanVienId, normalizedNote);
+
+                await uow.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await uow.RollbackAsync();
+                return Error.Failure("Bill.OpenTableFailed", $"Lỗi khi mở bàn: {ex.Message}");
+            }
+
+            var createdBill = await billRepo.GetBillByIdAsync(newBillId);
+            if (createdBill is null)
+                return Error.Failure("Bill.LoadFailed", "Không thể tải lại hóa đơn vừa tạo!");
+
+            await billNotifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
+                table.BanID,
+                table.MaBan,
+                table.TenBan,
+                "Có Khách",
+                createdBill.ThoiGianVao,
+                createdBill.HoaDonID
+            ));
+
+            return (createdBill, new List<BillDetailDATA>());
+        }
+
+        public async Task<ErrorOr<Success>> CancelOpenTableAsync(int banId, int nhanVienId, string? lyDo)
+        {
+            if (banId <= 0)
+                return Error.Validation("Table.InvalidId", "BanID không hợp lệ!");
+
+            var table = await tableRepo.GetTableByIdAsync(banId);
+            if (table is null)
+                return Error.NotFound("Table.NotFound", $"Không tìm thấy bàn có ID = {banId}!");
+
+            var bill = await billRepo.GetActiveBillByTableIdAsync(banId);
+            if (bill is null)
+                return Error.NotFound("Bill.NotOpen", $"Bàn '{table.TenBan}' hiện không có hóa đơn nào đang mở!");
+
+            var items = await billDetailRepo.GetBillDetailsAsync(bill.HoaDonID);
+            if (items.Count > 0)
+                return Error.Conflict("Bill.HasItems", "Không thể hủy mở bàn khi hóa đơn vẫn còn món! Vui lòng xóa hết món trước.");
+
+            string? normalizedReason = string.IsNullOrWhiteSpace(lyDo) ? null : lyDo.Trim();
+
+            await uow.BeginTransactionAsync();
+            try
+            {
+                await billRepo.CancelBillAsync(bill.HoaDonID, normalizedReason);
+                await tableRepo.UpdateTableStatusAsync(banId, "Trống");
+                await adjustmentLogRepo.InsertAdjustmentLogAsync(
+                    bill.HoaDonID,
+                    nhanVienId,
+                    "Hủy mở bàn",
+                    $"Bàn {table.TenBan} - Hóa đơn {bill.MaHoaDon}",
+                    "Đã hủy hóa đơn và trả bàn Trống",
+                    normalizedReason);
+
+                await uow.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await uow.RollbackAsync();
+                return Error.Failure("Bill.CancelOpenTableFailed", $"Lỗi khi hủy mở bàn: {ex.Message}");
+            }
+
+            await billNotifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
+                table.BanID,
+                table.MaBan,
+                table.TenBan,
+                "Trống",
+                null,
+                null
+            ));
+
+            return Result.Success;
+        }
+
+        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> AddOrderItemsAsync(
+            int hoaDonId, int nhanVienId, IReadOnlyList<OrderItemRequest> items)
+        {
+            if (hoaDonId <= 0)
+                return Error.Validation("Bill.InvalidId", "HoaDonID không hợp lệ!");
+
+            if (items is null || items.Count == 0)
+                return Error.Validation("Bill.EmptyOrderItems", "Danh sách món gọi không được rỗng!");
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].MonID <= 0)
+                    return Error.Validation("Dish.InvalidId", $"Món thứ {i + 1}: MonID không hợp lệ!");
+                if (items[i].SoLuong <= 0)
+                    return Error.Validation("Bill.InvalidQuantity", $"Món thứ {i + 1}: Số lượng phải lớn hơn 0!");
+            }
+
+            var bill = await billRepo.GetBillByIdAsync(hoaDonId);
+            if (bill is null)
+                return Error.NotFound("Bill.NotFound", $"Không tìm thấy hóa đơn có ID = {hoaDonId}!");
+
+            if (!string.Equals(bill.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase))
+                return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể gọi thêm món!");
+
+            var distinctMonIds = items.Select(x => x.MonID).Distinct().ToList();
+            var dishes = await dishRepo.GetDishesByIdsAsync(distinctMonIds);
+            var dishMap = dishes.ToDictionary(d => d.MonID);
+
+            foreach (var monId in distinctMonIds)
+            {
+                if (!dishMap.TryGetValue(monId, out var dish))
+                    return Error.NotFound("Dish.NotFound", $"Không tìm thấy món có ID = {monId}!");
+
+                if (!string.Equals(dish.TrangThai?.Trim(), "Đang bán", StringComparison.OrdinalIgnoreCase))
+                    return Error.Validation("Dish.Unavailable", $"Món '{dish.TenMon}' hiện đang '{dish.TrangThai}', không thể gọi!");
+            }
+
+            await uow.BeginTransactionAsync();
+            try
+            {
+                foreach (var item in items)
+                {
+                    var dish = dishMap[item.MonID];
+                    string? normalizedNote = string.IsNullOrWhiteSpace(item.GhiChu) ? null : item.GhiChu.Trim();
+
+                    // Gộp tăng số lượng nếu trùng cả MonID và GhiChu; khác GhiChu thì tách dòng mới
+                    var existing = await billDetailRepo.FindMatchingOrderItemAsync(bill.HoaDonID, item.MonID, normalizedNote);
+                    if (existing is not null)
+                    {
+                        await billDetailRepo.UpdateOrderItemAsync(
+                            existing.ChiTietID,
+                            existing.SoLuong + item.SoLuong,
+                            normalizedNote,
+                            refreshTime: true);
+                    }
+                    else
+                    {
+                        await billDetailRepo.InsertOrderItemAsync(
+                            bill.HoaDonID,
+                            item.MonID,
+                            item.SoLuong,
+                            dish.DonGia,
+                            normalizedNote);
+                    }
+                }
+
+                await billRepo.RecalculateBillTotalsAsync(bill.HoaDonID);
+                await uow.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await uow.RollbackAsync();
+                return Error.Failure("Bill.AddOrderItemsFailed", $"Lỗi khi gọi món: {ex.Message}");
+            }
+
+            return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "AddItems");
+        }
+
+        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> UpdateOrderItemAsync(
+            int chiTietId, int nhanVienId, UpdateOrderItemRequest request)
+        {
+            if (chiTietId <= 0)
+                return Error.Validation("Bill.InvalidOrderItemId", "ChiTietID không hợp lệ!");
+
+            if (request.SoLuong < 0)
+                return Error.Validation("Bill.InvalidQuantity", "Số lượng món không được nhỏ hơn 0!");
+
+            var existing = await billDetailRepo.GetOrderItemByIdAsync(chiTietId);
+            if (existing is null)
+                return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
+
+            var bill = await billRepo.GetBillByIdAsync(existing.HoaDonID);
+            if (bill is null)
+                return Error.NotFound("Bill.NotFound", "Không tìm thấy hóa đơn chứa món này!");
+
+            if (!string.Equals(bill.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase))
+                return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể điều chỉnh món!");
+
+            string? normalizedNote = request.GhiChu is null
+                ? existing.GhiChu
+                : (string.IsNullOrWhiteSpace(request.GhiChu) ? null : request.GhiChu.Trim());
+            string? normalizedReason = string.IsNullOrWhiteSpace(request.LyDo) ? null : request.LyDo.Trim();
+
+            await uow.BeginTransactionAsync();
+            try
+            {
+                if (request.SoLuong == 0)
+                {
+                    await billDetailRepo.DeleteOrderItemAsync(chiTietId);
+                    await adjustmentLogRepo.InsertAdjustmentLogAsync(
+                        bill.HoaDonID,
+                        nhanVienId,
+                        "Xóa món",
+                        $"{existing.TenMon} x{existing.SoLuong}",
+                        "Đã xóa",
+                        normalizedReason);
+                }
+                else
+                {
+                    await billDetailRepo.UpdateOrderItemAsync(chiTietId, request.SoLuong, normalizedNote, refreshTime: false);
+
+                    // Chỉ ghi lịch sử điều chỉnh khi giảm số lượng hoặc xóa món để phục vụ hậu kiểm
+                    if (request.SoLuong < existing.SoLuong)
+                    {
+                        await adjustmentLogRepo.InsertAdjustmentLogAsync(
+                            bill.HoaDonID,
+                            nhanVienId,
+                            "Giảm số lượng món",
+                            $"{existing.TenMon} x{existing.SoLuong}",
+                            $"{existing.TenMon} x{request.SoLuong}",
+                            normalizedReason);
+                    }
+                }
+
+                await billRepo.RecalculateBillTotalsAsync(bill.HoaDonID);
+                await uow.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await uow.RollbackAsync();
+                return Error.Failure("Bill.UpdateOrderItemFailed", $"Lỗi khi cập nhật món: {ex.Message}");
+            }
+
+            return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "UpdateItem");
+        }
+
+        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> RemoveOrderItemAsync(
+            int chiTietId, int nhanVienId, string? lyDo)
+        {
+            if (chiTietId <= 0)
+                return Error.Validation("Bill.InvalidOrderItemId", "ChiTietID không hợp lệ!");
+
+            var existing = await billDetailRepo.GetOrderItemByIdAsync(chiTietId);
+            if (existing is null)
+                return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
+
+            var bill = await billRepo.GetBillByIdAsync(existing.HoaDonID);
+            if (bill is null)
+                return Error.NotFound("Bill.NotFound", "Không tìm thấy hóa đơn chứa món này!");
+
+            if (!string.Equals(bill.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase))
+                return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể xóa món!");
+
+            string? normalizedReason = string.IsNullOrWhiteSpace(lyDo) ? null : lyDo.Trim();
+
+            await uow.BeginTransactionAsync();
+            try
+            {
+                await billDetailRepo.DeleteOrderItemAsync(chiTietId);
+                await adjustmentLogRepo.InsertAdjustmentLogAsync(
+                    bill.HoaDonID,
+                    nhanVienId,
+                    "Xóa món",
+                    $"{existing.TenMon} x{existing.SoLuong}",
+                    "Đã xóa",
+                    normalizedReason);
+
+                await billRepo.RecalculateBillTotalsAsync(bill.HoaDonID);
+                await uow.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await uow.RollbackAsync();
+                return Error.Failure("Bill.RemoveOrderItemFailed", $"Lỗi khi xóa món: {ex.Message}");
+            }
+
+            return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "RemoveItem");
+        }
+
+        private async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> ReloadAndNotifyOrderUpdatedAsync(
+            int hoaDonId, int banId, string action)
+        {
+            var updatedBill = await billRepo.GetBillByIdAsync(hoaDonId);
+            if (updatedBill is null)
+                return Error.Failure("Bill.LoadFailed", "Không thể tải lại thông tin hóa đơn!");
+
+            var updatedItems = await billDetailRepo.GetBillDetailsAsync(hoaDonId);
+
+            await billNotifier.NotifyBillOrderUpdatedAsync(new BillOrderUpdatedNotification(
+                updatedBill.HoaDonID,
+                banId,
+                updatedBill.MaHoaDon,
+                updatedBill.TongTienHang,
+                updatedBill.TongThanhToan,
+                action
+            ));
+
+            return (updatedBill, updatedItems);
+        }
     }
 }

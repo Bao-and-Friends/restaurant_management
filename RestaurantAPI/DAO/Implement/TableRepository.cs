@@ -30,6 +30,20 @@ namespace RestaurantAPI.DAO.Implement
             return await session.Connect.QueryAsync<TableDATA>(query, transaction: session.Transaction);
         }
 
+        public async Task<TableDATA?> GetTableByIdAsync(int banId)
+        {
+            string query = "SELECT BanID, MaBan, TenBan, SucChua, TrangThai FROM BAN WHERE BanID = @BanID";
+            return await session.Connect.QueryFirstOrDefaultAsync<TableDATA>(
+                query, new { BanID = banId }, session.Transaction);
+        }
+
+        public async Task UpdateTableStatusAsync(int banId, string trangThai)
+        {
+            string query = "UPDATE BAN SET TrangThai = @TrangThai WHERE BanID = @BanID";
+            await session.Connect.ExecuteAsync(
+                query, new { BanID = banId, TrangThai = trangThai }, session.Transaction);
+        }
+
 
         public async Task<(List<string> ExistingTenBans, List<string> ExistingMaBans)> GetExistingConflictsAsync(IReadOnlyList<string> tenBans,IReadOnlyList<string> maBans)
         {

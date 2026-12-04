@@ -215,7 +215,7 @@ public class AuthViewModel : ViewModelBase
             ErrorMessage = string.Empty;
             try
             {
-                var res = await _api.ChangePasswordAsync(Username, NewPassword);
+                var res = await _api.ResetPasswordAsync(Username, NewPassword);
                 if (res.IsSuccess)
                 {
                     CurrentStep = "Success";

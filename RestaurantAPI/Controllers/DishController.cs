@@ -10,7 +10,7 @@ namespace RestaurantAPI.Controllers
     [Route("api/[controller]")]
     public class DishController(IDishService dishService) : ControllerBase
     {
-        [Authorize(Roles = "Quản lý,Phục vụ")]
+        [Authorize(Roles = "Quản lý,Phục vụ,Thu ngân")]
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
@@ -18,7 +18,7 @@ namespace RestaurantAPI.Controllers
             return Ok(dishes);
         }
 
-        [Authorize(Roles = "Quản lý,Phục vụ")]
+        [Authorize(Roles = "Quản lý,Phục vụ,Thu ngân")]
         [HttpGet("categories")]
         public async Task<IActionResult> GetCategories()
         {

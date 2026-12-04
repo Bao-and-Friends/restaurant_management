@@ -137,5 +137,19 @@ namespace RestaurantAPI.DAO.Implement
 
             return inserted.ToList();
         }
+
+        public async Task<List<DishDATA>> GetDishesByIdsAsync(IReadOnlyList<int> monIds)
+        {
+            if (monIds.Count == 0)
+                return [];
+
+            string query = @"
+                SELECT MonID, MaMon, TenMon, DonGia, ISNULL(DonViTinh, N'') AS DonViTinh, DanhMucID, ISNULL(MoTa, N'') AS MoTa, TrangThai
+                FROM MONAN
+                WHERE MonID IN @MonIds";
+            var rows = await session.Connect.QueryAsync<DishDATA>(
+                query, new { MonIds = monIds }, session.Transaction);
+            return rows.ToList();
+        }
     }
 }

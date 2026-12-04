@@ -30,7 +30,9 @@ namespace RestaurantAPI.Services.Implement
 
             // 1.2 Kiểm tra trạng thái tài khoản
             string trangThai = account.TrangThai?.Trim() ?? string.Empty;
-            if (trangThai.Equals("Khóa", StringComparison.OrdinalIgnoreCase) || trangThai == "0")
+            if (trangThai.Equals("Bị khóa", StringComparison.OrdinalIgnoreCase)
+                || trangThai.Equals("Khóa", StringComparison.OrdinalIgnoreCase)
+                || trangThai == "0")
                 return Error.Unauthorized("Account.Locked", "Tài khoản đã bị khóa!");
 
             // 1.3 Kiểm tra mật khẩu (Bắt buộc mã hóa BCrypt)
@@ -99,6 +101,28 @@ namespace RestaurantAPI.Services.Implement
             return Result.Success;
         }
 
+        public async Task<ErrorOr<Success>> ResetPasswordWithOtpAsync(string username, string newPassword)
+        {
+            if (string.IsNullOrWhiteSpace(username))
+                return Error.Validation("Account.EmptyUsername", "Tên đăng nhập không được để trống!");
+
+            if (string.IsNullOrWhiteSpace(newPassword))
+                return Error.Validation("Account.EmptyPassword", "Mật khẩu mới không được để trống!");
+
+            if (newPassword.Length < 6)
+                return Error.Validation("Account.ShortPassword", "Mật khẩu mới phải có ít nhất 6 ký tự!");
+
+            if (!otpService.ConsumeOtpVerified(username))
+                return Error.Unauthorized("Account.OtpNotVerified", "Vui lòng xác thực OTP trước khi đặt lại mật khẩu!");
+
+            string passwordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            bool isUpdated = await AccRepo.UpdatePasswordHashAsync(username, passwordHash);
+            if (!isUpdated)
+                return Error.NotFound("Account.NotFound", "Tài khoản không tồn tại hoặc đặt lại mật khẩu thất bại!");
+
+            return Result.Success;
+        }
+
 
         // 5. HÀM SINH TOKEN (Dùng nội bộ)
         public string GenerateToken(StaffDATA staff, string username)
@@ -110,6 +134,7 @@ namespace RestaurantAPI.Services.Implement
             var claims = new[]
             {
                 new Claim(ClaimTypes.NameIdentifier, staff.MaNV),
+                new Claim("NhanVienID", staff.NhanVienID.ToString()),
                 new Claim(ClaimTypes.Name, username),
                 new Claim("FullName", staff.HoTen),
                 new Claim(ClaimTypes.Role, staff.VaiTro.Trim())

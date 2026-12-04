@@ -1,19 +1,75 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RestaurantAPI.Common;
+using RestaurantAPI.DAO.Interface;
 using RestaurantAPI.Services.Interface;
+using RestaurantShared.DTOs;
 
 namespace RestaurantAPI.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
-    public class BillController(IBillService billService) : ControllerBase
+    public class BillController(IBillService billService, IStaffRepository staffRepo) : ControllerBase
     {
-        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
             var bills = await billService.GetAllBillsAsync();
             return Ok(bills);
+        }
+
+        [HttpGet("by-table/{banId:int}")]
+        public async Task<IActionResult> GetActiveBillByTable(int banId)
+        {
+            var result = await billService.GetActiveBillByTableAsync(banId);
+            return result.Match(
+                data => Ok(new BillWithDetailsResponse(true, "Lấy hóa đơn bàn thành công!", data.Bill, data.Items)),
+                errors => this.Problem(errors)
+            );
+        }
+
+        // Gọi thêm món vào hóa đơn theo HoaDonID (tách biệt với thao tác bàn ở TableController)
+        [HttpPost("{hoaDonId:int}/items")]
+        public async Task<IActionResult> AddOrderItems(int hoaDonId, [FromBody] AddOrderItemsRequest request)
+        {
+            var staffIdResult = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffIdResult.IsError)
+                return this.Problem(staffIdResult.Errors);
+
+            var result = await billService.AddOrderItemsAsync(hoaDonId, staffIdResult.Value, request.Items);
+            return result.Match(
+                data => Ok(new BillWithDetailsResponse(true, "Gọi món thành công!", data.Bill, data.Items)),
+                errors => this.Problem(errors)
+            );
+        }
+
+        [HttpPut("items/{chiTietId:int}")]
+        public async Task<IActionResult> UpdateOrderItem(int chiTietId, [FromBody] UpdateOrderItemRequest request)
+        {
+            var staffIdResult = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffIdResult.IsError)
+                return this.Problem(staffIdResult.Errors);
+
+            var result = await billService.UpdateOrderItemAsync(chiTietId, staffIdResult.Value, request);
+            return result.Match(
+                data => Ok(new BillWithDetailsResponse(true, "Cập nhật món thành công!", data.Bill, data.Items)),
+                errors => this.Problem(errors)
+            );
+        }
+
+        [HttpDelete("items/{chiTietId:int}")]
+        public async Task<IActionResult> RemoveOrderItem(int chiTietId, [FromQuery] string? lyDo = null)
+        {
+            var staffIdResult = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffIdResult.IsError)
+                return this.Problem(staffIdResult.Errors);
+
+            var result = await billService.RemoveOrderItemAsync(chiTietId, staffIdResult.Value, lyDo);
+            return result.Match(
+                data => Ok(new BillWithDetailsResponse(true, "Xóa món thành công!", data.Bill, data.Items)),
+                errors => this.Problem(errors)
+            );
         }
     }
 }

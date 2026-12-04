@@ -9,5 +9,6 @@ namespace RestaurantAPI.Services.Interface
         Task<ErrorOr<LoginResponse>> LoginAsync(string username, string password);
         Task<ErrorOr<Success>> SendForgotPasswordOtpAsync(string username);
         ErrorOr<Success> VerifyOtp(string username, string otp);
+        Task<ErrorOr<Success>> ResetPasswordWithOtpAsync(string username, string newPassword);
     }
 }

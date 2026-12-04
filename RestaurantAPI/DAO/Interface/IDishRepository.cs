@@ -6,6 +6,7 @@ namespace RestaurantAPI.DAO.Interface
     public interface IDishRepository
     {
         Task<IEnumerable<DishDATA>> GetAllDishesAsync();
+        Task<List<DishDATA>> GetDishesByIdsAsync(IReadOnlyList<int> monIds);
         Task<IEnumerable<DishCategoryDATA>> GetCategoriesAsync();
         Task<(List<string> ExistingTenMons, List<string> ExistingMaMons, List<int> ExistingCategoryIds)> GetDishConflictsAndCategoriesAsync(
             IReadOnlyList<string> tenMons,

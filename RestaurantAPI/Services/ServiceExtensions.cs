@@ -26,6 +26,9 @@ namespace RestaurantAPI.Services
             services.AddScoped<IStaffRepository, StaffRepository>();
             services.AddScoped<IDishRepository, DishRepository>();
             services.AddScoped<IBillRepository, BillRepository>();
+            services.AddScoped<IBillDetailRepository, BillDetailRepository>();
+            services.AddScoped<IReservationRepository, ReservationRepository>();
+            services.AddScoped<IAdjustmentLogRepository, AdjustmentLogRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             // Nghiệp vụ (JWT, Mail, OTP)
             services.AddScoped<IAuthService, AuthService>();
@@ -39,6 +42,7 @@ namespace RestaurantAPI.Services
 
             // SignalR Notifiers
             services.AddScoped<IAccountNotifier, AccountNotifier>();
+            services.AddScoped<IBillNotifier, BillNotifier>();
 
             return services;
         }

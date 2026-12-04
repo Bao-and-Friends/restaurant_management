@@ -214,6 +214,30 @@ public class ApiService : IApiService
         }
     }
 
+    // Đặt lại mật khẩu ở luồng Quên mật khẩu (sau khi đã verify-otp, chưa đăng nhập)
+    public async Task<ApiResponse> ResetPasswordAsync(string username, string newPassword)
+    {
+        try
+        {
+            var res = await _http.PostAsJsonAsync("api/auth/reset-password", new ChangePasswordRequest(username, newPassword));
+            if (!res.IsSuccessStatusCode)
+            {
+                var errMsg = await ExtractServerErrorMessage(res);
+                return new ApiResponse(false, errMsg ?? $"Đặt lại mật khẩu thất bại (Mã: {(int)res.StatusCode}).");
+            }
+            return await HandleResponse<ApiResponse>(res);
+        }
+        catch (HttpRequestException ex)
+        {
+            return new ApiResponse(false, $"Không thể kết nối đến máy chủ: {ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            return new ApiResponse(false, ex.Message);
+        }
+    }
+
+    // Đổi mật khẩu cho người dùng đã đăng nhập (yêu cầu JWT Bearer)
     public async Task<ApiResponse> ChangePasswordAsync(string username, string newPassword)
     {
         try
@@ -240,7 +264,7 @@ public class ApiService : IApiService
     {
         try
         {
-            var res = await _http.PostAsJsonAsync("api/account/register", request);
+            var res = await _http.PostAsJsonAsync("api/staff/register", request);
             if (res.IsSuccessStatusCode)
             {
                 var ok = await res.Content.ReadFromJsonAsync<ApiResponse>(JsonOptions);

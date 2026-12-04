@@ -92,13 +92,13 @@ VALUES
 ('HD0001', 1, 2, DATEADD(MINUTE, -45, GETDATE()), 393000, 393000, N'Chưa thanh toán');
 
 -- 13. Thêm chi tiết món của hóa đơn 1
-INSERT INTO CHITIET_HOADON (HoaDonID, MonID, SoLuong, DonGia, TrangThaiMon)
+INSERT INTO CHITIET_HOADON (HoaDonID, MonID, SoLuong, DonGia)
 VALUES 
-(1, 1, 1, 35000, N'Đã phục vụ'),
-(1, 3, 1, 149000, N'Đã phục vụ'),
-(1, 4, 1, 119000, N'Đã phục vụ'),
-(1, 6, 3, 25000, N'Đã phục vụ'),
-(1, 7, 1, 15000, N'Đã phục vụ');
+(1, 1, 1, 35000),
+(1, 3, 1, 149000),
+(1, 4, 1, 119000),
+(1, 6, 3, 25000),
+(1, 7, 1, 15000);
 
 -- 14. Thêm nguyên liệu tồn kho mẫu
 INSERT INTO NGUYENLIEU (MaNL, TenNL, DonViTinh, SoLuongTon, DinhMucToiThieu, TrangThai)

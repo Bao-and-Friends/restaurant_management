@@ -18,6 +18,7 @@ public interface IApiService
     Task<IEnumerable<DishDATA>> GetDishesAsync();
     Task<ApiResponse> ForgotPasswordAsync(string username);
     Task<ApiResponse> VerifyOtpAsync(string username, string otp);
+    Task<ApiResponse> ResetPasswordAsync(string username, string newPassword);
     Task<ApiResponse> ChangePasswordAsync(string username, string newPassword);
     Task<ApiResponse> RegisterStaffAsync(RegisterAccountRequest request);
     Task<InsertTablesResponse> InsertTableAsync(AddTableRequest request);

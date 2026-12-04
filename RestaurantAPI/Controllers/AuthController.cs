@@ -1,4 +1,3 @@
-using ErrorOr;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantAPI.Common;
 using RestaurantAPI.Services.Interface;
@@ -36,6 +35,17 @@ namespace RestaurantAPI.Controllers
             var result = authService.VerifyOtp(request.Username, request.Otp);
             return result.Match(
                 _ => Ok(new ApiResponse(true, "Xác thực OTP thành công!")),
+                errors => this.Problem(errors)
+            );
+        }
+
+        // Bước cuối của luồng Quên mật khẩu: bắt buộc đã qua verify-otp trước đó
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ChangePasswordRequest request)
+        {
+            var result = await authService.ResetPasswordWithOtpAsync(request.Username, request.NewPassword);
+            return result.Match(
+                _ => Ok(new ApiResponse(true, "Đặt lại mật khẩu thành công!")),
                 errors => this.Problem(errors)
             );
         }

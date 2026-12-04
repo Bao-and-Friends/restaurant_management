@@ -33,12 +33,37 @@ namespace RestaurantAPI.Services
                     // ⚠️ BẢO MẬT: Sau khi nhập đúng, XÓA NGAY LẬP TỨC khỏi RAM
                     // Đảm bảo mã chỉ dùng được ĐÚNG 1 LẦN DUY NHẤT (One-Time Password)
                     cache.Remove(cacheKey);
+                    MarkOtpVerified(key);
                     return true;
                 }
             }
             // Trả về false nếu: Sai mã HOẶC mã đã quá 2 phút nên tự hủy khỏi RAM
             return false;
         }
+
+        // Đánh dấu tài khoản đã qua xác thực OTP (hiệu lực 5 phút, dùng 1 lần cho reset-password)
+        public void MarkOtpVerified(string key)
+        {
+            string verifiedKey = $"OTP_VERIFIED_{key.Trim().ToLower()}";
+            cache.Set(verifiedKey, true, new MemoryCacheEntryOptions()
+                .SetAbsoluteExpiration(TimeSpan.FromMinutes(5))
+                .SetPriority(CacheItemPriority.High));
+        }
+
+        public bool ConsumeOtpVerified(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+                return false;
+
+            string verifiedKey = $"OTP_VERIFIED_{key.Trim().ToLower()}";
+            if (cache.TryGetValue(verifiedKey, out bool isVerified) && isVerified)
+            {
+                cache.Remove(verifiedKey);
+                return true;
+            }
+            return false;
+        }
+
         public bool IsOtpSent(string key)
         {
             string cacheKey = $"OTP_{key.Trim().ToLower()}";

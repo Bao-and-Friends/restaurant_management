@@ -1,16 +1,20 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestaurantAPI.Common;
+using RestaurantAPI.DAO.Interface;
 using RestaurantAPI.Services.Interface;
 using RestaurantShared.DTOs;
 
 namespace RestaurantAPI.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
-    public class TableController(ITableService tableService) : ControllerBase
+    public class TableController(
+        ITableService tableService,
+        IBillService billService,
+        IStaffRepository staffRepo) : ControllerBase
     {
-        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
@@ -18,7 +22,7 @@ namespace RestaurantAPI.Controllers
             return Ok(tables);
         }
 
-        [Authorize]
+        [Authorize(Roles = "Quản lý")]
         [HttpPost("Insert-table")]
         public async Task<IActionResult> InsertTable([FromBody] AddTableRequest request)
         {
@@ -29,13 +33,43 @@ namespace RestaurantAPI.Controllers
             );
         }
 
-        [Authorize]
+        [Authorize(Roles = "Quản lý")]
         [HttpPost("Insert-tables")]
         public async Task<IActionResult> InsertTables([FromBody] List<AddTableRequest> requests)
         {
             var result = await tableService.InsertTablesAsync(requests);
             return result.Match(
                 tables => Ok(new InsertTablesResponse(true, $"Tạo {tables.Count} bàn thành công!", tables)),
+                errors => this.Problem(errors)
+            );
+        }
+
+        // Mở bàn (Trống / Đã Đặt) và khởi tạo hóa đơn trống gắn với bàn
+        [HttpPost("{banId:int}/open")]
+        public async Task<IActionResult> OpenTable(int banId, [FromBody] OpenTableRequest? request = null)
+        {
+            var staffIdResult = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffIdResult.IsError)
+                return this.Problem(staffIdResult.Errors);
+
+            var result = await billService.OpenTableAsync(banId, staffIdResult.Value, request?.GhiChu);
+            return result.Match(
+                data => Ok(new BillWithDetailsResponse(true, "Mở bàn và tạo hóa đơn thành công!", data.Bill, data.Items)),
+                errors => this.Problem(errors)
+            );
+        }
+
+        // Hủy mở bàn khi khách chưa gọi món, trả bàn về Trống
+        [HttpPost("{banId:int}/cancel")]
+        public async Task<IActionResult> CancelOpenTable(int banId, [FromBody] CancelOpenTableRequest? request = null)
+        {
+            var staffIdResult = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffIdResult.IsError)
+                return this.Problem(staffIdResult.Errors);
+
+            var result = await billService.CancelOpenTableAsync(banId, staffIdResult.Value, request?.LyDo);
+            return result.Match(
+                _ => Ok(new ApiResponse(true, "Hủy mở bàn thành công!")),
                 errors => this.Problem(errors)
             );
         }
