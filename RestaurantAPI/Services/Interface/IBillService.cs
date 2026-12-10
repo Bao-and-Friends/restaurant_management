@@ -7,9 +7,11 @@ namespace RestaurantAPI.Services.Interface
     public interface IBillService
     {
         Task<IEnumerable<BillDATA>> GetAllBillsAsync();
+        Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> GetBillWithDetailsByIdAsync(int hoaDonId);
         Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> GetActiveBillByTableAsync(int banId);
         Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> OpenTableAsync(int banId, int nhanVienId, string? ghiChu);
         Task<ErrorOr<Success>> CancelOpenTableAsync(int banId, int nhanVienId, string? lyDo);
+        Task<ErrorOr<Success>> FinishCleaningTableAsync(int banId);
         Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> AddOrderItemsAsync(int hoaDonId, int nhanVienId, IReadOnlyList<OrderItemRequest> items);
         Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> UpdateOrderItemAsync(int chiTietId, int nhanVienId, UpdateOrderItemRequest request);
         Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> RemoveOrderItemAsync(int chiTietId, int nhanVienId, string? lyDo);

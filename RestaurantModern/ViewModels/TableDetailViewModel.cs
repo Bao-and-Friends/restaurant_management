@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Windows;
 using RestaurantModern.Models;
 using RestaurantModern.Services;
 using RestaurantModern.ViewModels.Common;
+using RestaurantShared.DTOs;
+using RestaurantShared.Models.SQLData;
 
 namespace RestaurantModern.ViewModels;
 
@@ -11,15 +14,33 @@ public class TableDetailViewModel : ViewModelBase
     private readonly Action<string, object?> _navigate;
 
     private TableItem _table;
+    private BillDATA? _currentBill;
     private decimal _subTotal;
     private decimal _vat;
     private decimal _discount;
     private decimal _grandTotal;
+    private bool _isLoading;
+    private string _statusMessage = "Đang tải phiên phục vụ của bàn...";
+    private bool _isError;
 
     public TableItem Table
     {
         get => _table;
-        set => SetProperty(ref _table, value);
+        set
+        {
+            if (SetProperty(ref _table, value))
+                NotifyStateProperties();
+        }
+    }
+
+    public BillDATA? CurrentBill
+    {
+        get => _currentBill;
+        private set
+        {
+            if (SetProperty(ref _currentBill, value))
+                NotifyStateProperties();
+        }
     }
 
     public ObservableCollection<OrderDetailItem> OrderItems { get; } = [];
@@ -29,9 +50,53 @@ public class TableDetailViewModel : ViewModelBase
     public decimal Discount { get => _discount; set => SetProperty(ref _discount, value); }
     public decimal GrandTotal { get => _grandTotal; set => SetProperty(ref _grandTotal, value); }
 
+    public bool IsLoading
+    {
+        get => _isLoading;
+        set => SetProperty(ref _isLoading, value);
+    }
+
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        set => SetProperty(ref _statusMessage, value);
+    }
+
+    public bool IsError
+    {
+        get => _isError;
+        set => SetProperty(ref _isError, value);
+    }
+
+    private string NormalizedStatus => Table.TrangThai?.Trim() ?? string.Empty;
+
+    public bool CanOpenTable =>
+        NormalizedStatus.Equals("Trống", StringComparison.OrdinalIgnoreCase)
+        || NormalizedStatus.Equals("Đã Đặt", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsOccupied =>
+        NormalizedStatus.Equals("Có Khách", StringComparison.OrdinalIgnoreCase);
+
+    public bool CanFinishCleaning =>
+        NormalizedStatus.Equals("Chờ Dọn", StringComparison.OrdinalIgnoreCase)
+        || NormalizedStatus.Equals("Chưa dọn", StringComparison.OrdinalIgnoreCase);
+
+    public bool ShowOrderButton => IsOccupied || CanOpenTable;
+    public bool CanCancelSession => IsOccupied && OrderItems.Count == 0;
+    public bool CanRequestPayment => IsOccupied && OrderItems.Count > 0;
+
+    public string ActiveBillInfo => CurrentBill is not null
+        ? $"Hóa đơn: {CurrentBill.MaHoaDon} • Giờ vào: {CurrentBill.ThoiGianVao:HH:mm dd/MM}"
+        : (Table.CheckIn.HasValue ? $"Giờ vào: {Table.CheckIn.Value:HH:mm}" : "Chưa mở hóa đơn");
+
     public RelayCommand BackCommand { get; }
-    public RelayCommand AddDishCommand { get; }
+    public RelayCommand RefreshCommand { get; }
+    public RelayCommand OpenTableCommand { get; }
+    public RelayCommand CancelSessionCommand { get; }
+    public RelayCommand FinishCleaningCommand { get; }
     public RelayCommand PayCommand { get; }
+    public RelayCommand IncreaseDishCommand { get; }
+    public RelayCommand DecreaseDishCommand { get; }
     public RelayCommand RemoveDishCommand { get; }
 
     public TableDetailViewModel(TableItem table, IApiService api, Action<string, object?> navigate)
@@ -41,73 +106,386 @@ public class TableDetailViewModel : ViewModelBase
         _table = table;
 
         BackCommand = new RelayCommand(() => _navigate("tables", null));
-        PayCommand = new RelayCommand(() => _navigate("payment", _table));
-
-        AddDishCommand = new RelayCommand(() =>
+        RefreshCommand = new RelayCommand(async () => await LoadSessionAsync());
+        OpenTableCommand = new RelayCommand(async () => await OpenTableAsync());
+        CancelSessionCommand = new RelayCommand(async () => await CancelSessionAsync());
+        FinishCleaningCommand = new RelayCommand(async () => await FinishCleaningAsync());
+        PayCommand = new RelayCommand(() =>
         {
-            OrderItems.Add(new OrderDetailItem
-            {
-                MaMon = $"M{OrderItems.Count + 1:D3}",
-                TenMon = "Bò nướng tảng sốt tiêu xanh",
-                SoLuong = 1,
-                DonGia = 189000,
-                TrangThai = "Vừa gọi"
-            });
-            Recalculate();
+            if (!CanRequestPayment) return;
+            _navigate("payment", Table);
         });
 
-        RemoveDishCommand = new RelayCommand(p =>
+        IncreaseDishCommand = new RelayCommand(async p =>
         {
             if (p is OrderDetailItem item)
-            {
-                OrderItems.Remove(item);
-                Recalculate();
-            }
+                await UpdateItemQuantityAsync(item, item.SoLuong + 1);
         });
 
-        LoadFigmaDemoOrders();
+        DecreaseDishCommand = new RelayCommand(async p =>
+        {
+            if (p is OrderDetailItem item)
+                await UpdateItemQuantityAsync(item, item.SoLuong - 1);
+        });
+
+        RemoveDishCommand = new RelayCommand(async p =>
+        {
+            if (p is OrderDetailItem item)
+                await RemoveOrderItemAsync(item);
+        });
+
+        OrderItems.CollectionChanged += (_, _) => NotifyStateProperties();
+
+        _ = LoadSessionAsync();
     }
 
-    public void AddOrderItems(IEnumerable<OrderDetailItem> items)
+    public Task<IEnumerable<DishDATA>> GetAvailableDishesAsync() => _api.GetDishesAsync();
+
+    public async Task LoadSessionAsync()
     {
-        foreach (var item in items)
+        if (IsLoading) return;
+        IsLoading = true;
+        IsError = false;
+
+        try
         {
-            var existing = OrderItems.FirstOrDefault(x => x.MaMon == item.MaMon);
-            if (existing != null)
+            var latestTables = await _api.GetTablesAsync();
+            var matched = latestTables.FirstOrDefault(t => t.BanID == Table.BanID);
+            if (matched != null)
             {
-                existing.SoLuong += item.SoLuong;
+                ReplaceTableSnapshot(
+                    matched.TrangThai,
+                    matched.CheckIn,
+                    matched.TongTienTamTinh);
+            }
+
+            if (IsOccupied && Table.BanID > 0)
+            {
+                var billRes = await _api.GetActiveBillByTableAsync(Table.BanID);
+                if (billRes.IsSuccess && billRes.Bill != null)
+                {
+                    ApplyBillResponse(billRes);
+                    StatusMessage = $"Đang phục vụ • {billRes.Bill.MaHoaDon} ({OrderItems.Count} dòng món).";
+                }
+                else
+                {
+                    OrderItems.Clear();
+                    CurrentBill = null;
+                    RecalculateLocalTotals();
+                    StatusMessage = billRes.Message ?? "Không thể tải hóa đơn đang mở của bàn.";
+                    IsError = true;
+                }
             }
             else
             {
+                CurrentBill = null;
+                OrderItems.Clear();
+                RecalculateLocalTotals();
+                StatusMessage = CanFinishCleaning
+                    ? "Bàn vừa thanh toán xong và đang chờ dọn vệ sinh."
+                    : "Bàn sẵn sàng — nhấn 'Mở bàn phục vụ' hoặc '+ Thêm món ngay' để bắt đầu.";
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task<bool> OpenTableAsync()
+    {
+        if (Table.BanID <= 0)
+        {
+            IsError = true;
+            StatusMessage = "Bàn hiện chưa có mã định danh trên máy chủ.";
+            return false;
+        }
+
+        IsLoading = true;
+        IsError = false;
+        try
+        {
+            var res = await _api.OpenTableAsync(Table.BanID);
+            if (res.IsSuccess && res.Bill != null)
+            {
+                ReplaceTableSnapshot("Có Khách", res.Bill.ThoiGianVao, res.Bill.TongThanhToan);
+                ApplyBillResponse(res);
+                StatusMessage = $"Đã mở bàn {Table.TenBan} • Hóa đơn {res.Bill.MaHoaDon}.";
+                return true;
+            }
+
+            IsError = true;
+            StatusMessage = res.Message ?? "Không thể mở bàn.";
+            MessageBox.Show(StatusMessage, "Không thể mở bàn", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task CancelSessionAsync()
+    {
+        if (Table.BanID <= 0) return;
+
+        var confirm = MessageBox.Show(
+            $"Xác nhận hủy phiên phục vụ tại {Table.TenBan} và trả bàn về trạng thái Trống?",
+            "Hủy phiên bàn",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (confirm != MessageBoxResult.Yes)
+            return;
+
+        IsLoading = true;
+        IsError = false;
+        try
+        {
+            var res = await _api.CancelOpenTableAsync(Table.BanID, "Hủy phiên bàn tại quầy");
+            if (res.IsSuccess)
+            {
+                CurrentBill = null;
+                OrderItems.Clear();
+                RecalculateLocalTotals();
+                ReplaceTableSnapshot("Trống", null, 0);
+                StatusMessage = $"Đã hủy phiên bàn {Table.TenBan} và chuyển trạng thái về Trống.";
+            }
+            else
+            {
+                IsError = true;
+                StatusMessage = res.Message ?? "Không thể hủy phiên bàn.";
+                MessageBox.Show(StatusMessage, "Không thể hủy phiên", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task FinishCleaningAsync()
+    {
+        if (Table.BanID <= 0) return;
+
+        IsLoading = true;
+        IsError = false;
+        try
+        {
+            var res = await _api.FinishCleaningTableAsync(Table.BanID);
+            if (res.IsSuccess)
+            {
+                CurrentBill = null;
+                OrderItems.Clear();
+                RecalculateLocalTotals();
+                ReplaceTableSnapshot("Trống", null, 0);
+                StatusMessage = $"{Table.TenBan} đã dọn xong và sẵn sàng đón khách.";
+            }
+            else
+            {
+                IsError = true;
+                StatusMessage = res.Message ?? "Không thể cập nhật trạng thái dọn bàn.";
+                MessageBox.Show(StatusMessage, "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task AddOrderItemsAsync(IEnumerable<OrderDetailItem> items)
+    {
+        var itemList = items.ToList();
+        if (itemList.Count == 0) return;
+
+        if (CurrentBill == null && CanOpenTable)
+        {
+            var opened = await OpenTableAsync();
+            if (!opened) return;
+        }
+
+        if (CurrentBill == null)
+        {
+            var msg = CanFinishCleaning
+                ? "Bàn đang Chờ Dọn, vui lòng xác nhận dọn xong trước khi gọi món."
+                : "Chưa có hóa đơn đang mở cho bàn này.";
+            IsError = true;
+            StatusMessage = msg;
+            MessageBox.Show(msg, "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var validRequests = itemList
+            .Where(i => i.MonID > 0 && i.SoLuong > 0)
+            .Select(i => new OrderItemRequest(
+                i.MonID,
+                i.SoLuong,
+                string.IsNullOrWhiteSpace(i.GhiChu) ? null : i.GhiChu.Trim()))
+            .ToList();
+
+        if (validRequests.Count == 0)
+        {
+            IsError = true;
+            StatusMessage = "Danh sách món chọn chưa đồng bộ MonID từ thực đơn máy chủ.";
+            return;
+        }
+
+        IsLoading = true;
+        IsError = false;
+        try
+        {
+            var res = await _api.AddOrderItemsAsync(CurrentBill.HoaDonID, validRequests);
+            if (res.IsSuccess && res.Bill != null)
+            {
+                ApplyBillResponse(res);
+                StatusMessage = $"Đã thêm {itemList.Sum(x => x.SoLuong)} phần món vào {res.Bill.MaHoaDon}.";
+            }
+            else
+            {
+                IsError = true;
+                StatusMessage = res.Message ?? "Gọi món thất bại.";
+                MessageBox.Show(StatusMessage, "Lỗi gọi món", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task UpdateItemQuantityAsync(OrderDetailItem item, int newQty)
+    {
+        if (item.ChiTietID <= 0) return;
+
+        IsLoading = true;
+        IsError = false;
+        try
+        {
+            var lyDo = newQty <= 0 ? "Xóa món trên chi tiết bàn" : (newQty < item.SoLuong ? "Giảm số lượng trên chi tiết bàn" : null);
+            var res = await _api.UpdateOrderItemAsync(
+                item.ChiTietID,
+                new UpdateOrderItemRequest(Math.Max(0, newQty), item.GhiChu, lyDo));
+
+            if (res.IsSuccess && res.Bill != null)
+            {
+                ApplyBillResponse(res);
+                StatusMessage = newQty <= 0
+                    ? $"Đã xóa '{item.TenMon}' khỏi hóa đơn."
+                    : $"Đã cập nhật '{item.TenMon}' thành {newQty} phần.";
+            }
+            else
+            {
+                IsError = true;
+                StatusMessage = res.Message ?? "Không thể cập nhật số lượng món.";
+                MessageBox.Show(StatusMessage, "Lỗi cập nhật món", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task RemoveOrderItemAsync(OrderDetailItem item)
+    {
+        if (item.ChiTietID <= 0) return;
+
+        IsLoading = true;
+        IsError = false;
+        try
+        {
+            var res = await _api.RemoveOrderItemAsync(item.ChiTietID, "Xóa món khỏi phiên bàn");
+            if (res.IsSuccess && res.Bill != null)
+            {
+                ApplyBillResponse(res);
+                StatusMessage = $"Đã xóa '{item.TenMon}' khỏi hóa đơn.";
+            }
+            else
+            {
+                IsError = true;
+                StatusMessage = res.Message ?? "Không thể xóa món.";
+                MessageBox.Show(StatusMessage, "Lỗi xóa món", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void ApplyBillResponse(BillWithDetailsResponse res)
+    {
+        CurrentBill = res.Bill;
+        OrderItems.Clear();
+
+        if (res.Items != null)
+        {
+            foreach (var d in res.Items)
+            {
                 OrderItems.Add(new OrderDetailItem
                 {
-                    MaMon = item.MaMon,
-                    TenMon = item.TenMon,
-                    DonGia = item.DonGia,
-                    SoLuong = item.SoLuong,
-                    TrangThai = "Đang chế biến"
+                    ChiTietID = d.ChiTietID,
+                    MonID = d.MonID,
+                    MaMon = d.MaMon,
+                    TenMon = d.TenMon,
+                    SoLuong = d.SoLuong,
+                    DonGia = d.DonGia,
+                    GhiChu = d.GhiChu ?? string.Empty,
+                    TrangThai = "Đang phục vụ"
                 });
             }
         }
-        Recalculate();
+
+        if (res.Bill != null)
+        {
+            SubTotal = res.Bill.TongTienHang;
+            Vat = res.Bill.ThueVAT;
+            Discount = res.Bill.GiamGia;
+            GrandTotal = res.Bill.TongThanhToan;
+            Table.TongTienTamTinh = GrandTotal;
+        }
+        else
+        {
+            RecalculateLocalTotals();
+        }
+
+        NotifyStateProperties();
     }
 
-    private void LoadFigmaDemoOrders()
-    {
-        // Khớp chính xác các món trong Figma 6:283
-        OrderItems.Clear();
-        OrderItems.Add(new OrderDetailItem { MaMon = "M01", TenMon = "Gà chiên giòn", SoLuong = 2, DonGia = 95000 });
-        OrderItems.Add(new OrderDetailItem { MaMon = "M02", TenMon = "Khoai tây chiên", SoLuong = 1, DonGia = 45000 });
-        OrderItems.Add(new OrderDetailItem { MaMon = "M03", TenMon = "Nước ngọt", SoLuong = 3, DonGia = 25000 });
-        Recalculate();
-    }
-
-    public void Recalculate()
+    private void RecalculateLocalTotals()
     {
         SubTotal = OrderItems.Sum(x => x.ThanhTien);
-        Vat = SubTotal * 0.08m;
+        Vat = 0;
         Discount = 0;
-        GrandTotal = SubTotal + Vat - Discount;
+        GrandTotal = SubTotal;
         Table.TongTienTamTinh = GrandTotal;
+        NotifyStateProperties();
+    }
+
+    private void ReplaceTableSnapshot(string trangThai, DateTime? checkIn, decimal tongTienTamTinh)
+    {
+        Table = new TableItem
+        {
+            BanID = _table.BanID,
+            MaBan = _table.MaBan,
+            TenBan = _table.TenBan,
+            SucChua = _table.SucChua,
+            TrangThai = trangThai,
+            KhuVuc = _table.KhuVuc,
+            CheckIn = checkIn,
+            TongTienTamTinh = tongTienTamTinh
+        };
+    }
+
+    private void NotifyStateProperties()
+    {
+        OnPropertyChanged(nameof(CanOpenTable));
+        OnPropertyChanged(nameof(IsOccupied));
+        OnPropertyChanged(nameof(CanFinishCleaning));
+        OnPropertyChanged(nameof(ShowOrderButton));
+        OnPropertyChanged(nameof(CanCancelSession));
+        OnPropertyChanged(nameof(CanRequestPayment));
+        OnPropertyChanged(nameof(ActiveBillInfo));
     }
 }

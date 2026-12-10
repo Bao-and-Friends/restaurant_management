@@ -18,10 +18,11 @@ namespace RestaurantAPI.DAO.Implement
                     b.SucChua, 
                     b.TrangThai,
                     hd.ThoiGianVao AS CheckIn,
-                    hd.ThoiGianRa AS CheckOut 
+                    hd.ThoiGianRa AS CheckOut,
+                    ISNULL(hd.TongThanhToan, 0) AS TongTienTamTinh
                 FROM BAN b
                 OUTER APPLY (
-                    SELECT TOP 1 hd.ThoiGianVao, hd.ThoiGianRa 
+                    SELECT TOP 1 hd.ThoiGianVao, hd.ThoiGianRa, hd.TongThanhToan
                     FROM HOADON hd 
                     WHERE hd.BanID = b.BanID AND hd.TrangThai = N'Chưa thanh toán'
                     ORDER BY hd.ThoiGianVao DESC

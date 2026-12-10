@@ -4,7 +4,7 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <!-- 1. Top 4 Metric Cards (Figma 6:259) -->
+            <!-- 1. Top 4 Metric Cards (Figma 6:259 & 52:4) -->
             <RowDefinition Height="Auto"/>
             <!-- 2. DataGrid: Các món trong phiên (Figma 6:272) -->
             <RowDefinition Height="*"/>
@@ -12,9 +12,8 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 1. Selected Table Metrics (Khớp Figma 6:259) -->
-        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,20">
-            <!-- Tên bàn -->
+        <!-- 1. Selected Table Metrics -->
+        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,16">
             <Border Style="{StaticResource Card}" Margin="0,0,16,0" Padding="18">
                 <StackPanel>
                     <TextBlock Text="Tên bàn" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5"/>
@@ -22,7 +21,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Sức chứa -->
             <Border Style="{StaticResource Card}" Margin="0,0,16,0" Padding="18">
                 <StackPanel>
                     <TextBlock Text="Sức chứa" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5"/>
@@ -30,7 +28,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Trạng thái -->
             <Border Style="{StaticResource Card}" Margin="0,0,16,0" Padding="18">
                 <StackPanel>
                     <TextBlock Text="Trạng thái" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5"/>
@@ -38,7 +35,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Giờ bắt đầu / Tạm tính -->
             <Border Style="{StaticResource Card}" Padding="18">
                 <StackPanel>
                     <TextBlock Text="Tổng tạm tính" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5"/>
@@ -47,30 +43,42 @@
             </Border>
         </UniformGrid>
 
-        <!-- 2. Card / DataGrid / Các món trong phiên (Khớp Figma 6:272) -->
-        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,20" Padding="20">
+        <!-- 2. Card / DataGrid / Các món trong phiên -->
+        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,16" Padding="20">
             <Grid>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <DockPanel Grid.Row="0" Margin="0,0,0,16">
-                    <Button DockPanel.Dock="Right" Content="+ Thêm món ngay" Click="OpenOrderModal_Click" Style="{StaticResource PrimaryButton}" Height="36" Padding="14,4"/>
-                    <TextBlock Text="Các món trong phiên phục vụ" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
+                <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="Làm mới" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" Height="36" Padding="12,4" Margin="0,0,8,0"/>
+                        <Button Content="+ Thêm món ngay" Click="OpenOrderModal_Click"
+                                Visibility="{Binding ShowOrderButton, Converter={StaticResource BoolToVis}}"
+                                Style="{StaticResource PrimaryButton}" Height="36" Padding="14,4"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Các món trong phiên phục vụ" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
+                        <TextBlock Text="{Binding ActiveBillInfo}" FontSize="12.5" Foreground="{StaticResource Brush.Text.Secondary}" Margin="0,2,0,0"/>
+                    </StackPanel>
                 </DockPanel>
 
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="12.5" Foreground="{StaticResource Brush.Text.Secondary}" TextWrapping="Wrap"/>
+                </Border>
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <!-- Table Column Headers (Figma 6:274) -->
-                        <Grid Background="{StaticResource Brush.Surface.Subtle}" Margin="0,0,0,10">
+                        <Grid Background="{StaticResource Brush.Surface.Subtle}" Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="180"/>
-                                <ColumnDefinition Width="180"/>
-                                <ColumnDefinition Width="180"/>
-                                <ColumnDefinition Width="100"/>
+                                <ColumnDefinition Width="170"/>
+                                <ColumnDefinition Width="160"/>
+                                <ColumnDefinition Width="160"/>
+                                <ColumnDefinition Width="80"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="Món ăn" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Secondary}" Margin="16,10"/>
                             <TextBlock Grid.Column="1" Text="Số lượng" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Secondary}" Margin="16,10"/>
@@ -79,28 +87,40 @@
                             <TextBlock Grid.Column="4" Text="Xóa" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Secondary}" Margin="16,10"/>
                         </Grid>
 
-                        <!-- Items Rows (Figma 6:283) -->
                         <ItemsControl ItemsSource="{Binding OrderItems}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,12">
+                                    <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,10">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="180"/>
-                                                <ColumnDefinition Width="180"/>
-                                                <ColumnDefinition Width="180"/>
-                                                <ColumnDefinition Width="100"/>
+                                                <ColumnDefinition Width="170"/>
+                                                <ColumnDefinition Width="160"/>
+                                                <ColumnDefinition Width="160"/>
+                                                <ColumnDefinition Width="80"/>
                                             </Grid.ColumnDefinitions>
 
-                                            <TextBlock Grid.Column="0" Text="{Binding TenMon}" FontWeight="Bold" FontSize="14.5" Margin="16,0" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding SoLuong, StringFormat='{}{0} phần'}" FontSize="14" Margin="16,0" VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="0" Margin="16,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding TenMon}" FontWeight="Bold" FontSize="14"/>
+                                                <TextBlock Text="{Binding GhiChu}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="11.5"/>
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0" VerticalAlignment="Center">
+                                                <Button Content="-" Width="26" Height="26" Padding="0" Style="{StaticResource SecondaryButton}"
+                                                        Command="{Binding DataContext.DecreaseDishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                                <TextBlock Text="{Binding SoLuong}" FontWeight="Bold" FontSize="14" Width="36" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                <Button Content="+" Width="26" Height="26" Padding="0" Style="{StaticResource SecondaryButton}"
+                                                        Command="{Binding DataContext.IncreaseDishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </StackPanel>
+
                                             <TextBlock Grid.Column="2" Text="{Binding DonGia, StringFormat='{}{0:N0} đ'}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="14" Margin="16,0" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="3" Text="{Binding ThanhTien, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" FontSize="14.5" Margin="16,0" VerticalAlignment="Center"/>
-                                            <Button Grid.Column="4" Content="✕" 
-                                                    Command="{Binding DataContext.RemoveDishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" 
+                                            <TextBlock Grid.Column="3" Text="{Binding ThanhTien, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" FontSize="14" Margin="16,0" VerticalAlignment="Center"/>
+                                            <Button Grid.Column="4" Content="✕"
+                                                    Command="{Binding DataContext.RemoveDishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}"
-                                                    Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.Status.Danger}" 
+                                                    Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.Status.Danger}"
                                                     FontWeight="Bold" FontSize="14" Cursor="Hand" Margin="16,0" HorizontalAlignment="Left"/>
                                         </Grid>
                                     </Border>
@@ -111,13 +131,15 @@
                 </ScrollViewer>
 
                 <!-- Totals Summary Row -->
-                <Border Grid.Row="2" Background="{StaticResource Brush.Surface.Subtle}" CornerRadius="10" Padding="16,12" Margin="0,14,0,0">
+                <Border Grid.Row="3" Background="{StaticResource Brush.Surface.Subtle}" CornerRadius="10" Padding="16,12" Margin="0,12,0,0">
                     <WrapPanel Orientation="Horizontal">
                         <StackPanel Orientation="Horizontal" Margin="0,0,20,4">
-                            <TextBlock Text="Tạm tính: " Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
-                            <TextBlock Text="{Binding SubTotal, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" FontSize="13" Margin="0,0,20,0"/>
-                            <TextBlock Text="VAT (8%): " Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
-                            <TextBlock Text="{Binding Vat, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" FontSize="13"/>
+                            <TextBlock Text="Tiền hàng: " Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
+                            <TextBlock Text="{Binding SubTotal, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" FontSize="13" Margin="0,0,18,0"/>
+                            <TextBlock Text="VAT: " Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
+                            <TextBlock Text="{Binding Vat, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" FontSize="13" Margin="0,0,18,0"/>
+                            <TextBlock Text="Giảm giá: " Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
+                            <TextBlock Text="{Binding Discount, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" FontSize="13"/>
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
@@ -131,20 +153,30 @@
 
         <!-- 3. Bottom Session Actions (Khớp Figma 6:310 & Frame 52:4) -->
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="18,14">
-            <WrapPanel Orientation="Horizontal">
-                <!-- Action Buttons Left: Chuyển bàn, Gộp bàn -->
-                <!-- Button / Chuyển bàn (Figma 52:359) -->
-                    <Button Content="Chuyển bàn" Click="OpenTransferModal_Click" Style="{StaticResource SecondaryButton}" Width="140" Height="42" Margin="0,4,12,4"/>
-                    
-                    <!-- Button / Gộp bàn -->
-                    <Button Content="Gộp bàn" Click="OpenMergeModal_Click" Style="{StaticResource SecondaryButton}" Width="130" Height="42" Margin="0,4,12,4"/>
-                    
-                    <!-- Button / Yêu cầu thanh toán (Figma 6:313) -->
-                    <Button Content="Yêu cầu thanh toán" Command="{Binding PayCommand}" Style="{StaticResource SecondaryButton}" Width="190" Height="42" Margin="0,4,12,4"/>
+            <DockPanel LastChildFill="False">
+                <Button DockPanel.Dock="Right" Content="Hủy phiên bàn"
+                        Command="{Binding CancelSessionCommand}"
+                        Visibility="{Binding CanCancelSession, Converter={StaticResource BoolToVis}}"
+                        Style="{StaticResource SecondaryButton}" Width="140" Height="42" Margin="8,4,0,4"/>
 
-                <!-- Button / Quay lại (Figma 6:315) -->
-                <Button Content="← Quay lại sơ đồ bàn" Command="{Binding BackCommand}" Style="{StaticResource SecondaryButton}" Width="180" Height="42" Margin="0,4,0,4"/>
-            </WrapPanel>
+                <WrapPanel Orientation="Horizontal">
+                    <Button Content="Mở bàn phục vụ"
+                            Command="{Binding OpenTableCommand}"
+                            Visibility="{Binding CanOpenTable, Converter={StaticResource BoolToVis}}"
+                            Style="{StaticResource PrimaryButton}" Width="165" Height="42" Margin="0,4,12,4"/>
+                    <Button Content="Dọn bàn xong"
+                            Command="{Binding FinishCleaningCommand}"
+                            Visibility="{Binding CanFinishCleaning, Converter={StaticResource BoolToVis}}"
+                            Style="{StaticResource PrimaryButton}" Width="155" Height="42" Margin="0,4,12,4"/>
+                    <Button Content="Chuyển bàn" Click="OpenTransferModal_Click" Style="{StaticResource SecondaryButton}" Width="130" Height="42" Margin="0,4,12,4"/>
+                    <Button Content="Gộp bàn" Click="OpenMergeModal_Click" Style="{StaticResource SecondaryButton}" Width="120" Height="42" Margin="0,4,12,4"/>
+                    <Button Content="Yêu cầu thanh toán"
+                            Command="{Binding PayCommand}"
+                            IsEnabled="{Binding CanRequestPayment}"
+                            Style="{StaticResource SecondaryButton}" Width="180" Height="42" Margin="0,4,12,4"/>
+                    <Button Content="← Quay lại sơ đồ bàn" Command="{Binding BackCommand}" Style="{StaticResource SecondaryButton}" Width="180" Height="42" Margin="0,4,0,4"/>
+                </WrapPanel>
+            </DockPanel>
         </Border>
     </Grid>
 </UserControl>

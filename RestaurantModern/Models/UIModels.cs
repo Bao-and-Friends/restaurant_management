@@ -46,6 +46,8 @@ public class TableItem
 
 public class OrderDetailItem
 {
+    public int ChiTietID { get; set; }
+    public int MonID { get; set; }
     public string MaMon { get; set; } = string.Empty;
     public string TenMon { get; set; } = string.Empty;
     public int SoLuong { get; set; } = 1;
@@ -57,6 +59,8 @@ public class OrderDetailItem
 
 public class MenuItemModel
 {
+    public int MonID { get; set; }
+    public int DanhMucID { get; set; }
     public string MaMon { get; set; } = string.Empty;
     public string TenMon { get; set; } = string.Empty;
     public string DanhMuc { get; set; } = "Món chính";
@@ -83,11 +87,17 @@ public class StaffItemModel
 
 public class InvoiceItemModel
 {
+    public int HoaDonID { get; set; }
+    public int BanID { get; set; }
     public string MaHD { get; set; } = string.Empty;
     public List<OrderDetailItem> BillItems { get; set; } = [];
     public string TenBan { get; set; } = string.Empty;
     public DateTime NgayLap { get; set; } = DateTime.Now;
     public string NhanVienLap { get; set; } = string.Empty;
+    public decimal TongTienHang { get; set; }
+    public decimal ThueVAT { get; set; }
+    public decimal GiamGia { get; set; }
+    public decimal PhuThu { get; set; }
     public decimal TongTien { get; set; }
     public string PhuongThuc { get; set; } = "Tiền mặt";
     public string TrangThai { get; set; } = "Đã thanh toán";

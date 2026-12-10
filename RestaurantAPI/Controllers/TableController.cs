@@ -73,5 +73,16 @@ namespace RestaurantAPI.Controllers
                 errors => this.Problem(errors)
             );
         }
+
+        // Xác nhận đã dọn xong bàn (Chờ Dọn -> Trống)
+        [HttpPost("{banId:int}/finish-cleaning")]
+        public async Task<IActionResult> FinishCleaning(int banId)
+        {
+            var result = await billService.FinishCleaningTableAsync(banId);
+            return result.Match(
+                _ => Ok(new ApiResponse(true, "Đã xác nhận dọn bàn xong!")),
+                errors => this.Problem(errors)
+            );
+        }
     }
 }

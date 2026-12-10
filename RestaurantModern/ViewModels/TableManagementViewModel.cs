@@ -180,7 +180,8 @@ public class TableManagementViewModel : ViewModelBase
             SucChua = t.SucChua,
             TrangThai = t.TrangThai,
             KhuVuc = khuVuc,
-            CheckIn = t.CheckIn
+            CheckIn = t.CheckIn,
+            TongTienTamTinh = t.TongTienTamTinh
         };
     }
 

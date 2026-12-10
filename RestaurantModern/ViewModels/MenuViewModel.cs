@@ -122,12 +122,15 @@ public class MenuViewModel : ViewModelBase
     {
         return new MenuItemModel
         {
+            MonID = d.MonID,
+            DanhMucID = d.DanhMucID,
             MaMon = d.MaMon,
             TenMon = d.TenMon,
             DanhMuc = string.IsNullOrWhiteSpace(d.TenDanhMuc) ? "Món chính" : d.TenDanhMuc,
             DonGia = d.DonGia,
             DonViTinh = string.IsNullOrWhiteSpace(d.DonViTinh) ? "Đĩa" : d.DonViTinh,
-            ConMon = !string.Equals(d.TrangThai, "Hết món", StringComparison.OrdinalIgnoreCase) && d.TrangThai != "0",
+            MoTa = d.MoTa ?? string.Empty,
+            ConMon = !string.Equals(d.TrangThai, "Hết món", StringComparison.OrdinalIgnoreCase) && !string.Equals(d.TrangThai, "Ngừng bán", StringComparison.OrdinalIgnoreCase) && d.TrangThai != "0",
             Icon = ResolveCategoryIcon(d.TenDanhMuc)
         };
     }

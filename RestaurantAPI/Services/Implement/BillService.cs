@@ -22,6 +22,19 @@ namespace RestaurantAPI.Services.Implement
             return await billRepo.GetAllBillAsync();
         }
 
+        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> GetBillWithDetailsByIdAsync(int hoaDonId)
+        {
+            if (hoaDonId <= 0)
+                return Error.Validation("Bill.InvalidId", "HoaDonID không hợp lệ!");
+
+            var bill = await billRepo.GetBillByIdAsync(hoaDonId);
+            if (bill is null)
+                return Error.NotFound("Bill.NotFound", $"Không tìm thấy hóa đơn có ID = {hoaDonId}!");
+
+            var items = await billDetailRepo.GetBillDetailsAsync(hoaDonId);
+            return (bill, items);
+        }
+
         public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> GetActiveBillByTableAsync(int banId)
         {
             if (banId <= 0)
@@ -135,6 +148,37 @@ namespace RestaurantAPI.Services.Implement
                 await uow.RollbackAsync();
                 return Error.Failure("Bill.CancelOpenTableFailed", $"Lỗi khi hủy mở bàn: {ex.Message}");
             }
+
+            await billNotifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
+                table.BanID,
+                table.MaBan,
+                table.TenBan,
+                "Trống",
+                null,
+                null
+            ));
+
+            return Result.Success;
+        }
+
+        public async Task<ErrorOr<Success>> FinishCleaningTableAsync(int banId)
+        {
+            if (banId <= 0)
+                return Error.Validation("Table.InvalidId", "BanID không hợp lệ!");
+
+            var table = await tableRepo.GetTableByIdAsync(banId);
+            if (table is null)
+                return Error.NotFound("Table.NotFound", $"Không tìm thấy bàn có ID = {banId}!");
+
+            string status = table.TrangThai?.Trim() ?? string.Empty;
+            if (!status.Equals("Chờ Dọn", StringComparison.OrdinalIgnoreCase) &&
+                !status.Equals("Chưa dọn", StringComparison.OrdinalIgnoreCase))
+            {
+                return Error.Conflict("Table.CannotFinishCleaning",
+                    $"Bàn '{table.TenBan}' đang ở trạng thái '{table.TrangThai}', không ở trạng thái Chờ Dọn!");
+            }
+
+            await tableRepo.UpdateTableStatusAsync(banId, "Trống");
 
             await billNotifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
                 table.BanID,

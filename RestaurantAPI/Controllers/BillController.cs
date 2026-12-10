@@ -19,6 +19,16 @@ namespace RestaurantAPI.Controllers
             return Ok(bills);
         }
 
+        [HttpGet("{hoaDonId:int}")]
+        public async Task<IActionResult> GetById(int hoaDonId)
+        {
+            var result = await billService.GetBillWithDetailsByIdAsync(hoaDonId);
+            return result.Match(
+                data => Ok(new BillWithDetailsResponse(true, "Lấy chi tiết hóa đơn thành công!", data.Bill, data.Items)),
+                errors => this.Problem(errors)
+            );
+        }
+
         [HttpGet("by-table/{banId:int}")]
         public async Task<IActionResult> GetActiveBillByTable(int banId)
         {

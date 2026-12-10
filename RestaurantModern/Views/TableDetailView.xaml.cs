@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using RestaurantModern.Dialogs;
+using RestaurantModern.Services;
 using RestaurantModern.ViewModels;
 
 namespace RestaurantModern.Views;
@@ -12,19 +13,21 @@ public partial class TableDetailView : UserControl
         InitializeComponent();
     }
 
-    private void OpenOrderModal_Click(object sender, RoutedEventArgs e)
+    private async void OpenOrderModal_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is TableDetailViewModel vm)
-        {
-            var dlg = new OrderModal(vm.Table.TenBan)
-            {
-                Owner = Window.GetWindow(this)
-            };
+        if (DataContext is not TableDetailViewModel vm)
+            return;
 
-            if (dlg.ShowDialog() == true && dlg.SelectedItems.Count > 0)
-            {
-                vm.AddOrderItems(dlg.SelectedItems);
-            }
+        var dishes = await vm.GetAvailableDishesAsync();
+
+        var dlg = new OrderModal(vm.Table.TenBan, dishes)
+        {
+            Owner = Window.GetWindow(this)
+        };
+
+        if (dlg.ShowDialog() == true && dlg.SelectedItems.Count > 0)
+        {
+            await vm.AddOrderItemsAsync(dlg.SelectedItems);
         }
     }
 

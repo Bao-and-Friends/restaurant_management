@@ -56,12 +56,21 @@
                         <TextBox x:Name="TxtSearchDish" TextChanged="SearchDish_TextChanged" 
                                  Width="200" Height="38" VerticalContentAlignment="Center" DockPanel.Dock="Right"
                                  ToolTip="Tìm theo tên món..."/>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="Tất cả" Click="Category_Click" Tag="Tất cả" Style="{StaticResource SecondaryButton}" Height="34" Padding="12,2" Margin="0,0,6,0"/>
-                            <Button Content="Lẩu &amp; Nướng" Click="Category_Click" Tag="Lẩu &amp; Nướng" Style="{StaticResource SecondaryButton}" Height="34" Padding="12,2" Margin="0,0,6,0"/>
-                            <Button Content="Món chính" Click="Category_Click" Tag="Món chính" Style="{StaticResource SecondaryButton}" Height="34" Padding="12,2" Margin="0,0,6,0"/>
-                            <Button Content="Đồ uống" Click="Category_Click" Tag="Đồ uống" Style="{StaticResource SecondaryButton}" Height="34" Padding="12,2"/>
-                        </StackPanel>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,10,0">
+                            <ItemsControl x:Name="LstCategories">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding}" Click="Category_Click" Tag="{Binding}"
+                                                Style="{StaticResource SecondaryButton}" Height="34" Padding="12,2" Margin="0,0,6,0"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
                     </DockPanel>
 
                     <!-- Dishes List (Cards) -->

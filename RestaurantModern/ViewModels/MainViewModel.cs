@@ -95,6 +95,8 @@ public class MainViewModel : ViewModelBase, IDisposable
                 await overview.LoadDataAsync();
             else if (CurrentViewModel is TableManagementViewModel tables)
                 await tables.LoadTablesAsync();
+            else if (CurrentViewModel is TableDetailViewModel detail && detail.Table.BanID == notification.BanID)
+                await detail.LoadSessionAsync();
             else if (CurrentViewModel is PaymentViewModel payment)
                 await payment.LoadInvoicesAsync(null);
         });
@@ -106,6 +108,10 @@ public class MainViewModel : ViewModelBase, IDisposable
         {
             if (CurrentViewModel is OverviewViewModel overview)
                 await overview.LoadDataAsync();
+            else if (CurrentViewModel is TableManagementViewModel tables)
+                await tables.LoadTablesAsync();
+            else if (CurrentViewModel is TableDetailViewModel detail && detail.Table.BanID == notification.BanID)
+                await detail.LoadSessionAsync();
             else if (CurrentViewModel is PaymentViewModel payment)
                 await payment.LoadInvoicesAsync(null);
             else if (CurrentViewModel is InvoiceViewModel invoices)

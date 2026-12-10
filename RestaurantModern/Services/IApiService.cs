@@ -39,4 +39,13 @@ public interface IApiService
     Task<IEnumerable<DishCategoryDATA>> GetDishCategoriesAsync();
     Task<InsertDishesResponse> InsertDishAsync(AddDishRequest request);
     Task<InsertDishesResponse> InsertDishesAsync(List<AddDishRequest> requests);
+
+    Task<BillWithDetailsResponse> OpenTableAsync(int banId, string? ghiChu = null);
+    Task<ApiResponse> CancelOpenTableAsync(int banId, string? lyDo = null);
+    Task<ApiResponse> FinishCleaningTableAsync(int banId);
+    Task<BillWithDetailsResponse> GetActiveBillByTableAsync(int banId);
+    Task<BillWithDetailsResponse> GetBillDetailsAsync(int hoaDonId);
+    Task<BillWithDetailsResponse> AddOrderItemsAsync(int hoaDonId, List<OrderItemRequest> items);
+    Task<BillWithDetailsResponse> UpdateOrderItemAsync(int chiTietId, UpdateOrderItemRequest request);
+    Task<BillWithDetailsResponse> RemoveOrderItemAsync(int chiTietId, string? lyDo = null);
 }

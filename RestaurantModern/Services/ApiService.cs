@@ -534,4 +534,95 @@ public class ApiService : IApiService
                 ?? $"Không thể xử lý yêu cầu nhân viên (HTTP {(int)response.StatusCode})."
         };
     }
+
+    public Task<BillWithDetailsResponse> OpenTableAsync(int banId, string? ghiChu = null)
+        => SendBillRequestAsync(() => _http.PostAsJsonAsync($"api/table/{banId}/open", new OpenTableRequest(ghiChu)));
+
+    public Task<ApiResponse> CancelOpenTableAsync(int banId, string? lyDo = null)
+        => SendApiRequestAsync(() => _http.PostAsJsonAsync($"api/table/{banId}/cancel", new CancelOpenTableRequest(lyDo)));
+
+    public Task<ApiResponse> FinishCleaningTableAsync(int banId)
+        => SendApiRequestAsync(() => _http.PostAsync($"api/table/{banId}/finish-cleaning", null));
+
+    public Task<BillWithDetailsResponse> GetActiveBillByTableAsync(int banId)
+        => SendBillRequestAsync(() => _http.GetAsync($"api/bill/by-table/{banId}"));
+
+    public Task<BillWithDetailsResponse> GetBillDetailsAsync(int hoaDonId)
+        => SendBillRequestAsync(() => _http.GetAsync($"api/bill/{hoaDonId}"));
+
+    public Task<BillWithDetailsResponse> AddOrderItemsAsync(int hoaDonId, List<OrderItemRequest> items)
+        => SendBillRequestAsync(() => _http.PostAsJsonAsync($"api/bill/{hoaDonId}/items", new AddOrderItemsRequest(items)));
+
+    public Task<BillWithDetailsResponse> UpdateOrderItemAsync(int chiTietId, UpdateOrderItemRequest request)
+        => SendBillRequestAsync(() => _http.PutAsJsonAsync($"api/bill/items/{chiTietId}", request));
+
+    public Task<BillWithDetailsResponse> RemoveOrderItemAsync(int chiTietId, string? lyDo = null)
+    {
+        var query = string.IsNullOrWhiteSpace(lyDo) ? "" : $"?lyDo={Uri.EscapeDataString(lyDo.Trim())}";
+        return SendBillRequestAsync(() => _http.DeleteAsync($"api/bill/items/{chiTietId}{query}"));
+    }
+
+    private async Task<BillWithDetailsResponse> SendBillRequestAsync(Func<Task<HttpResponseMessage>> call)
+    {
+        if (Token == OfflineToken)
+            return new BillWithDetailsResponse(false, "Đang ở chế độ ngoại tuyến, không thể đồng bộ hóa đơn lên máy chủ.");
+
+        try
+        {
+            using var res = await call();
+            IsServerConnected = true;
+            if (res.IsSuccessStatusCode)
+            {
+                return await res.Content.ReadFromJsonAsync<BillWithDetailsResponse>(JsonOptions)
+                    ?? new BillWithDetailsResponse(false, "Máy chủ trả về phản hồi rỗng.");
+            }
+
+            if (res.StatusCode == HttpStatusCode.Unauthorized)
+                return new BillWithDetailsResponse(false, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
+
+            var errMsg = await ExtractServerErrorMessage(res);
+            return new BillWithDetailsResponse(false, errMsg ?? $"Lỗi từ máy chủ (Mã: {(int)res.StatusCode})");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            IsServerConnected = false;
+            return new BillWithDetailsResponse(false, "Không thể kết nối đến máy chủ API.");
+        }
+        catch (Exception ex)
+        {
+            return new BillWithDetailsResponse(false, ex.Message);
+        }
+    }
+
+    private async Task<ApiResponse> SendApiRequestAsync(Func<Task<HttpResponseMessage>> call)
+    {
+        if (Token == OfflineToken)
+            return new ApiResponse(false, "Đang ở chế độ ngoại tuyến, không thể thực hiện thao tác trên máy chủ.");
+
+        try
+        {
+            using var res = await call();
+            IsServerConnected = true;
+            if (res.IsSuccessStatusCode)
+            {
+                return await res.Content.ReadFromJsonAsync<ApiResponse>(JsonOptions)
+                    ?? new ApiResponse(true, "Thao tác thành công.");
+            }
+
+            if (res.StatusCode == HttpStatusCode.Unauthorized)
+                return new ApiResponse(false, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
+
+            var errMsg = await ExtractServerErrorMessage(res);
+            return new ApiResponse(false, errMsg ?? $"Lỗi từ máy chủ (Mã: {(int)res.StatusCode})");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            IsServerConnected = false;
+            return new ApiResponse(false, "Không thể kết nối đến máy chủ API.");
+        }
+        catch (Exception ex)
+        {
+            return new ApiResponse(false, ex.Message);
+        }
+    }
 }
