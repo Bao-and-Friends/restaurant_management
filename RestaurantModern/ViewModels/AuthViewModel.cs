@@ -1,3 +1,4 @@
+using System.Windows.Threading;
 using RestaurantModern.Services;
 using RestaurantModern.ViewModels.Common;
 
@@ -5,8 +6,11 @@ namespace RestaurantModern.ViewModels;
 
 public class AuthViewModel : ViewModelBase
 {
+    private const int OtpExpirySeconds = 120;
+
     private readonly IApiService _api;
     private readonly Action _onLoginSuccess;
+    private readonly DispatcherTimer _otpTimer;
 
     private string _currentStep = "Login"; // "Login", "Forgot", "Otp", "Reset", "Success"
     private string _username = "";
@@ -17,11 +21,18 @@ public class AuthViewModel : ViewModelBase
     private string _errorMessage = "";
     private bool _isSuccessMessage;
     private bool _isLoading;
+    private int _otpSecondsRemaining;
 
     public string CurrentStep
     {
         get => _currentStep;
-        set => SetProperty(ref _currentStep, value);
+        set
+        {
+            if (SetProperty(ref _currentStep, value) && value != "Otp")
+            {
+                StopOtpTimer();
+            }
+        }
     }
 
     public string Username { get => _username; set => SetProperty(ref _username, value); }
@@ -29,6 +40,31 @@ public class AuthViewModel : ViewModelBase
     public string OtpCode { get => _otpCode; set => SetProperty(ref _otpCode, value); }
     public string NewPassword { get => _newPassword; set => SetProperty(ref _newPassword, value); }
     public string ConfirmPassword { get => _confirmPassword; set => SetProperty(ref _confirmPassword, value); }
+
+    public int OtpSecondsRemaining
+    {
+        get => _otpSecondsRemaining;
+        private set
+        {
+            if (SetProperty(ref _otpSecondsRemaining, value))
+            {
+                OnPropertyChanged(nameof(IsOtpExpired));
+                OnPropertyChanged(nameof(CanResendOtp));
+                OnPropertyChanged(nameof(OtpStatusText));
+                OnPropertyChanged(nameof(OtpStatusColor));
+                OnPropertyChanged(nameof(ResendOtpColor));
+                ResendOtpCommand?.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool IsOtpExpired => OtpSecondsRemaining <= 0;
+    public bool CanResendOtp => OtpSecondsRemaining <= 0 && !IsLoading;
+    public string OtpStatusText => OtpSecondsRemaining > 0
+        ? $"Mã hết hạn sau {OtpSecondsRemaining} giây"
+        : "Mã OTP đã hết hạn";
+    public string OtpStatusColor => OtpSecondsRemaining > 0 ? "#6B7B90" : "#EF4444";
+    public string ResendOtpColor => CanResendOtp ? "#2867BB" : "#93A1B2";
 
     public string ErrorMessage
     {
@@ -67,10 +103,23 @@ public class AuthViewModel : ViewModelBase
     public string AlertForeground => IsSuccessMessage ? "#15803D" : "#B91C1C";
     public string AlertIcon => IsSuccessMessage ? "✓" : "⚠";
 
-    public bool IsLoading { get => _isLoading; set => SetProperty(ref _isLoading, value); }
+    public bool IsLoading
+    {
+        get => _isLoading;
+        set
+        {
+            if (SetProperty(ref _isLoading, value))
+            {
+                OnPropertyChanged(nameof(CanResendOtp));
+                OnPropertyChanged(nameof(ResendOtpColor));
+                ResendOtpCommand?.RaiseCanExecuteChanged();
+            }
+        }
+    }
 
     public AsyncRelayCommand LoginCommand { get; }
     public AsyncRelayCommand SendOtpCommand { get; }
+    public AsyncRelayCommand ResendOtpCommand { get; }
     public AsyncRelayCommand VerifyOtpCommand { get; }
     public AsyncRelayCommand ResetPasswordCommand { get; }
     public RelayCommand SwitchStepCommand { get; }
@@ -80,6 +129,19 @@ public class AuthViewModel : ViewModelBase
     {
         _api = api;
         _onLoginSuccess = onLoginSuccess;
+
+        _otpTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _otpTimer.Tick += (_, _) =>
+        {
+            if (OtpSecondsRemaining > 0)
+            {
+                OtpSecondsRemaining--;
+            }
+            if (OtpSecondsRemaining <= 0)
+            {
+                _otpTimer.Stop();
+            }
+        };
 
         SwitchStepCommand = new RelayCommand(p =>
         {
@@ -132,36 +194,15 @@ public class AuthViewModel : ViewModelBase
             }
         });
 
-        SendOtpCommand = new AsyncRelayCommand(async () =>
-        {
-            if (string.IsNullOrWhiteSpace(Username))
-            {
-                IsSuccessMessage = false;
-                ErrorMessage = "Vui lòng nhập tên đăng nhập.";
-                return;
-            }
-
-            IsLoading = true;
-            ErrorMessage = string.Empty;
-            try
-            {
-                var res = await _api.ForgotPasswordAsync(Username);
-                CurrentStep = "Otp";
-                IsSuccessMessage = res.IsSuccess;
-                ErrorMessage = res.Message ?? "Mã OTP đã được gửi đến email đăng ký của bạn.";
-            }
-            finally
-            {
-                IsLoading = false;
-            }
-        });
+        SendOtpCommand = new AsyncRelayCommand(() => SendOtpCoreAsync(isResend: false));
+        ResendOtpCommand = new AsyncRelayCommand(_ => SendOtpCoreAsync(isResend: true), _ => CanResendOtp);
 
         VerifyOtpCommand = new AsyncRelayCommand(async () =>
         {
-            if (string.IsNullOrWhiteSpace(OtpCode))
+            if (string.IsNullOrWhiteSpace(OtpCode) || OtpCode.Trim().Length < 6)
             {
                 IsSuccessMessage = false;
-                ErrorMessage = "Vui lòng nhập mã OTP gồm 6 chữ số.";
+                ErrorMessage = "Vui lòng nhập đủ mã OTP gồm 6 chữ số.";
                 return;
             }
 
@@ -169,9 +210,10 @@ public class AuthViewModel : ViewModelBase
             ErrorMessage = string.Empty;
             try
             {
-                var res = await _api.VerifyOtpAsync(Username, OtpCode);
+                var res = await _api.VerifyOtpAsync(Username, OtpCode.Trim());
                 if (res.IsSuccess)
                 {
+                    StopOtpTimer();
                     CurrentStep = "Reset";
                     IsSuccessMessage = true;
                     ErrorMessage = "Xác thực mã OTP thành công! Vui lòng thiết lập mật khẩu mới.";
@@ -220,6 +262,8 @@ public class AuthViewModel : ViewModelBase
                 {
                     CurrentStep = "Success";
                     ErrorMessage = string.Empty;
+                    NewPassword = string.Empty;
+                    ConfirmPassword = string.Empty;
                 }
                 else
                 {
@@ -232,5 +276,53 @@ public class AuthViewModel : ViewModelBase
                 IsLoading = false;
             }
         });
+    }
+
+    private async Task SendOtpCoreAsync(bool isResend)
+    {
+        if (string.IsNullOrWhiteSpace(Username))
+        {
+            IsSuccessMessage = false;
+            ErrorMessage = "Vui lòng nhập tên đăng nhập.";
+            return;
+        }
+
+        IsLoading = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            var res = await _api.ForgotPasswordAsync(Username);
+            if (res.IsSuccess)
+            {
+                OtpCode = string.Empty;
+                CurrentStep = "Otp";
+                StartOtpTimer();
+                IsSuccessMessage = true;
+                ErrorMessage = res.Message ?? (isResend
+                    ? "Mã OTP mới đã được gửi đến email đăng ký của bạn."
+                    : "Mã OTP đã được gửi đến email đăng ký của bạn.");
+            }
+            else
+            {
+                IsSuccessMessage = false;
+                ErrorMessage = res.Message ?? "Không thể gửi mã OTP. Vui lòng kiểm tra lại tài khoản.";
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void StartOtpTimer()
+    {
+        _otpTimer.Stop();
+        OtpSecondsRemaining = OtpExpirySeconds;
+        _otpTimer.Start();
+    }
+
+    public void StopOtpTimer()
+    {
+        _otpTimer.Stop();
     }
 }

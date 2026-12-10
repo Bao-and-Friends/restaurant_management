@@ -37,6 +37,8 @@ public partial class AuthWindow : Window
                 UpdateStepVisibility(_vm.CurrentStep);
             }
         };
+
+        Closed += (_, _) => _vm.StopOtpTimer();
     }
 
     private void UpdateStepVisibility(string step)

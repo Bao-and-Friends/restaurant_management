@@ -108,12 +108,28 @@
                             <!-- 3. OTP STEP (Figma 5:82) -->
                             <StackPanel x:Name="OtpPanel" Visibility="Collapsed">
                                 <TextBlock Text="Nhập mã OTP" FontSize="30" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}"/>
-                                <TextBlock Text="Vui lòng nhập mã OTP 6 chữ số đã được gửi về email." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,6,0,20"/>
+                                <TextBlock Text="Mã gồm 6 chữ số, có hiệu lực trong 2 phút." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,6,0,20"/>
 
-                                <TextBlock Text="Mã OTP xác thực" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                                <TextBox Text="{Binding OtpCode, UpdateSourceTrigger=PropertyChanged}" Height="46" FontSize="20" FontWeight="Bold" TextAlignment="Center" Margin="0,0,0,20"/>
+                                <TextBlock Text="Mã xác thực gồm 6 số" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                                <TextBox Text="{Binding OtpCode, UpdateSourceTrigger=PropertyChanged}" MaxLength="6" Height="52" FontSize="22" FontWeight="Bold" TextAlignment="Center" Margin="0,0,0,10"/>
 
-                                <Button Content="Xác nhận mã OTP" Click="VerifyOtp_Click" Style="{StaticResource PrimaryButton}" Height="48" Margin="0,0,0,12"/>
+                                <!-- OTP Countdown & Resend (Figma 5:107) -->
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                                    <TextBlock Text="{Binding OtpStatusText}" Foreground="{Binding OtpStatusColor}" FontSize="12.5" VerticalAlignment="Center"/>
+                                    <Button Content="Gửi lại mã" Command="{Binding ResendOtpCommand}"
+                                            Foreground="{Binding ResendOtpColor}" FontWeight="Bold" FontSize="12.5"
+                                            Cursor="Hand" Margin="14,0,0,0" VerticalAlignment="Center">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="Transparent" Padding="4,2">
+                                                    <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </StackPanel>
+
+                                <Button Content="Xác minh OTP" Click="VerifyOtp_Click" Style="{StaticResource PrimaryButton}" Height="48" Margin="0,0,0,12"/>
                                 <Button Content="← Quay lại đăng nhập" Click="GoLogin_Click" Style="{StaticResource SecondaryButton}" Height="42"/>
                             </StackPanel>
 
