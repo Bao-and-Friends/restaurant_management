@@ -17,6 +17,10 @@ public interface IApiService
     event Action<ChatMessageNotification>? ChatMessageReceived;
     event Action<bool>? RealtimeConnectionChanged;
     event Action? CurrentStaffUpdated;
+    event Action<string>? SessionExpired;
+
+    DateTimeOffset? TokenExpiresAt { get; }
+    bool IsSessionExpired { get; }
 
     Task StartRealtimeAsync();
     Task StopRealtimeAsync();

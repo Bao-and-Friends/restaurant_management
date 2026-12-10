@@ -20,6 +20,11 @@ public class ApiService : IApiService
     public bool IsLoggedIn => CurrentStaff != null;
     public bool IsServerConnected { get; private set; }
     public bool IsRealtimeConnected => _signalR.IsConnected;
+    public DateTimeOffset? TokenExpiresAt { get; private set; }
+    public bool IsSessionExpired => !string.IsNullOrWhiteSpace(Token)
+                                    && Token != OfflineToken
+                                    && TokenExpiresAt.HasValue
+                                    && DateTimeOffset.UtcNow >= TokenExpiresAt.Value;
 
     public event Action<TableStatusNotification>? TableStatusChanged
     {
@@ -52,6 +57,29 @@ public class ApiService : IApiService
     }
 
     public event Action? CurrentStaffUpdated;
+    public event Action<string>? SessionExpired;
+
+    private bool _sessionExpiredNotified;
+
+    private sealed class SessionGuardHandler(ApiService owner, HttpMessageHandler innerHandler)
+        : DelegatingHandler(innerHandler)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            bool isAuthEndpoint = path.Contains("/api/auth/", StringComparison.OrdinalIgnoreCase);
+
+            if (!isAuthEndpoint && owner.IsSessionExpired)
+                owner.NotifySessionExpiredOnce("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+
+            var response = await base.SendAsync(request, cancellationToken);
+
+            if (!isAuthEndpoint && response.StatusCode == HttpStatusCode.Unauthorized && owner.IsLoggedIn && owner.Token != OfflineToken)
+                owner.NotifySessionExpiredOnce("Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
+
+            return response;
+        }
+    }
 
     public ApiService()
     {
@@ -60,12 +88,41 @@ public class ApiService : IApiService
             // Bỏ qua kiểm tra SSL cert nội bộ của localhost để tránh trễ khi gọi API cục bộ
             ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
         };
-        _http = new HttpClient(handler)
+        _http = new HttpClient(new SessionGuardHandler(this, handler))
         {
             BaseAddress = new Uri("https://localhost:7216/"),
             Timeout = TimeSpan.FromSeconds(10)
         };
         _signalR = new SignalRService("https://localhost:7216/hubs/restaurant");
+    }
+
+    private void NotifySessionExpiredOnce(string message)
+    {
+        if (_sessionExpiredNotified) return;
+        _sessionExpiredNotified = true;
+        SessionExpired?.Invoke(message);
+    }
+
+    private static DateTimeOffset? ParseJwtExpiry(string token)
+    {
+        try
+        {
+            var parts = token.Split('.');
+            if (parts.Length < 2) return null;
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            payload = (payload.Length % 4) switch
+            {
+                2 => payload + "==",
+                3 => payload + "=",
+                _ => payload
+            };
+            var jsonBytes = Convert.FromBase64String(payload);
+            using var doc = JsonDocument.Parse(jsonBytes);
+            if (doc.RootElement.TryGetProperty("exp", out var expProp) && expProp.TryGetInt64(out var unixSeconds))
+                return DateTimeOffset.FromUnixTimeSeconds(unixSeconds);
+        }
+        catch { }
+        return null;
     }
 
     public Task StartRealtimeAsync() => _signalR.StartAsync(() => Token);
@@ -120,6 +177,8 @@ public class ApiService : IApiService
             if (result != null && result.IsSuccess && !string.IsNullOrWhiteSpace(result.Token))
             {
                 Token = result.Token;
+                TokenExpiresAt = ParseJwtExpiry(result.Token);
+                _sessionExpiredNotified = false;
                 CurrentStaff = result.Staff;
                 _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token);
                 IsServerConnected = true;
@@ -142,6 +201,8 @@ public class ApiService : IApiService
     public void Logout()
     {
         Token = null;
+        TokenExpiresAt = null;
+        _sessionExpiredNotified = false;
         CurrentStaff = null;
         _http.DefaultRequestHeaders.Authorization = null;
         _ = StopRealtimeAsync();

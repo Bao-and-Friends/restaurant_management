@@ -92,6 +92,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.NewAccountCreated += OnNewAccountCreated;
         _api.ChatMessageReceived += OnChatMessageReceived;
         _api.CurrentStaffUpdated += OnCurrentStaffUpdated;
+        _api.SessionExpired += OnSessionExpired;
 
         InitNavigation();
 
@@ -163,6 +164,18 @@ public class MainViewModel : ViewModelBase, IDisposable
         });
     }
 
+    private void OnSessionExpired(string message)
+    {
+        Application.Current?.Dispatcher.InvokeAsync(() =>
+        {
+            if (_disposed) return;
+            Dispose();
+            _api.Logout();
+            MessageBox.Show(message, "Phiên đăng nhập hết hạn", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _onLogout();
+        });
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -172,6 +185,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.NewAccountCreated -= OnNewAccountCreated;
         _api.ChatMessageReceived -= OnChatMessageReceived;
         _api.CurrentStaffUpdated -= OnCurrentStaffUpdated;
+        _api.SessionExpired -= OnSessionExpired;
         GC.SuppressFinalize(this);
     }
 
