@@ -31,6 +31,14 @@ public class OverviewViewModel : ViewModelBase
     public ObservableCollection<TableItem> ActiveTables { get; } = [];
 
     public RelayCommand RefreshCommand { get; }
+    public bool CanViewFinance =>
+        string.Equals(_api.CurrentStaff?.VaiTro?.Trim(), "Quản lý", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(_api.CurrentStaff?.VaiTro?.Trim(), "Thu ngân", StringComparison.OrdinalIgnoreCase);
+
+    public string RevenueSourceNote => _api.IsServerConnected
+        ? "Cập nhật trực tiếp từ hóa đơn đã thanh toán"
+        : "Chế độ ngoại tuyến";
+
     public RelayCommand ViewAllTablesCommand { get; }
     public RelayCommand SelectTableCommand { get; }
 
@@ -67,6 +75,7 @@ public class OverviewViewModel : ViewModelBase
         {
             var rawTables = (await _api.GetTablesAsync()).ToList();
             var rawBills = (await _api.GetBillsAsync()).ToList();
+            OnPropertyChanged(nameof(RevenueSourceNote));
 
             DataSourceNote = _api.IsServerConnected
                 ? "Theo dõi các bàn đang có khách hoặc cần xử lý"
@@ -82,10 +91,8 @@ public class OverviewViewModel : ViewModelBase
 
             var paidBillsToday = rawBills.Where(b => b.TrangThai.Equals("Đã thanh toán", StringComparison.OrdinalIgnoreCase)
                                                   && ((b.ThoiGianRa.HasValue && b.ThoiGianRa.Value.Date == DateTime.Today)
-                                                      || b.ThoiGianVao.Date == DateTime.Today)).ToList();
-            TodayRevenue = paidBillsToday.Count > 0
-                ? paidBillsToday.Sum(b => b.TongThanhToan)
-                : rawBills.Where(b => b.TrangThai.Equals("Đã thanh toán", StringComparison.OrdinalIgnoreCase)).Sum(b => b.TongThanhToan);
+                                                      || (!b.ThoiGianRa.HasValue && b.ThoiGianVao.Date == DateTime.Today))).ToList();
+            TodayRevenue = paidBillsToday.Sum(b => b.TongThanhToan);
 
             ActiveTables.Clear();
             var attentionTables = rawTables
@@ -97,7 +104,7 @@ public class OverviewViewModel : ViewModelBase
             {
                 var pendingBill = rawBills.FirstOrDefault(b =>
                     (b.BanID == t.BanID || (!string.IsNullOrEmpty(b.MaBan) && b.MaBan == t.MaBan))
-                    && !b.TrangThai.Equals("Đã thanh toán", StringComparison.OrdinalIgnoreCase));
+                    && string.Equals(b.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase));
 
                 ActiveTables.Add(new TableItem
                 {
@@ -107,7 +114,7 @@ public class OverviewViewModel : ViewModelBase
                     SucChua = t.SucChua,
                     TrangThai = t.TrangThai,
                     CheckIn = t.CheckIn,
-                    TongTienTamTinh = pendingBill?.TongThanhToan ?? 0
+                    TongTienTamTinh = t.TongTienTamTinh > 0 ? t.TongTienTamTinh : (pendingBill?.TongThanhToan ?? 0)
                 });
             }
         }

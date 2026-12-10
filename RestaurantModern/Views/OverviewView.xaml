@@ -115,11 +115,12 @@
 
                 <!-- Right: Thao tác nhanh (Khớp Figma 6:71) -->
                 <StackPanel Grid.Column="1">
-                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,18">
+                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,18"
+                            Visibility="{Binding CanViewFinance, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
-                            <TextBlock Text="Doanh thu đã thu (demo)" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5"/>
+                            <TextBlock Text="Doanh thu đã thu hôm nay" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5"/>
                             <TextBlock Text="{Binding TodayRevenue, StringFormat='{}{0:N0} đ'}" Foreground="{StaticResource Brush.Accent.Primary}" FontSize="26" FontWeight="Bold" Margin="0,6,0,0"/>
-                            <TextBlock Text="Chưa kết nối API báo cáo" Foreground="{StaticResource Brush.Text.Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <TextBlock Text="{Binding RevenueSourceNote}" Foreground="{StaticResource Brush.Text.Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Padding="22" Margin="0,0,0,18">
@@ -130,13 +131,13 @@
                             <Button Content="Mở quản lý bàn  →" Command="{Binding OpenTablesCommand}" Style="{StaticResource QuickActionButton}" Margin="0,0,0,12"/>
 
                             <!-- Quick Action 2: Mở màn hình thanh toán (Figma 6:75) -->
-                            <Button Content="Mở màn hình thanh toán  →" Command="{Binding OpenPaymentCommand}" Style="{StaticResource QuickActionButton}" Margin="0,0,0,12"/>
+                            <Button Content="Mở màn hình thanh toán  →" Command="{Binding OpenPaymentCommand}" Visibility="{Binding CanViewFinance, Converter={StaticResource BoolToVis}}" Style="{StaticResource QuickActionButton}" Margin="0,0,0,12"/>
 
                             <!-- Quick Action 3: Chat nội bộ (Figma 6:77) -->
                             <Button Content="Chat nội bộ  →" Command="{Binding OpenChatCommand}" Style="{StaticResource QuickActionButton}" Margin="0,0,0,12"/>
 
                             <!-- Quick Action 4: Xem hóa đơn (Figma 6:79) -->
-                            <Button Content="Xem hóa đơn  →" Command="{Binding OpenInvoicesCommand}" Style="{StaticResource QuickActionButton}"/>
+                            <Button Content="Xem hóa đơn  →" Command="{Binding OpenInvoicesCommand}" Visibility="{Binding CanViewFinance, Converter={StaticResource BoolToVis}}" Style="{StaticResource QuickActionButton}"/>
                         </StackPanel>
                     </Border>
 

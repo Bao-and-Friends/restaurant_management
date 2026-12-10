@@ -7,7 +7,7 @@
    <StackPanel>
     <WrapPanel Margin="0,0,0,10">
      <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Width="260" Height="40" Margin="0,0,12,6" ToolTip="Tìm theo tên hoặc mã món"/>
-     <Button Content="+ Thêm món ăn mới" Click="AddDish_Click" Style="{StaticResource PrimaryButton}" Height="40" Padding="16,4" Margin="0,0,0,6"/>
+     <Button Content="+ Thêm món ăn mới" Click="AddDish_Click" Visibility="{Binding IsManager, Converter={StaticResource BoolToVis}}" Style="{StaticResource PrimaryButton}" Height="40" Padding="16,4" Margin="0,0,0,6"/>
     </WrapPanel>
     <WrapPanel>
      <Button Content="Tất cả" Command="{Binding FilterCommand}" CommandParameter="Tất cả" Style="{StaticResource SecondaryButton}" Margin="0,0,6,6" Padding="12,5"/>
@@ -38,10 +38,10 @@
      <DataGridTextColumn Header="Đơn vị" Binding="{Binding DonViTinh}" Width="85"/>
      <DataGridTextColumn Header="Đơn giá" Binding="{Binding DonGia, StringFormat='{}{0:N0} đ'}" Width="120"/>
      <DataGridTemplateColumn Header="Trạng thái" Width="150"><DataGridTemplateColumn.CellTemplate><DataTemplate>
-      <Button Content="{Binding StatusText}" Foreground="{Binding StatusFg}" Command="{Binding DataContext.ToggleAvailabilityCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Style="{StaticResource SecondaryButton}" Height="34" Margin="6,0"/>
+      <Button Content="{Binding StatusText}" Foreground="{Binding StatusFg}" Command="{Binding DataContext.ToggleAvailabilityCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" IsEnabled="{Binding DataContext.IsManager, RelativeSource={RelativeSource AncestorType=UserControl}}" Style="{StaticResource SecondaryButton}" Height="34" Margin="6,0"/>
      </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
      <DataGridTemplateColumn Header="Thao tác" Width="85"><DataGridTemplateColumn.CellTemplate><DataTemplate>
-      <Button Content="Sửa" Click="EditDish_Click" Tag="{Binding}" Style="{StaticResource SecondaryButton}" Height="34" Margin="6,0"/>
+      <Button Content="Sửa" Click="EditDish_Click" Tag="{Binding}" Visibility="{Binding DataContext.IsManager, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" Style="{StaticResource SecondaryButton}" Height="34" Margin="6,0"/>
      </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
     </DataGrid.Columns>
    </DataGrid>

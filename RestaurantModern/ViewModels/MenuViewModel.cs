@@ -23,6 +23,7 @@ public class MenuViewModel : ViewModelBase
 
     public ObservableCollection<MenuItemModel> FilteredDishes { get; } = [];
     public List<DishCategoryDATA> Categories { get; private set; } = [];
+    public bool IsManager => string.Equals(_api.CurrentStaff?.VaiTro?.Trim(), "Quản lý", StringComparison.OrdinalIgnoreCase);
 
     public string SelectedCategory
     {
@@ -47,6 +48,7 @@ public class MenuViewModel : ViewModelBase
         RefreshCommand = new RelayCommand(async () => await LoadMenuAsync());
         ToggleAvailabilityCommand = new RelayCommand(p =>
         {
+            if (!IsManager) return;
             if (p is MenuItemModel item)
             {
                 item.ConMon = !item.ConMon;

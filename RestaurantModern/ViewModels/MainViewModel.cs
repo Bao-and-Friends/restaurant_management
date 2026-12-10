@@ -53,7 +53,19 @@ public class MainViewModel : ViewModelBase, IDisposable
     public string CurrentStaffName => _api.CurrentStaff?.HoTen ?? "Trần Quốc Huy";
     public string CurrentStaffRole => _api.CurrentStaff?.VaiTro ?? "Quản lý";
     public string CurrentStaffCode => _api.CurrentStaff?.MaNV ?? "NV001";
-    public bool IsManager => CurrentStaffRole.Equals("Quản lý", StringComparison.OrdinalIgnoreCase);
+    public bool IsManager => CurrentStaffRole.Trim().Equals("Quản lý", StringComparison.OrdinalIgnoreCase);
+    public bool IsCashier => CurrentStaffRole.Trim().Equals("Thu ngân", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsNavTagAllowed(string tag)
+    {
+        return tag.ToLowerInvariant() switch
+        {
+            "home" or "tables" or "table-detail" or "menu" or "shifts" or "chat" or "profile" => true,
+            "payment" or "invoices" or "promo" or "reports" => IsManager || IsCashier,
+            "stock" or "staff" or "logs" => IsManager,
+            _ => IsManager
+        };
+    }
 
     public RelayCommand LogoutCommand { get; }
     public RelayCommand NavigateCommand { get; }
@@ -154,25 +166,51 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     private void InitNavigation()
     {
-        // Khớp chính xác 13 mục trong Figma (Node 6:3)
+        var allItems = new List<NavigationItem>
+        {
+            new() { Tag = "home", Title = "Tổng quan", Icon = "🏠", Subtitle = "Tình hình nhà hàng tổng quan" },
+            new() { Tag = "tables", Title = "Quản lý bàn", Icon = "🪑", Subtitle = "Theo dõi trạng thái bàn theo thời gian thực" },
+            new() { Tag = "payment", Title = "Thanh toán", Icon = "💳", Subtitle = "Thanh toán hóa đơn bàn đang dùng" },
+            new() { Tag = "invoices", Title = "Hóa đơn", Icon = "📄", Subtitle = "Lịch sử hóa đơn và chứng từ thanh toán" },
+            new() { Tag = "menu", Title = "Thực đơn", Icon = "🍲", Subtitle = "Danh sách món ăn và giá bán" },
+            new() { Tag = "stock", Title = "Quản lý kho", Icon = "📦", Subtitle = "Tồn kho nguyên vật liệu và cảnh báo" },
+            new() { Tag = "staff", Title = "Nhân viên", Icon = "👥", Subtitle = "Danh sách nhân sự và tài khoản" },
+            new() { Tag = "shifts", Title = "Ca làm việc", Icon = "⏱", Subtitle = "Phân chia ca trực nhân viên" },
+            new() { Tag = "promo", Title = "Khuyến mãi", Icon = "🎁", Subtitle = "Chương trình ưu đãi và giảm giá" },
+            new() { Tag = "reports", Title = "Thống kê", Icon = "📊", Subtitle = "Báo cáo doanh thu & hóa đơn" },
+            new() { Tag = "chat", Title = "Chat nội bộ", Icon = "💬", Subtitle = "Trao đổi giữa phục vụ và bếp" },
+            new() { Tag = "logs", Title = "Nhật ký", Icon = "📋", Subtitle = "Lịch sử hoạt động hệ thống" },
+            new() { Tag = "profile", Title = "Hồ sơ", Icon = "👤", Subtitle = "Thông tin cá nhân & đổi mật khẩu" }
+        };
+
         NavItems.Clear();
-        NavItems.Add(new NavigationItem { Tag = "home", Title = "Tổng quan", Icon = "🏠", Subtitle = "Tình hình nhà hàng tổng quan" });
-        NavItems.Add(new NavigationItem { Tag = "tables", Title = "Quản lý bàn", Icon = "🪑", Subtitle = "Theo dõi trạng thái bàn theo thời gian thực" });
-        NavItems.Add(new NavigationItem { Tag = "payment", Title = "Thanh toán", Icon = "💳", Subtitle = "Thanh toán hóa đơn bàn đang dùng" });
-        NavItems.Add(new NavigationItem { Tag = "invoices", Title = "Hóa đơn", Icon = "📄", Subtitle = "Lịch sử hóa đơn và chứng từ thanh toán" });
-        NavItems.Add(new NavigationItem { Tag = "menu", Title = "Thực đơn", Icon = "🍲", Subtitle = "Danh sách món ăn và giá bán" });
-        NavItems.Add(new NavigationItem { Tag = "stock", Title = "Quản lý kho", Icon = "📦", Subtitle = "Tồn kho nguyên vật liệu và cảnh báo" });
-        NavItems.Add(new NavigationItem { Tag = "staff", Title = "Nhân viên", Icon = "👥", Subtitle = "Danh sách nhân sự và tài khoản" });
-        NavItems.Add(new NavigationItem { Tag = "shifts", Title = "Ca làm việc", Icon = "⏱", Subtitle = "Phân chia ca trực nhân viên" });
-        NavItems.Add(new NavigationItem { Tag = "promo", Title = "Khuyến mãi", Icon = "🎁", Subtitle = "Chương trình ưu đãi và giảm giá" });
-        NavItems.Add(new NavigationItem { Tag = "reports", Title = "Thống kê", Icon = "📊", Subtitle = "Báo cáo doanh thu & hóa đơn" });
-        NavItems.Add(new NavigationItem { Tag = "chat", Title = "Chat nội bộ", Icon = "💬", Subtitle = "Trao đổi giữa phục vụ và bếp" });
-        NavItems.Add(new NavigationItem { Tag = "logs", Title = "Nhật ký", Icon = "📋", Subtitle = "Lịch sử hoạt động hệ thống" });
-        NavItems.Add(new NavigationItem { Tag = "profile", Title = "Hồ sơ", Icon = "👤", Subtitle = "Thông tin cá nhân & đổi mật khẩu" });
+        foreach (var item in allItems.Where(i => IsNavTagAllowed(i.Tag)))
+            NavItems.Add(item);
     }
 
     public void Navigate(string tag, object? parameter)
     {
+        if (!IsNavTagAllowed(tag))
+        {
+            if (tag.Equals("payment", StringComparison.OrdinalIgnoreCase) && parameter is TableItem tableItem)
+            {
+                MessageBox.Show(
+                    $"{tableItem.TenBan} đã sẵn sàng thanh toán.\nVai trò '{CurrentStaffRole}' không có quyền thu tiền trực tiếp; vui lòng báo Thu ngân xử lý tại quầy.",
+                    "Yêu cầu thanh toán",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            else
+            {
+                MessageBox.Show(
+                    $"Vai trò '{CurrentStaffRole}' không có quyền truy cập chức năng này.",
+                    "Phân quyền truy cập",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+            return;
+        }
+
         switch (tag.ToLower())
         {
             case "home":

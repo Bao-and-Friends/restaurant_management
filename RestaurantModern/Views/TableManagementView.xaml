@@ -64,7 +64,9 @@
                 <DockPanel LastChildFill="True" Margin="0,0,12,8">
                     <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
                         <Button Content="Làm mới" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" Height="36" Padding="14,4" Margin="0,0,8,0"/>
-                        <Button Content="+ Thêm bàn" Click="AddTable_Click" Style="{StaticResource PrimaryButton}" Height="36" Padding="16,4"/>
+                        <Button Content="+ Thêm bàn" Click="AddTable_Click"
+                                Visibility="{Binding IsManager, Converter={StaticResource BoolToVis}}"
+                                Style="{StaticResource PrimaryButton}" Height="36" Padding="16,4"/>
                     </WrapPanel>
                     <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" MaxWidth="300" Height="36" HorizontalAlignment="Left" MinWidth="180" VerticalContentAlignment="Center" Margin="0,0,10,0" ToolTip="Tìm theo tên hoặc mã bàn..."/>
                 </DockPanel>

@@ -20,6 +20,7 @@ public class TableManagementViewModel : ViewModelBase
     private string _dataSourceNote = "Đang tải danh sách bàn...";
 
     public ObservableCollection<TableItem> FilteredTables { get; } = [];
+    public bool IsManager => string.Equals(_api.CurrentStaff?.VaiTro?.Trim(), "Quản lý", StringComparison.OrdinalIgnoreCase);
 
     public int TotalTables => _allTables.Count;
     public int EmptyTables => CountStatus("Trống");
