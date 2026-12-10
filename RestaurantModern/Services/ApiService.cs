@@ -594,6 +594,39 @@ public class ApiService : IApiService
         }
     }
 
+    public async Task<RevenueReportResponse> GetRevenueReportAsync(DateTime? fromDate = null, DateTime? toDate = null)
+    {
+        var end = (toDate ?? DateTime.Today).Date;
+        var start = (fromDate ?? end.AddDays(-6)).Date;
+
+        if (Token == OfflineToken)
+            return new RevenueReportResponse(false, "Đang ở chế độ ngoại tuyến.", start, end, 0, 0, 0, 0, [], [], 0);
+
+        try
+        {
+            var url = $"api/report/revenue?fromDate={start:yyyy-MM-dd}&toDate={end:yyyy-MM-dd}";
+            using var res = await _http.GetAsync(url);
+            IsServerConnected = true;
+            if (res.IsSuccessStatusCode)
+            {
+                return await res.Content.ReadFromJsonAsync<RevenueReportResponse>(JsonOptions)
+                    ?? new RevenueReportResponse(false, "Phản hồi rỗng.", start, end, 0, 0, 0, 0, [], [], 0);
+            }
+
+            var errMsg = await ExtractServerErrorMessage(res);
+            return new RevenueReportResponse(false, errMsg ?? $"Lỗi tải báo cáo (Mã: {(int)res.StatusCode}).", start, end, 0, 0, 0, 0, [], [], 0);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            IsServerConnected = false;
+            return new RevenueReportResponse(false, "Không thể kết nối đến máy chủ API.", start, end, 0, 0, 0, 0, [], [], 0);
+        }
+        catch (Exception ex)
+        {
+            return new RevenueReportResponse(false, ex.Message, start, end, 0, 0, 0, 0, [], [], 0);
+        }
+    }
+
     private async Task<BillWithDetailsResponse> SendBillRequestAsync(Func<Task<HttpResponseMessage>> call)
     {
         if (Token == OfflineToken)
