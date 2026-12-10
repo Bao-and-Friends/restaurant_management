@@ -85,5 +85,44 @@ namespace RestaurantAPI.Services.Implement
 
             return createdDishes;
         }
+
+        public async Task<ErrorOr<DishDATA>> UpdateDishAsync(int monId, UpdateDishRequest request)
+        {
+            if (monId <= 0)
+                return Error.Validation("Dish.InvalidId", "MonID không hợp lệ!");
+
+            if (string.IsNullOrWhiteSpace(request.TenMon))
+                return Error.Validation("Dish.EmptyName", "Vui lòng điền tên món!");
+
+            if (request.DonGia <= 0)
+                return Error.Validation("Dish.InvalidPrice", "Đơn giá phải lớn hơn 0!");
+
+            if (request.DanhMucID <= 0)
+                return Error.Validation("Dish.InvalidCategory", "Vui lòng chọn danh mục hợp lệ!");
+
+            var existing = await dishRepo.GetDishByIdAsync(monId);
+            if (existing is null)
+                return Error.NotFound("Dish.NotFound", $"Không tìm thấy món có ID = {monId}!");
+
+            if (!await dishRepo.CategoryExistsAsync(request.DanhMucID))
+                return Error.NotFound("Dish.CategoryNotFound", $"Danh mục không tồn tại (ID: {request.DanhMucID})");
+
+            if (await dishRepo.IsDishNameUsedByOtherAsync(monId, request.TenMon.Trim()))
+                return Error.Conflict("Dish.DuplicateName", $"Tên món '{request.TenMon.Trim()}' đã tồn tại!");
+
+            string? status = string.IsNullOrWhiteSpace(request.TrangThai) ? existing.TrangThai : request.TrangThai.Trim();
+            if (!string.Equals(status, "Đang bán", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(status, "Hết món", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(status, "Ngừng bán", StringComparison.OrdinalIgnoreCase))
+            {
+                return Error.Validation("Dish.InvalidStatus", "Trạng thái món phải là 'Đang bán', 'Hết món' hoặc 'Ngừng bán'!");
+            }
+
+            var updated = await dishRepo.UpdateDishAsync(monId, request with { TrangThai = status });
+            if (updated is null)
+                return Error.Failure("Dish.UpdateFail", "Không thể cập nhật thông tin món ăn!");
+
+            return updated;
+        }
     }
 }

@@ -9,5 +9,7 @@ namespace RestaurantAPI.Services.Interface
         Task<IEnumerable<TableDATA>> GetAllTablesAsync();
         Task<ErrorOr<TableDATA>> InsertTableAsync(AddTableRequest request);
         Task<ErrorOr<List<TableDATA>>> InsertTablesAsync(IReadOnlyList<AddTableRequest> requests);
+        Task<ErrorOr<TableDATA>> UpdateTableAsync(int banId, UpdateTableRequest request);
+        Task<ErrorOr<Success>> DeleteTableAsync(int banId);
     }
 }

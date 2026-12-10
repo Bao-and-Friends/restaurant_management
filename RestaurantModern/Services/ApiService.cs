@@ -627,6 +627,56 @@ public class ApiService : IApiService
         }
     }
 
+    public Task<TableActionResponse> UpdateTableAsync(int banId, UpdateTableRequest request)
+        => SendTypedActionAsync(
+            () => _http.PutAsJsonAsync($"api/table/{banId}", request),
+            msg => new TableActionResponse(false, msg),
+            "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được cập nhật bàn.");
+
+    public Task<ApiResponse> DeleteTableAsync(int banId)
+        => SendApiRequestAsync(() => _http.DeleteAsync($"api/table/{banId}"));
+
+    public Task<DishActionResponse> UpdateDishAsync(int monId, UpdateDishRequest request)
+        => SendTypedActionAsync(
+            () => _http.PutAsJsonAsync($"api/dish/{monId}", request),
+            msg => new DishActionResponse(false, msg),
+            "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được chỉnh sửa món.");
+
+    private async Task<TResponse> SendTypedActionAsync<TResponse>(
+        Func<Task<HttpResponseMessage>> call,
+        Func<string, TResponse> onError,
+        string forbiddenMessage)
+    {
+        if (Token == OfflineToken)
+            return onError("Đang ở chế độ ngoại tuyến, không thể cập nhật lên máy chủ.");
+
+        try
+        {
+            using var res = await call();
+            IsServerConnected = true;
+            if (res.IsSuccessStatusCode)
+            {
+                var ok = await res.Content.ReadFromJsonAsync<TResponse>(JsonOptions);
+                return ok ?? onError("Máy chủ trả về phản hồi rỗng.");
+            }
+
+            if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                return onError(forbiddenMessage);
+
+            var errMsg = await ExtractServerErrorMessage(res);
+            return onError(errMsg ?? $"Lỗi từ máy chủ (Mã: {(int)res.StatusCode})");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            IsServerConnected = false;
+            return onError("Không thể kết nối đến máy chủ API.");
+        }
+        catch (Exception ex)
+        {
+            return onError(ex.Message);
+        }
+    }
+
     private async Task<BillWithDetailsResponse> SendBillRequestAsync(Func<Task<HttpResponseMessage>> call)
     {
         if (Token == OfflineToken)

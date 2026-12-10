@@ -35,4 +35,28 @@ public partial class TableManagementView : UserControl
             }
         }
     }
+
+    private async void EditTable_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is RestaurantModern.Models.TableItem table && DataContext is TableManagementViewModel vm)
+        {
+            var dlg = new AddTableModal(table)
+            {
+                Owner = Window.GetWindow(this)
+            };
+
+            if (dlg.ShowDialog() == true && dlg.ResultTable != null)
+            {
+                var res = await vm.UpdateTableAsync(table.BanID, dlg.ResultTable);
+                if (res.IsSuccess)
+                {
+                    MessageBox.Show(res.Message ?? "Cập nhật bàn thành công!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    MessageBox.Show(res.Message ?? "Lỗi khi cập nhật bàn.", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+    }
 }

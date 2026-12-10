@@ -13,5 +13,9 @@ namespace RestaurantAPI.DAO.Interface
             IReadOnlyList<string> maMons,
             IReadOnlyList<int> danhMucIds);
         Task<List<DishDATA>> AddDishesAsync(IReadOnlyList<AddDishRequest> requests);
+        Task<DishDATA?> GetDishByIdAsync(int monId);
+        Task<bool> IsDishNameUsedByOtherAsync(int monId, string tenMon);
+        Task<bool> CategoryExistsAsync(int danhMucId);
+        Task<DishDATA?> UpdateDishAsync(int monId, UpdateDishRequest request);
     }
 }

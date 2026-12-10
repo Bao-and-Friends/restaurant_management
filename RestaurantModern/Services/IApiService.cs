@@ -36,9 +36,12 @@ public interface IApiService
     Task<ApiResponse> RegisterStaffAsync(RegisterAccountRequest request);
     Task<InsertTablesResponse> InsertTableAsync(AddTableRequest request);
     Task<InsertTablesResponse> InsertTablesAsync(List<AddTableRequest> requests);
+    Task<TableActionResponse> UpdateTableAsync(int banId, UpdateTableRequest request);
+    Task<ApiResponse> DeleteTableAsync(int banId);
     Task<IEnumerable<DishCategoryDATA>> GetDishCategoriesAsync();
     Task<InsertDishesResponse> InsertDishAsync(AddDishRequest request);
     Task<InsertDishesResponse> InsertDishesAsync(List<AddDishRequest> requests);
+    Task<DishActionResponse> UpdateDishAsync(int monId, UpdateDishRequest request);
 
     Task<BillWithDetailsResponse> OpenTableAsync(int banId, string? ghiChu = null);
     Task<ApiResponse> CancelOpenTableAsync(int banId, string? lyDo = null);

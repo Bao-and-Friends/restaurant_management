@@ -44,6 +44,28 @@ namespace RestaurantAPI.Controllers
             );
         }
 
+        [Authorize(Roles = "Quản lý")]
+        [HttpPut("{banId:int}")]
+        public async Task<IActionResult> UpdateTable(int banId, [FromBody] UpdateTableRequest request)
+        {
+            var result = await tableService.UpdateTableAsync(banId, request);
+            return result.Match(
+                table => Ok(new TableActionResponse(true, "Cập nhật thông tin bàn thành công!", table)),
+                errors => this.Problem(errors)
+            );
+        }
+
+        [Authorize(Roles = "Quản lý")]
+        [HttpDelete("{banId:int}")]
+        public async Task<IActionResult> DeleteTable(int banId)
+        {
+            var result = await tableService.DeleteTableAsync(banId);
+            return result.Match(
+                _ => Ok(new ApiResponse(true, "Đã xóa bàn ăn thành công!")),
+                errors => this.Problem(errors)
+            );
+        }
+
         // Mở bàn (Trống / Đã Đặt) và khởi tạo hóa đơn trống gắn với bàn
         [HttpPost("{banId:int}/open")]
         public async Task<IActionResult> OpenTable(int banId, [FromBody] OpenTableRequest? request = null)

@@ -12,5 +12,9 @@ namespace RestaurantAPI.DAO.Interface
             IReadOnlyList<string> tenBans,
             IReadOnlyList<string> maBans);
         Task<List<TableDATA>> AddTablesAsync(IReadOnlyList<AddTableRequest> requests);
+        Task<(bool DuplicateName, bool DuplicateCode)> GetUpdateConflictsAsync(int banId, string tenBan, string? maBan);
+        Task<TableDATA?> UpdateTableAsync(int banId, string? maBan, string tenBan, int sucChua);
+        Task<bool> HasTableHistoryAsync(int banId);
+        Task DeleteTableAsync(int banId);
     }
 }

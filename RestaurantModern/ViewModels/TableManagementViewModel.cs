@@ -81,6 +81,7 @@ public class TableManagementViewModel : ViewModelBase
     public RelayCommand AreaCommand { get; }
     public RelayCommand RefreshCommand { get; }
     public RelayCommand SelectTableCommand { get; }
+    public RelayCommand DeleteTableCommand { get; }
 
     public TableManagementViewModel(IApiService api, Action<string, object?> navigate)
     {
@@ -93,6 +94,11 @@ public class TableManagementViewModel : ViewModelBase
         SelectTableCommand = new RelayCommand(p =>
         {
             if (p is TableItem item) _navigate("table-detail", item);
+        });
+        DeleteTableCommand = new RelayCommand(async p =>
+        {
+            if (IsManager && p is TableItem item)
+                await DeleteTableAsync(item);
         });
 
         _ = LoadTablesAsync();
@@ -135,6 +141,68 @@ public class TableManagementViewModel : ViewModelBase
                 }
             }
             return res;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task<TableActionResponse> UpdateTableAsync(int banId, TableItem table)
+    {
+        IsLoading = true;
+        try
+        {
+            var req = new UpdateTableRequest(
+                table.TenBan,
+                table.SucChua,
+                string.IsNullOrWhiteSpace(table.MaBan) ? null : table.MaBan);
+            var res = await _api.UpdateTableAsync(banId, req);
+            if (res.IsSuccess && res.Table != null)
+            {
+                var updated = MapToTableItem(res.Table);
+                int idx = _allTables.FindIndex(t => t.BanID == banId);
+                if (idx >= 0) _allTables[idx] = updated;
+                DataSourceNote = "Dữ liệu từ API.";
+                NotifyMetricsChanged();
+                ApplyFilters();
+            }
+            return res;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task DeleteTableAsync(TableItem table)
+    {
+        if (table.BanID <= 0) return;
+
+        var confirm = System.Windows.MessageBox.Show(
+            $"Xác nhận xóa '{table.TenBan}' ({table.MaBan}) khỏi hệ thống?",
+            "Xóa bàn ăn",
+            System.Windows.MessageBoxButton.YesNo,
+            System.Windows.MessageBoxImage.Warning);
+
+        if (confirm != System.Windows.MessageBoxResult.Yes) return;
+
+        IsLoading = true;
+        try
+        {
+            var res = await _api.DeleteTableAsync(table.BanID);
+            if (res.IsSuccess)
+            {
+                _allTables.RemoveAll(t => t.BanID == table.BanID);
+                DataSourceNote = "Dữ liệu từ API.";
+                NotifyMetricsChanged();
+                ApplyFilters();
+                System.Windows.MessageBox.Show(res.Message ?? "Đã xóa bàn thành công!", "Thông báo", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            }
+            else
+            {
+                System.Windows.MessageBox.Show(res.Message ?? "Không thể xóa bàn.", "Lỗi", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            }
         }
         finally
         {

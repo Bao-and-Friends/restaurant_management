@@ -151,5 +151,63 @@ namespace RestaurantAPI.DAO.Implement
                 query, new { MonIds = monIds }, session.Transaction);
             return rows.ToList();
         }
+
+        public async Task<DishDATA?> GetDishByIdAsync(int monId)
+        {
+            string query = @"
+                SELECT
+                    m.MonID, m.MaMon, m.TenMon, m.DonGia,
+                    ISNULL(m.DonViTinh, N'') AS DonViTinh,
+                    m.DanhMucID, d.TenDanhMuc,
+                    ISNULL(m.MoTa, N'') AS MoTa, m.TrangThai
+                FROM MONAN m
+                JOIN DANHMUCMON d ON m.DanhMucID = d.DanhMucID
+                WHERE m.MonID = @MonID;";
+
+            return await session.Connect.QueryFirstOrDefaultAsync<DishDATA>(
+                query, new { MonID = monId }, session.Transaction);
+        }
+
+        public async Task<bool> IsDishNameUsedByOtherAsync(int monId, string tenMon)
+        {
+            return await session.Connect.ExecuteScalarAsync<int>(
+                "SELECT COUNT(1) FROM MONAN WHERE TenMon = @TenMon AND MonID <> @MonID",
+                new { MonID = monId, TenMon = tenMon },
+                session.Transaction) > 0;
+        }
+
+        public async Task<bool> CategoryExistsAsync(int danhMucId)
+        {
+            return await session.Connect.ExecuteScalarAsync<int>(
+                "SELECT COUNT(1) FROM DANHMUCMON WHERE DanhMucID = @DanhMucID",
+                new { DanhMucID = danhMucId },
+                session.Transaction) > 0;
+        }
+
+        public async Task<DishDATA?> UpdateDishAsync(int monId, UpdateDishRequest request)
+        {
+            string sql = @"
+                UPDATE MONAN
+                SET TenMon = @TenMon,
+                    DonGia = @DonGia,
+                    DanhMucID = @DanhMucID,
+                    DonViTinh = @DonViTinh,
+                    MoTa = @MoTa,
+                    TrangThai = COALESCE(@TrangThai, TrangThai)
+                WHERE MonID = @MonID;";
+
+            await session.Connect.ExecuteAsync(sql, new
+            {
+                MonID = monId,
+                TenMon = request.TenMon.Trim(),
+                request.DonGia,
+                request.DanhMucID,
+                DonViTinh = string.IsNullOrWhiteSpace(request.DonViTinh) ? "Phần" : request.DonViTinh.Trim(),
+                MoTa = string.IsNullOrWhiteSpace(request.MoTa) ? null : request.MoTa.Trim(),
+                TrangThai = string.IsNullOrWhiteSpace(request.TrangThai) ? null : request.TrangThai.Trim()
+            }, session.Transaction);
+
+            return await GetDishByIdAsync(monId);
+        }
     }
 }

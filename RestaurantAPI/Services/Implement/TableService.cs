@@ -69,5 +69,56 @@ namespace RestaurantAPI.Services.Implement
 
             return createdTables;
         }
+
+        public async Task<ErrorOr<TableDATA>> UpdateTableAsync(int banId, UpdateTableRequest request)
+        {
+            if (banId <= 0)
+                return Error.Validation("Table.InvalidId", "BanID không hợp lệ!");
+
+            if (string.IsNullOrWhiteSpace(request.TenBan))
+                return Error.Validation("Table.EmptyTableName", "Vui lòng điền tên bàn!");
+
+            if (request.SucChua <= 0)
+                return Error.Validation("Table.WrongCapacity", "Sức chứa của bàn phải lớn hơn 0!");
+
+            var existing = await tableRepo.GetTableByIdAsync(banId);
+            if (existing is null)
+                return Error.NotFound("Table.NotFound", $"Không tìm thấy bàn có ID = {banId}!");
+
+            var ten = request.TenBan.Trim();
+            var ma = string.IsNullOrWhiteSpace(request.MaBan) ? null : request.MaBan.Trim();
+            var (dupName, dupCode) = await tableRepo.GetUpdateConflictsAsync(banId, ten, ma);
+
+            if (dupName)
+                return Error.Conflict("Table.DuplicateTableName", $"Tên bàn '{ten}' đã tồn tại!");
+
+            if (dupCode)
+                return Error.Conflict("Table.DuplicateTableCode", $"Mã bàn '{ma}' đã tồn tại!");
+
+            var updated = await tableRepo.UpdateTableAsync(banId, ma, ten, request.SucChua);
+            if (updated is null)
+                return Error.Failure("Table.UpdateFail", "Không thể cập nhật thông tin bàn!");
+
+            return updated;
+        }
+
+        public async Task<ErrorOr<Success>> DeleteTableAsync(int banId)
+        {
+            if (banId <= 0)
+                return Error.Validation("Table.InvalidId", "BanID không hợp lệ!");
+
+            var existing = await tableRepo.GetTableByIdAsync(banId);
+            if (existing is null)
+                return Error.NotFound("Table.NotFound", $"Không tìm thấy bàn có ID = {banId}!");
+
+            if (!string.Equals(existing.TrangThai?.Trim(), "Trống", StringComparison.OrdinalIgnoreCase))
+                return Error.Conflict("Table.NotEmpty", $"Bàn '{existing.TenBan}' đang ở trạng thái '{existing.TrangThai}', không thể xóa!");
+
+            if (await tableRepo.HasTableHistoryAsync(banId))
+                return Error.Conflict("Table.InUse", $"Bàn '{existing.TenBan}' đã phát sinh dữ liệu hóa đơn hoặc đặt bàn, không thể xóa!");
+
+            await tableRepo.DeleteTableAsync(banId);
+            return Result.Success;
+        }
     }
 }

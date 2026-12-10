@@ -125,5 +125,61 @@ namespace RestaurantAPI.DAO.Implement
             return inserted.ToList();
         }
 
+        public async Task<(bool DuplicateName, bool DuplicateCode)> GetUpdateConflictsAsync(int banId, string tenBan, string? maBan)
+        {
+            int dupNameCount = await session.Connect.ExecuteScalarAsync<int>(
+                "SELECT COUNT(1) FROM BAN WHERE TenBan = @TenBan AND BanID <> @BanID",
+                new { TenBan = tenBan, BanID = banId },
+                session.Transaction);
+
+            int dupCodeCount = 0;
+            if (!string.IsNullOrWhiteSpace(maBan))
+            {
+                dupCodeCount = await session.Connect.ExecuteScalarAsync<int>(
+                    "SELECT COUNT(1) FROM BAN WHERE MaBan = @MaBan AND BanID <> @BanID",
+                    new { MaBan = maBan, BanID = banId },
+                    session.Transaction);
+            }
+
+            return (dupNameCount > 0, dupCodeCount > 0);
+        }
+
+        public async Task<TableDATA?> UpdateTableAsync(int banId, string? maBan, string tenBan, int sucChua)
+        {
+            string query = @"
+                UPDATE BAN
+                SET MaBan = COALESCE(@MaBan, MaBan),
+                    TenBan = @TenBan,
+                    SucChua = @SucChua
+                WHERE BanID = @BanID;
+
+                SELECT BanID, MaBan, TenBan, SucChua, TrangThai
+                FROM BAN
+                WHERE BanID = @BanID;";
+
+            return await session.Connect.QueryFirstOrDefaultAsync<TableDATA>(
+                query,
+                new { BanID = banId, MaBan = string.IsNullOrWhiteSpace(maBan) ? null : maBan.Trim(), TenBan = tenBan.Trim(), SucChua = sucChua },
+                session.Transaction);
+        }
+
+        public async Task<bool> HasTableHistoryAsync(int banId)
+        {
+            string query = @"
+                SELECT CASE
+                    WHEN EXISTS (SELECT 1 FROM HOADON WHERE BanID = @BanID)
+                      OR EXISTS (SELECT 1 FROM DATBAN WHERE BanID = @BanID)
+                    THEN 1 ELSE 0 END;";
+
+            return await session.Connect.ExecuteScalarAsync<int>(query, new { BanID = banId }, session.Transaction) == 1;
+        }
+
+        public async Task DeleteTableAsync(int banId)
+        {
+            await session.Connect.ExecuteAsync(
+                "DELETE FROM BAN WHERE BanID = @BanID",
+                new { BanID = banId },
+                session.Transaction);
+        }
     }
 }

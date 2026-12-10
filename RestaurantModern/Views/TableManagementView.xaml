@@ -117,10 +117,23 @@
                                     </TextBlock>
                                 </StackPanel>
 
-                                <Button Grid.Row="2" Content="Xem / thao tác" 
-                                        Command="{Binding DataContext.SelectTableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" 
-                                        CommandParameter="{Binding}" 
-                                        Style="{StaticResource SecondaryButton}" Width="150" Height="40" HorizontalAlignment="Left"/>
+                                <DockPanel Grid.Row="2" LastChildFill="False">
+                                    <Button DockPanel.Dock="Left" Content="Xem / thao tác"
+                                            Command="{Binding DataContext.SelectTableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource SecondaryButton}" Width="140" Height="38"/>
+
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                                                Visibility="{Binding DataContext.IsManager, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                                        <Button Content="Sửa" Click="EditTable_Click" Tag="{Binding}"
+                                                Style="{StaticResource SecondaryButton}" Width="58" Height="38" Padding="8,0" Margin="0,0,6,0"/>
+                                        <Button Content="Xóa"
+                                                Command="{Binding DataContext.DeleteTableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource SecondaryButton}" Foreground="{StaticResource Brush.Status.Danger}"
+                                                Width="58" Height="38" Padding="8,0"/>
+                                    </StackPanel>
+                                </DockPanel>
                             </Grid>
                         </Border>
                     </DataTemplate>

@@ -10,5 +10,6 @@ namespace RestaurantAPI.Services.Interface
         Task<IEnumerable<DishCategoryDATA>> GetCategoriesAsync();
         Task<ErrorOr<DishDATA>> InsertDishAsync(AddDishRequest request);
         Task<ErrorOr<List<DishDATA>>> InsertDishesAsync(IReadOnlyList<AddDishRequest> requests);
+        Task<ErrorOr<DishDATA>> UpdateDishAsync(int monId, UpdateDishRequest request);
     }
 }

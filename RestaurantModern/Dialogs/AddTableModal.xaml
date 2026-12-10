@@ -30,8 +30,8 @@
                         Background="Transparent" BorderThickness="0" FontSize="18" FontWeight="Bold" 
                         Foreground="{StaticResource Brush.Text.Muted}" Cursor="Hand" Width="32" Height="32"/>
                 <StackPanel>
-                    <TextBlock Text="Thêm bàn ăn mới" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
-                    <TextBlock Text="Khởi tạo vị trí bàn mới trong sơ đồ phục vụ của nhà hàng." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,3,0,0"/>
+                    <TextBlock x:Name="TxtTitle" Text="Thêm bàn ăn mới" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
+                    <TextBlock x:Name="TxtSubtitle" Text="Khởi tạo vị trí bàn mới trong sơ đồ phục vụ của nhà hàng." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,3,0,0"/>
                 </StackPanel>
             </DockPanel>
 
@@ -93,7 +93,7 @@
             <!-- 3. Bottom Actions -->
             <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
                 <Button Content="Hủy bỏ" Click="Close_Click" Style="{StaticResource SecondaryButton}" Width="100" Height="42" Margin="0,0,10,0"/>
-                <Button Content="Tạo bàn mới" Click="Save_Click" Style="{StaticResource PrimaryButton}" Height="42" Padding="18,0"/>
+                <Button x:Name="BtnSave" Content="Tạo bàn mới" Click="Save_Click" Style="{StaticResource PrimaryButton}" Height="42" Padding="18,0"/>
             </StackPanel>
         </Grid>
     </Border>

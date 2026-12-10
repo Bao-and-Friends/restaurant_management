@@ -46,15 +46,32 @@ public class MenuViewModel : ViewModelBase
         _api = api;
         FilterCommand = new RelayCommand(p => { if (p is string cat) SelectedCategory = cat; });
         RefreshCommand = new RelayCommand(async () => await LoadMenuAsync());
-        ToggleAvailabilityCommand = new RelayCommand(p =>
+        ToggleAvailabilityCommand = new RelayCommand(async p =>
         {
-            if (!IsManager) return;
-            if (p is MenuItemModel item)
+            if (!IsManager || p is not MenuItemModel item) return;
+
+            bool targetAvailable = !item.ConMon;
+            if (item.MonID > 0 && _api.IsServerConnected)
             {
-                item.ConMon = !item.ConMon;
-                OnPropertyChanged(nameof(FilteredDishes));
-                ApplyFilter();
+                string nextStatus = targetAvailable ? "Đang bán" : "Hết món";
+                var res = await _api.UpdateDishAsync(item.MonID, new UpdateDishRequest(
+                    item.TenMon,
+                    item.DonGia,
+                    item.DanhMucID > 0 ? item.DanhMucID : 1,
+                    item.DonViTinh,
+                    item.MoTa,
+                    nextStatus));
+
+                if (!res.IsSuccess)
+                {
+                    System.Windows.MessageBox.Show(res.Message ?? "Không thể cập nhật trạng thái món.", "Lỗi", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+                    return;
+                }
             }
+
+            item.ConMon = targetAvailable;
+            OnPropertyChanged(nameof(FilteredDishes));
+            ApplyFilter();
         });
 
         _ = LoadMenuAsync();
@@ -86,6 +103,27 @@ public class MenuViewModel : ViewModelBase
                 {
                     await LoadMenuAsync();
                 }
+            }
+            return res;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task<DishActionResponse> UpdateDishAsync(int monId, UpdateDishRequest request)
+    {
+        IsLoading = true;
+        try
+        {
+            var res = await _api.UpdateDishAsync(monId, request);
+            if (res.IsSuccess && res.Dish != null)
+            {
+                var updatedModel = MapToMenuItemModel(res.Dish);
+                int idx = _allDishes.FindIndex(x => x.MonID == monId);
+                if (idx >= 0) _allDishes[idx] = updatedModel;
+                ApplyFilter();
             }
             return res;
         }

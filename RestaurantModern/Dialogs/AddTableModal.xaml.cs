@@ -6,11 +6,33 @@ namespace RestaurantModern.Dialogs;
 
 public partial class AddTableModal : Window
 {
+    private readonly TableItem? _editingTable;
     public TableItem? ResultTable { get; private set; }
 
     public AddTableModal()
     {
         InitializeComponent();
+    }
+
+    public AddTableModal(TableItem editTable) : this()
+    {
+        _editingTable = editTable;
+        TxtTitle.Text = "Chỉnh sửa bàn ăn";
+        TxtSubtitle.Text = $"Cập nhật thông tin cho {editTable.TenBan} ({editTable.MaBan}).";
+        BtnSave.Content = "Lưu thay đổi";
+
+        TxtTenBan.Text = editTable.TenBan;
+        TxtMaBan.Text = editTable.MaBan;
+
+        for (int i = 0; i < CmbSucChua.Items.Count; i++)
+        {
+            if (CmbSucChua.Items[i] is ComboBoxItem item &&
+                item.Content?.ToString()?.StartsWith(editTable.SucChua.ToString()) == true)
+            {
+                CmbSucChua.SelectedIndex = i;
+                break;
+            }
+        }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e)
@@ -39,11 +61,14 @@ public partial class AddTableModal : Window
 
         ResultTable = new TableItem
         {
-            MaBan = string.IsNullOrWhiteSpace(maBanInput) ? string.Empty : maBanInput,
+            BanID = _editingTable?.BanID ?? 0,
+            MaBan = string.IsNullOrWhiteSpace(maBanInput) ? (_editingTable?.MaBan ?? string.Empty) : maBanInput,
             TenBan = TxtTenBan.Text.Trim(),
             SucChua = sucChua,
             KhuVuc = khuVuc,
-            TrangThai = "Trống"
+            TrangThai = _editingTable?.TrangThai ?? "Trống",
+            CheckIn = _editingTable?.CheckIn,
+            TongTienTamTinh = _editingTable?.TongTienTamTinh ?? 0
         };
 
         DialogResult = true;

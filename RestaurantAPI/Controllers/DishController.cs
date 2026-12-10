@@ -47,5 +47,16 @@ namespace RestaurantAPI.Controllers
                 errors => this.Problem(errors)
             );
         }
+
+        [Authorize(Roles = "Quản lý")]
+        [HttpPut("{monId:int}")]
+        public async Task<IActionResult> UpdateDish(int monId, [FromBody] UpdateDishRequest request)
+        {
+            var result = await dishService.UpdateDishAsync(monId, request);
+            return result.Match(
+                dish => Ok(new DishActionResponse(true, "Cập nhật món ăn thành công!", dish)),
+                errors => this.Problem(errors)
+            );
+        }
     }
 }
