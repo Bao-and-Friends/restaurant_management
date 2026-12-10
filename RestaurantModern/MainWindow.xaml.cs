@@ -17,6 +17,7 @@ public partial class MainWindow : Window
         _api = api;
         _vm = new MainViewModel(api, OnLogout);
         DataContext = _vm;
+        Closed += (_, _) => _vm.Dispose();
     }
 
     private void OnLogout()

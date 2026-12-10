@@ -9,6 +9,15 @@ public interface IApiService
     string? Token { get; }
     bool IsLoggedIn { get; }
     bool IsServerConnected { get; }
+    bool IsRealtimeConnected { get; }
+
+    event Action<TableStatusNotification>? TableStatusChanged;
+    event Action<BillOrderUpdatedNotification>? BillOrderUpdated;
+    event Action<NewAccountNotification>? NewAccountCreated;
+    event Action<bool>? RealtimeConnectionChanged;
+
+    Task StartRealtimeAsync();
+    Task StopRealtimeAsync();
 
     Task<LoginResponse> LoginAsync(string username, string password);
     void Logout();

@@ -1,14 +1,17 @@
 using System.Collections.ObjectModel;
+using System.Windows;
 using RestaurantModern.Models;
 using RestaurantModern.Services;
 using RestaurantModern.ViewModels.Common;
+using RestaurantShared.DTOs;
 
 namespace RestaurantModern.ViewModels;
 
-public class MainViewModel : ViewModelBase
+public class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly IApiService _api;
     private readonly Action _onLogout;
+    private bool _disposed;
 
     private ViewModelBase _currentViewModel;
     private NavigationItem? _selectedNavItem;
@@ -62,6 +65,7 @@ public class MainViewModel : ViewModelBase
 
         LogoutCommand = new RelayCommand(() =>
         {
+            Dispose();
             _api.Logout();
             _onLogout();
         });
@@ -71,11 +75,62 @@ public class MainViewModel : ViewModelBase
             if (p is string tag) Navigate(tag, null);
         });
 
+        _api.TableStatusChanged += OnTableStatusChanged;
+        _api.BillOrderUpdated += OnBillOrderUpdated;
+        _api.NewAccountCreated += OnNewAccountCreated;
+
         InitNavigation();
 
         // Default to Overview
         _currentViewModel = new OverviewViewModel(_api, Navigate);
         _selectedNavItem = NavItems.FirstOrDefault(x => x.Tag == "home");
+    }
+
+    private void OnTableStatusChanged(TableStatusNotification notification)
+    {
+        Application.Current?.Dispatcher.InvokeAsync(async () =>
+        {
+            if (CurrentViewModel is OverviewViewModel overview)
+                await overview.LoadDataAsync();
+            else if (CurrentViewModel is TableManagementViewModel tables)
+                await tables.LoadTablesAsync();
+            else if (CurrentViewModel is PaymentViewModel payment)
+                await payment.LoadInvoicesAsync(null);
+        });
+    }
+
+    private void OnBillOrderUpdated(BillOrderUpdatedNotification notification)
+    {
+        Application.Current?.Dispatcher.InvokeAsync(async () =>
+        {
+            if (CurrentViewModel is OverviewViewModel overview)
+                await overview.LoadDataAsync();
+            else if (CurrentViewModel is PaymentViewModel payment)
+                await payment.LoadInvoicesAsync(null);
+            else if (CurrentViewModel is InvoiceViewModel invoices)
+                await invoices.LoadInvoicesAsync();
+            else if (CurrentViewModel is RevenueStatsViewModel stats)
+                await stats.LoadStatsAsync();
+        });
+    }
+
+    private void OnNewAccountCreated(NewAccountNotification notification)
+    {
+        Application.Current?.Dispatcher.InvokeAsync(async () =>
+        {
+            if (CurrentViewModel is StaffViewModel staff && staff.IsManager)
+                await staff.LoadStaffAsync();
+        });
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _api.TableStatusChanged -= OnTableStatusChanged;
+        _api.BillOrderUpdated -= OnBillOrderUpdated;
+        _api.NewAccountCreated -= OnNewAccountCreated;
+        GC.SuppressFinalize(this);
     }
 
     private void InitNavigation()

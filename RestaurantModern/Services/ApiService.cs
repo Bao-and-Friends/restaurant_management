@@ -12,12 +12,38 @@ public class ApiService : IApiService
 {
     private const string OfflineToken = "demo-offline-token";
     private readonly HttpClient _http;
+    private readonly SignalRService _signalR;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public StaffDATA? CurrentStaff { get; private set; }
     public string? Token { get; private set; }
     public bool IsLoggedIn => CurrentStaff != null;
     public bool IsServerConnected { get; private set; }
+    public bool IsRealtimeConnected => _signalR.IsConnected;
+
+    public event Action<TableStatusNotification>? TableStatusChanged
+    {
+        add => _signalR.TableStatusChanged += value;
+        remove => _signalR.TableStatusChanged -= value;
+    }
+
+    public event Action<BillOrderUpdatedNotification>? BillOrderUpdated
+    {
+        add => _signalR.BillOrderUpdated += value;
+        remove => _signalR.BillOrderUpdated -= value;
+    }
+
+    public event Action<NewAccountNotification>? NewAccountCreated
+    {
+        add => _signalR.NewAccountCreated += value;
+        remove => _signalR.NewAccountCreated -= value;
+    }
+
+    public event Action<bool>? RealtimeConnectionChanged
+    {
+        add => _signalR.ConnectionStateChanged += value;
+        remove => _signalR.ConnectionStateChanged -= value;
+    }
 
     public ApiService()
     {
@@ -31,7 +57,11 @@ public class ApiService : IApiService
             BaseAddress = new Uri("https://localhost:7216/"),
             Timeout = TimeSpan.FromSeconds(10)
         };
+        _signalR = new SignalRService("https://localhost:7216/hubs/restaurant");
     }
+
+    public Task StartRealtimeAsync() => _signalR.StartAsync(() => Token);
+    public Task StopRealtimeAsync() => _signalR.StopAsync();
 
     private static async Task<string?> ExtractServerErrorMessage(HttpResponseMessage response)
     {
@@ -85,6 +115,7 @@ public class ApiService : IApiService
                 CurrentStaff = result.Staff;
                 _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token);
                 IsServerConnected = true;
+                _ = StartRealtimeAsync();
                 return result;
             }
             return result ?? new LoginResponse(false, null, null, "Phản hồi rỗng từ máy chủ.");
@@ -105,6 +136,7 @@ public class ApiService : IApiService
         Token = null;
         CurrentStaff = null;
         _http.DefaultRequestHeaders.Authorization = null;
+        _ = StopRealtimeAsync();
     }
 
     public async Task<IEnumerable<TableDATA>> GetTablesAsync()
