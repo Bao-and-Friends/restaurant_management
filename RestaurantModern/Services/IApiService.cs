@@ -57,4 +57,7 @@ public interface IApiService
     Task<List<ChatContactDto>> GetChatContactsAsync();
     Task<List<ChatMessageDto>> GetChatMessagesAsync(int peerStaffId);
     Task<SendChatMessageResponse> SendChatMessageAsync(int peerStaffId, string content);
+    Task<List<IngredientDto>> GetStockAsync();
+    Task<StockActionResponse> AddIngredientAsync(AddIngredientRequest request);
+    Task<StockActionResponse> ImportStockAsync(StockReceiptRequest request);
 }

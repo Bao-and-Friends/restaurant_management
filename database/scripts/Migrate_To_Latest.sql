@@ -198,3 +198,20 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_PHANCONG_CA_NV_NGAY' A
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_TINNHAN_NGUOIGUI_NHAN' AND object_id = OBJECT_ID('dbo.TINNHAN'))
     CREATE INDEX IX_TINNHAN_NGUOIGUI_NHAN ON dbo.TINNHAN(NguoiGuiID, NguoiNhanID);
 GO
+
+IF COL_LENGTH('dbo.NHANVIEN', 'TrangThai') IS NULL
+    ALTER TABLE dbo.NHANVIEN ADD TrangThai nvarchar(30) NOT NULL CONSTRAINT DF_NHANVIEN_TRANGTHAI DEFAULT N'Đang làm';
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.NGUYENLIEU)
+BEGIN
+    INSERT INTO dbo.NGUYENLIEU (MaNL, TenNL, DonViTinh, SoLuongTon, DinhMucToiThieu, TrangThai)
+    VALUES
+    ('NL01', N'Thịt Bò Mỹ Ba Chỉ', N'kg', 18.50, 5.00, N'Đủ tồn kho'),
+    ('NL02', N'Mực Lá Tươi Phú Quốc', N'kg', 3.20, 5.00, N'Cảnh báo hết'),
+    ('NL03', N'Tôm Sú Biển Loại 1', N'kg', 12.00, 4.00, N'Đủ tồn kho'),
+    ('NL04', N'Bia Tiger Bạc 24 lon/thùng', N'Thùng', 45.00, 10.00, N'Đủ tồn kho'),
+    ('NL05', N'Rau Cần, Nấm, Bắp Cay', N'kg', 25.00, 8.00, N'Đủ tồn kho'),
+    ('NL06', N'Nước Cốt Lẩu Thái Đậm Đà', N'Lít', 8.00, 10.00, N'Cảnh báo hết');
+END
+GO

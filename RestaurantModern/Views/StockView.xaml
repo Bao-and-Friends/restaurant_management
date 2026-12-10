@@ -11,25 +11,34 @@
                 </Grid.RowDefinitions>
 
                 <DockPanel Grid.Row="0" Margin="0,0,0,16">
-                    <Button DockPanel.Dock="Right" Content="+ Nhập kho nguyên liệu" Style="{StaticResource PrimaryButton}" Height="38"/>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="Làm mới" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" Height="38" Padding="12,0" Margin="0,0,8,0"/>
+                        <Button Content="+ Nhập kho nguyên liệu" Click="ImportStock_Click" Style="{StaticResource PrimaryButton}" Height="38" Padding="16,0"/>
+                    </StackPanel>
                     <StackPanel>
                         <TextBlock Text="Danh mục tồn kho nguyên vật liệu" FontSize="18" FontWeight="Bold"/>
-                        <TextBlock Text="Cảnh báo định mức tối thiểu tự động để chuẩn bị nguồn hàng" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,3,0,0"/>
+                        <TextBlock Text="{Binding DataSourceNote}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,3,0,0"/>
                     </StackPanel>
                 </DockPanel>
 
-                <DataGrid Grid.Row="1" ItemsSource="{Binding StockItems}" 
-                          AutoGenerateColumns="False" CanUserAddRows="False"
+                <DataGrid Grid.Row="1" ItemsSource="{Binding StockItems}"
+                          AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                           Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
                           GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Brush.Border}"
                           RowHeight="44" FontSize="13.5">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="MÃ NL" Binding="{Binding MaNL}" Width="90"/>
                         <DataGridTextColumn Header="TÊN NGUYÊN LIỆU" Binding="{Binding TenNL}" Width="*"/>
-                        <DataGridTextColumn Header="SỐ LƯỢNG TỒN" Binding="{Binding SoLuongTon}" Width="140"/>
+                        <DataGridTextColumn Header="SỐ LƯỢNG TỒN" Binding="{Binding SoLuongTon, StringFormat='{}{0:0.##}'}" Width="140"/>
                         <DataGridTextColumn Header="ĐƠN VỊ" Binding="{Binding DonViTinh}" Width="100"/>
-                        <DataGridTextColumn Header="ĐỊNH MỨC TỐI THIỂU" Binding="{Binding DinhMucToiThieu}" Width="160"/>
-                        <DataGridTextColumn Header="TRẠNG THÁI" Binding="{Binding TrangThai}" Width="150"/>
+                        <DataGridTextColumn Header="ĐỊNH MỨC TỐI THIỂU" Binding="{Binding DinhMucToiThieu, StringFormat='{}{0:0.##}'}" Width="160"/>
+                        <DataGridTemplateColumn Header="TRẠNG THÁI" Width="160">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding TrangThai}" Foreground="{Binding StatusColor}" FontWeight="Bold" VerticalAlignment="Center" Margin="6,0"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>

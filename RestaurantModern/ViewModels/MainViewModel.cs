@@ -260,7 +260,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             case "stock":
                 ActivePageTitle = "Quản lý kho";
                 ActivePageSubtitle = "Theo dõi tồn kho thực phẩm, nước giải khát và cảnh báo định mức.";
-                CurrentViewModel = new StockViewModel();
+                CurrentViewModel = new StockViewModel(_api);
                 break;
             case "staff":
                 ActivePageTitle = "Nhân viên";

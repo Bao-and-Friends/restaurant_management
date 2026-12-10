@@ -688,6 +688,35 @@ public class ApiService : IApiService
             msg => new SendChatMessageResponse(false, msg),
             "Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại.");
 
+    public async Task<List<IngredientDto>> GetStockAsync()
+    {
+        if (Token == OfflineToken) return [];
+        try
+        {
+            using var res = await _http.GetAsync("api/stock");
+            IsServerConnected = true;
+            if (!res.IsSuccessStatusCode) return [];
+            return await res.Content.ReadFromJsonAsync<List<IngredientDto>>(JsonOptions) ?? [];
+        }
+        catch
+        {
+            IsServerConnected = false;
+            return [];
+        }
+    }
+
+    public Task<StockActionResponse> AddIngredientAsync(AddIngredientRequest request)
+        => SendTypedActionAsync(
+            () => _http.PostAsJsonAsync("api/stock/ingredients", request),
+            msg => new StockActionResponse(false, msg),
+            "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được thêm nguyên liệu.");
+
+    public Task<StockActionResponse> ImportStockAsync(StockReceiptRequest request)
+        => SendTypedActionAsync(
+            () => _http.PostAsJsonAsync("api/stock/import", request),
+            msg => new StockActionResponse(false, msg),
+            "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được nhập kho.");
+
     private async Task<TResponse> SendTypedActionAsync<TResponse>(
         Func<Task<HttpResponseMessage>> call,
         Func<string, TResponse> onError,
