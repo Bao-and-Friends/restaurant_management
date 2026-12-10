@@ -14,12 +14,16 @@ public class OverviewViewModel : ViewModelBase
     private int _occupiedTables;
     private int _emptyTables;
     private int _cleaningTables;
+    private int _reservedTables;
+    private string _dataSourceNote = "Đang tải danh sách bàn...";
     private decimal _todayRevenue = 14850000;
     private bool _isLoading;
 
     public int TotalTables { get => _totalTables; set => SetProperty(ref _totalTables, value); }
     public int OccupiedTables { get => _occupiedTables; set => SetProperty(ref _occupiedTables, value); }
     public int EmptyTables { get => _emptyTables; set => SetProperty(ref _emptyTables, value); }
+    public int ReservedTables { get => _reservedTables; set => SetProperty(ref _reservedTables, value); }
+    public string DataSourceNote { get => _dataSourceNote; private set => SetProperty(ref _dataSourceNote, value); }
     public int CleaningTables { get => _cleaningTables; set => SetProperty(ref _cleaningTables, value); }
     public decimal TodayRevenue { get => _todayRevenue; set => SetProperty(ref _todayRevenue, value); }
     public bool IsLoading { get => _isLoading; set => SetProperty(ref _isLoading, value); }
@@ -57,17 +61,20 @@ public class OverviewViewModel : ViewModelBase
 
     public async Task LoadDataAsync()
     {
+        if (IsLoading) return;
         IsLoading = true;
         try
         {
             var raw = await _api.GetTablesAsync();
+            DataSourceNote = _api.IsServerConnected ? "Theo dõi các bàn đang có khách hoặc cần xử lý" : "Dữ liệu bàn demo (mất kết nối API)";
             TotalTables = raw.Count;
-            OccupiedTables = raw.Count(t => t.TrangThai.Equals("Có Khách", StringComparison.OrdinalIgnoreCase));
-            EmptyTables = raw.Count(t => t.TrangThai.Equals("Trống", StringComparison.OrdinalIgnoreCase));
-            CleaningTables = raw.Count(t => t.TrangThai.Equals("Chờ Dọn", StringComparison.OrdinalIgnoreCase) || t.TrangThai.Equals("Đã Đặt", StringComparison.OrdinalIgnoreCase));
+            OccupiedTables = raw.Count(t => string.Equals(t.TrangThai?.Trim(), "Có Khách", StringComparison.OrdinalIgnoreCase));
+            EmptyTables = raw.Count(t => string.Equals(t.TrangThai?.Trim(), "Trống", StringComparison.OrdinalIgnoreCase));
+            CleaningTables = raw.Count(t => string.Equals(t.TrangThai?.Trim(), "Chờ Dọn", StringComparison.OrdinalIgnoreCase));
+            ReservedTables = raw.Count(t => string.Equals(t.TrangThai?.Trim(), "Đã Đặt", StringComparison.OrdinalIgnoreCase));
 
             ActiveTables.Clear();
-            foreach (var t in raw.Take(8))
+            foreach (var t in raw.Where(t => !string.Equals(t.TrangThai?.Trim(), "Trống", StringComparison.OrdinalIgnoreCase)).Take(8))
             {
                 ActiveTables.Add(new TableItem
                 {

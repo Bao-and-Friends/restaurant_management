@@ -4,9 +4,9 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="320"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="380"/>
+            <ColumnDefinition Width="2*" MinWidth="220"/>
+            <ColumnDefinition Width="3*" MinWidth="260"/>
+            <ColumnDefinition Width="3*" MinWidth="260"/>
         </Grid.ColumnDefinitions>
 
         <!-- Column 1: Danh sách hóa đơn chờ -->
@@ -19,30 +19,93 @@
 
                 <StackPanel Grid.Row="0" Margin="0,0,0,14">
                     <TextBlock Text="Hóa đơn chờ thanh toán" FontSize="16" FontWeight="Bold"/>
-                    <TextBlock Text="Chọn bàn cần tính tiền" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,2,0,0"/>
+                    <TextBlock Text="Dữ liệu demo • chọn bàn cần tính tiền" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,2,0,0"/>
                 </StackPanel>
 
-                <ListBox Grid.Row="1" ItemsSource="{Binding PendingInvoices}" 
-                         SelectedItem="{Binding SelectedInvoice}" 
-                         BorderThickness="0" Background="Transparent">
+                <ListBox Grid.Row="1" ItemsSource="{Binding PendingInvoices}"
+                         SelectedItem="{Binding SelectedInvoice}"
+                         BorderThickness="0" Background="Transparent" Padding="0"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="VerticalContentAlignment" Value="Center"/>
+                            <Setter Property="Margin" Value="0,0,0,6"/>
+                            <Setter Property="Padding" Value="10,12"/>
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="InvoiceRow"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                Padding="{TemplateBinding Padding}"
+                                                CornerRadius="8" SnapsToDevicePixels="True">
+                                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="InvoiceRow" Property="Background" Value="{StaticResource Brush.Surface.Subtle}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="InvoiceRow" Property="Background" Value="{StaticResource Brush.Status.OccupiedBg}"/>
+                                                <Setter TargetName="InvoiceRow" Property="BorderBrush" Value="{StaticResource Brush.Accent.Primary}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="InvoiceRow" Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="6,12">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <DockPanel Grid.Row="0">
-                                        <TextBlock Text="{Binding MaHD}" Foreground="{StaticResource Brush.Text.Muted}" FontSize="12" DockPanel.Dock="Right"/>
-                                        <TextBlock Text="{Binding TenBan}" FontWeight="Bold" FontSize="15"/>
-                                    </DockPanel>
-                                    <DockPanel Grid.Row="1" Margin="0,4,0,0">
-                                        <TextBlock Text="{Binding NgayLap, StringFormat='{}{0:HH:mm}'}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12"/>
-                                        <TextBlock Text="{Binding TongTien, StringFormat='{}{0:N0} đ'}" Foreground="{StaticResource Brush.Accent.Primary}" FontWeight="Bold" FontSize="13.5" HorizontalAlignment="Right"/>
-                                    </DockPanel>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <!-- Top row: table name / invoice code -->
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding TenBan}"
+                                               FontWeight="Bold" FontSize="15"
+                                               TextTrimming="CharacterEllipsis" Margin="0,0,10,0"
+                                               ToolTip="{Binding TenBan}" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding MaHD}"
+                                               Foreground="{StaticResource Brush.Text.Secondary}"
+                                               FontSize="12" HorizontalAlignment="Right"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
-                            </Border>
+                                <!-- Bottom row: time / amount, aligned to the same right edge -->
+                                <Grid Grid.Row="1" Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding NgayLap, StringFormat='{}{0:HH:mm}'}"
+                                               Foreground="{StaticResource Brush.Text.Secondary}"
+                                               FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding TongTien, StringFormat='{}{0:N0} đ'}"
+                                               Foreground="{StaticResource Brush.Accent.Primary}"
+                                               FontWeight="Bold" FontSize="13.5" TextAlignment="Right"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding TongTien, StringFormat='{}{0:N0} đ'}"/>
+                                </Grid>
+                            </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -68,71 +131,136 @@
                 </StackPanel>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                    <TextBlock Text="Chi tiết món minh họa • chưa kết nối API hóa đơn." Foreground="{StaticResource Brush.Text.Secondary}" TextWrapping="Wrap" Margin="0,6,0,12"/>
                     <ItemsControl ItemsSource="{Binding SelectedBillItems}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel Margin="0,6">
-                                    <TextBlock Text="{Binding DonGia, StringFormat='{}{0:N0} đ'}" DockPanel.Dock="Right" FontWeight="SemiBold" FontSize="13"/>
+                                    <TextBlock Text="{Binding ThanhTien, StringFormat='{}{0:N0} đ'}" DockPanel.Dock="Right" FontWeight="SemiBold" FontSize="13"/>
                                     <TextBlock Text="{Binding SoLuong, StringFormat='x{0}'}" DockPanel.Dock="Left" Width="36" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
                                     <TextBlock Text="{Binding TenMon}" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
                                 </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </StackPanel>
                 </ScrollViewer>
 
                 <StackPanel Grid.Row="2" Margin="0,14,0,0">
                     <Separator Background="{StaticResource Brush.Divider}" Margin="0,0,0,12"/>
-                    <DockPanel>
-                        <TextBlock Text="TỔNG TIỀN PHẢI THU:" FontSize="14" FontWeight="Bold"/>
-                        <TextBlock Text="{Binding SelectedInvoice.TongTien, StringFormat='{}{0:N0} đ'}" Foreground="{StaticResource Brush.Accent.Primary}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Right"/>
-                    </DockPanel>
+                    <StackPanel>
+                        <TextBlock Text="TỔNG TIỀN PHẢI THU" FontSize="12" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding SelectedInvoice.TongTien, StringFormat='{}{0:N0} đ'}" Foreground="{StaticResource Brush.Accent.Primary}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0"/>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- Column 3: Phương thức & Xác nhận thanh toán -->
         <Border Grid.Column="2" Style="{StaticResource Card}">
-            <StackPanel>
-                <TextBlock Text="Phương thức thanh toán" FontSize="16" FontWeight="Bold" Margin="0,0,0,14"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+             <StackPanel>
+                <TextBlock Text="Phương thức thanh toán" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
+                <ComboBox Height="42"
+          Margin="0,0,0,12"
+          FontFamily="{StaticResource AppFont}"
+          FontSize="14"
+          FontWeight="Normal"
+          Foreground="{StaticResource Brush.Text.Dark}"
+          Background="White"
+          BorderBrush="{StaticResource Brush.Border}"
+          BorderThickness="1"
+          VerticalContentAlignment="Center"
+          SelectedValuePath="Content"
+          SelectedValue="{Binding PaymentMethod, Mode=TwoWay}">
 
-                <!-- Method Selector -->
-                <UniformGrid Columns="2" Margin="0,0,0,16">
-                    <Button Content="📲 Quét mã VietQR" Command="{Binding SelectMethodCommand}" CommandParameter="VietQR" 
-                            Style="{StaticResource SecondaryButton}" Height="44" Margin="0,0,6,0"/>
-                    <Button Content="💵 Tiền mặt" Command="{Binding SelectMethodCommand}" CommandParameter="Tiền mặt" 
-                            Style="{StaticResource SecondaryButton}" Height="44"/>
-                </UniformGrid>
+        <ComboBox.Template>
+            <ControlTemplate TargetType="ComboBox">
+                <Grid>
+                    <ToggleButton
+                        Focusable="False"
+                        IsChecked="{Binding IsDropDownOpen,
+                            RelativeSource={RelativeSource TemplatedParent},
+                            Mode=TwoWay}">
+                        <ToggleButton.Template>
+                            <ControlTemplate TargetType="ToggleButton">
+                                <Border Background="White"
+                                        BorderBrush="{StaticResource Brush.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="9">
+                                    <Path Data="M 0 0 L 4 4 L 8 0"
+                                        Stroke="{StaticResource Brush.Text.Secondary}"
+                                        StrokeThickness="1.5"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        Margin="0,0,14,0"/>
+                                </Border>
+                            </ControlTemplate>
+                        </ToggleButton.Template>
+                    </ToggleButton>
 
-                <!-- QR Panel -->
-                <Border Background="{StaticResource Brush.Surface.Subtle}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,16">
-                    <StackPanel HorizontalAlignment="Center">
-                        <TextBlock Text="MÃ THANH TOÁN VIETQR" FontWeight="Bold" FontSize="12" Foreground="{StaticResource Brush.Text.Secondary}" HorizontalAlignment="Center"/>
-                        <Border Background="White" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="8" Width="140" Height="140" Margin="0,12">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <TextBlock Text="📱" FontSize="40" HorizontalAlignment="Center"/>
-                                <TextBlock Text="VietQR Code" FontSize="11" Foreground="{StaticResource Brush.Text.Muted}"/>
-                            </StackPanel>
+                    <ContentPresenter
+                        Content="{TemplateBinding SelectionBoxItem}"
+                        Margin="14,0,32,0"
+                        VerticalAlignment="Center"
+                        IsHitTestVisible="False"/>
+
+                    <Popup x:Name="PART_Popup"
+                        Placement="Bottom"
+                        IsOpen="{TemplateBinding IsDropDownOpen}"
+                        AllowsTransparency="True"
+                        Focusable="False">
+                        <Border Background="White"
+                                BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1"
+                                CornerRadius="9"
+                                MinWidth="{TemplateBinding ActualWidth}"
+                                Margin="0,4,0,0"
+                                Padding="4">
+                            <ScrollViewer>
+                                <ItemsPresenter/>
+                            </ScrollViewer>
                         </Border>
-                        <TextBlock Text="Chủ TK: NHA HANG NHAU" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center"/>
-                        <TextBlock Text="STK: 1029384756 • MB Bank" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="11" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    </Popup>
+                </Grid>
+            </ControlTemplate>
+        </ComboBox.Template>
+
+        <ComboBox.ItemContainerStyle>
+            <Style TargetType="ComboBoxItem">
+                <Setter Property="FontFamily"
+                        Value="{StaticResource AppFont}"/>
+                <Setter Property="FontSize" Value="14"/>
+                <Setter Property="Padding" Value="12,10"/>
+                <Setter Property="Background" Value="White"/>
+                <Setter Property="Foreground"
+                        Value="{StaticResource Brush.Text.Dark}"/>
+            </Style>
+        </ComboBox.ItemContainerStyle>
+
+        <ComboBoxItem Content="Tiền mặt"/>
+        <ComboBoxItem Content="VietQR"/>
+    </ComboBox>
+                <Border Background="{StaticResource Brush.Surface.Subtle}" CornerRadius="10" Padding="12" Margin="0,0,0,12">
+                    <StackPanel>
+                    <TextBlock Text="{Binding PaymentMethod, StringFormat='Phương thức: {0}'}" FontWeight="Bold"/>
+                    <!--
+                    <TextBlock Text="Giao diện demo, chưa thực hiện giao dịch ngân hàng hoặc lưu thanh toán vào SQL Server." TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" Margin="0,5,0,0"/>
+                    -->
                     </StackPanel>
                 </Border>
-
-                <!-- Tiền mặt input -->
-                <StackPanel Margin="0,0,0,16">
-                    <TextBlock Text="Tiền khách đưa:" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="0,0,0,4"/>
-                    <TextBox Text="{Binding CustomerCash, UpdateSourceTrigger=PropertyChanged, StringFormat='{}{0:N0}'}" Height="42"/>
-                    <DockPanel Margin="0,8,0,0">
-                        <TextBlock Text="Tiền thừa trả khách:" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5"/>
-                        <TextBlock Text="{Binding ChangeAmount, StringFormat='{}{0:N0} đ'}" Foreground="{StaticResource Brush.Status.Empty}" FontWeight="Bold" FontSize="14" HorizontalAlignment="Right"/>
-                    </DockPanel>
+                <StackPanel Margin="0,0,0,14">
+                    <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding PaymentMethod}" Value="Tiền mặt"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                    <TextBlock Text="Tiền khách đưa (VNĐ)" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding CashInput, UpdateSourceTrigger=PropertyChanged}" Height="42" ToolTip="Nhập số nguyên không dấu phân cách"/>
+                    <TextBlock Text="{Binding CashHint}" Foreground="{StaticResource Brush.Text.Secondary}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <TextBlock Text="{Binding ChangeAmount, StringFormat='Tiền thừa: {0:N0} đ'}" Foreground="{StaticResource Brush.Status.Empty}" FontWeight="Bold" FontSize="14" Margin="0,6,0,0"/>
                 </StackPanel>
-
-                <TextBlock Text="{Binding NotificationMessage}" Foreground="{StaticResource Brush.Status.Empty}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,10"/>
-
-                <Button Content="✓ Hoàn tất thanh toán" Command="{Binding CompletePaymentCommand}" Style="{StaticResource PrimaryButton}" Height="48"/>
-            </StackPanel>
+                <TextBlock Text="{Binding NotificationMessage}" Foreground="{StaticResource Brush.Text.Dark}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <Button Content="Kiểm tra và xác nhận" Command="{Binding CompletePaymentCommand}" Style="{StaticResource PrimaryButton}" Height="46"/>
+             </StackPanel>
+            </ScrollViewer>
         </Border>
     </Grid>
 </UserControl>
