@@ -1,10 +1,27 @@
 <UserControl x:Class="RestaurantModern.Views.StaffView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="StaffView_Loaded">
+
+    <UserControl.Resources>
+        <Style x:Key="StaffStatusText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                    <Setter Property="Foreground" Value="#B91C1C"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
             <!-- 1. Top Bar -->
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <!-- 2. Staff Cards Grid -->
             <RowDefinition Height="*"/>
@@ -27,13 +44,23 @@
                     <Button Content="Quản lý" Command="{Binding FilterCommand}" CommandParameter="Quản lý" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,6,0"/>
                     <Button Content="Thu ngân" Command="{Binding FilterCommand}" CommandParameter="Thu ngân" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,6,0"/>
                     <Button Content="Phục vụ" Command="{Binding FilterCommand}" CommandParameter="Phục vụ" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,6,0"/>
-                    <Button Content="Bếp" Command="{Binding FilterCommand}" CommandParameter="Bếp trưởng" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2"/>
+                    <Button Content="Bếp" IsEnabled="False" ToolTipService.ShowOnDisabled="True"
+                            ToolTip="Cơ sở dữ liệu hiện chưa hỗ trợ vai trò Bếp."
+                            Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2"/>
                 </StackPanel>
             </DockPanel>
         </Border>
 
+        <DockPanel Grid.Row="1" Margin="0,0,0,16"
+                   Visibility="{Binding ShowPageStatus, Converter={StaticResource BoolToVis}}">
+            <Button DockPanel.Dock="Right" Content="Tải lại" Command="{Binding LoadStaffCommand}"
+                    Style="{StaticResource SecondaryButton}" Height="34" Margin="12,0,0,0"
+                    Visibility="{Binding ShowRetry, Converter={StaticResource BoolToVis}}"/>
+            <TextBlock Text="{Binding PageStatusMessage}" Style="{StaticResource StaffStatusText}"/>
+        </DockPanel>
+
         <!-- 2. Staff Cards Grid (WrapPanel) -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{Binding FilteredStaff}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -76,7 +103,7 @@
         </ScrollViewer>
 
         <!-- 3. Modal / Thêm nhân viên và tài khoản (Khớp chuẩn Figma 8:78) -->
-        <Grid Grid.RowSpan="2" Background="#90000000" Visibility="{Binding ShowAddModal, Converter={StaticResource BoolToVis}}">
+        <Grid Grid.RowSpan="3" Background="#90000000" Visibility="{Binding ShowAddModal, Converter={StaticResource BoolToVis}}">
             <Border Style="{StaticResource Card}" Width="640" MaxHeight="680" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="30">
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="30" ShadowDepth="4" Opacity="0.25" Color="#102038"/>
@@ -97,7 +124,7 @@
                                 Foreground="{StaticResource Brush.Text.Muted}" Cursor="Hand" Width="32" Height="32"/>
                         <StackPanel>
                             <TextBlock Text="Thêm nhân viên &amp; Cấp tài khoản" FontSize="21" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
-                            <TextBlock Text="Thông tin sẽ được mã hóa và lưu trực tiếp vào cơ sở dữ liệu." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="0,3,0,0"/>
+                            <TextBlock Text="Mật khẩu được băm trước khi lưu vào cơ sở dữ liệu." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="0,3,0,0"/>
                         </StackPanel>
                     </DockPanel>
 
@@ -107,7 +134,7 @@
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <!-- Họ tên & Tên đăng nhập -->
-                            <Grid Margin="0,0,0,12">
+                            <Grid Margin="0,0,0,12" IsEnabled="{Binding CanEditForm}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="16"/>
@@ -126,7 +153,7 @@
                             </Grid>
 
                             <!-- Mật khẩu khởi tạo & Vai trò -->
-                            <Grid Margin="0,0,0,12">
+                            <Grid Margin="0,0,0,12" IsEnabled="{Binding CanEditForm}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="16"/>
@@ -135,7 +162,9 @@
 
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Mật khẩu khởi tạo *" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,5"/>
-                                    <TextBox Text="{Binding NewPassword, UpdateSourceTrigger=PropertyChanged}" Height="44" ToolTip="Tối thiểu 6 ký tự"/>
+                                    <PasswordBox Height="44" ToolTip="Tối thiểu 6 ký tự"
+                                                 PasswordChanged="StaffPassword_PasswordChanged"
+                                                 IsVisibleChanged="StaffPassword_IsVisibleChanged"/>
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="2">
@@ -144,13 +173,12 @@
                                         <ComboBoxItem Content="Phục vụ" IsSelected="True"/>
                                         <ComboBoxItem Content="Thu ngân"/>
                                         <ComboBoxItem Content="Quản lý"/>
-                                        <ComboBoxItem Content="Bếp trưởng"/>
                                     </ComboBox>
                                 </StackPanel>
                             </Grid>
 
                             <!-- Giới tính & Số điện thoại -->
-                            <Grid Margin="0,0,0,12">
+                            <Grid Margin="0,0,0,12" IsEnabled="{Binding CanEditForm}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="16"/>
@@ -172,7 +200,7 @@
                             </Grid>
 
                             <!-- Email & Địa chỉ -->
-                            <Grid Margin="0,0,0,14">
+                            <Grid Margin="0,0,0,14" IsEnabled="{Binding CanEditForm}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="16"/>
@@ -191,11 +219,23 @@
                             </Grid>
 
                             <!-- Status message feedback -->
-                            <Border Background="#FEE2E2" BorderBrush="#FCA5A5" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,12"
-                                    Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVis}}">
+                            <Border BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,12"
+                                    Visibility="{Binding ShowFormStatus, Converter={StaticResource BoolToVis}}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Divider}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                                <Setter Property="Background" Value="#FEE2E2"/>
+                                                <Setter Property="BorderBrush" Value="#FCA5A5"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <DockPanel>
-                                    <TextBlock Text="⚠" Foreground="#B91C1C" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding StatusMessage}" Foreground="#B91C1C" FontWeight="SemiBold" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <TextBlock Text="⚠" Foreground="#B91C1C" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center"
+                                               Visibility="{Binding IsStatusError, Converter={StaticResource BoolToVis}}"/>
+                                    <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource StaffStatusText}"/>
                                 </DockPanel>
                             </Border>
                         </StackPanel>

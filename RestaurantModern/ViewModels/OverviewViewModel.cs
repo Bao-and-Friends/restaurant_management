@@ -14,12 +14,16 @@ public class OverviewViewModel : ViewModelBase
     private int _occupiedTables;
     private int _emptyTables;
     private int _cleaningTables;
+    private int _reservedTables;
+    private string _dataSourceNote = "Đang tải danh sách bàn...";
     private decimal _todayRevenue;
     private bool _isLoading;
 
     public int TotalTables { get => _totalTables; set => SetProperty(ref _totalTables, value); }
     public int OccupiedTables { get => _occupiedTables; set => SetProperty(ref _occupiedTables, value); }
     public int EmptyTables { get => _emptyTables; set => SetProperty(ref _emptyTables, value); }
+    public int ReservedTables { get => _reservedTables; set => SetProperty(ref _reservedTables, value); }
+    public string DataSourceNote { get => _dataSourceNote; private set => SetProperty(ref _dataSourceNote, value); }
     public int CleaningTables { get => _cleaningTables; set => SetProperty(ref _cleaningTables, value); }
     public decimal TodayRevenue { get => _todayRevenue; set => SetProperty(ref _todayRevenue, value); }
     public bool IsLoading { get => _isLoading; set => SetProperty(ref _isLoading, value); }
@@ -57,39 +61,43 @@ public class OverviewViewModel : ViewModelBase
 
     public async Task LoadDataAsync()
     {
+        if (IsLoading) return;
         IsLoading = true;
         try
         {
             var rawTables = (await _api.GetTablesAsync()).ToList();
             var rawBills = (await _api.GetBillsAsync()).ToList();
 
-            TotalTables = rawTables.Count;
-            OccupiedTables = rawTables.Count(t => t.TrangThai.Equals("Có Khách", StringComparison.OrdinalIgnoreCase));
-            EmptyTables = rawTables.Count(t => t.TrangThai.Equals("Trống", StringComparison.OrdinalIgnoreCase));
-            CleaningTables = rawTables.Count(t => t.TrangThai.Equals("Chờ Dọn", StringComparison.OrdinalIgnoreCase)
-                                               || t.TrangThai.Equals("Chưa dọn", StringComparison.OrdinalIgnoreCase)
-                                               || t.TrangThai.Equals("Chờ dọn", StringComparison.OrdinalIgnoreCase));
+            DataSourceNote = _api.IsServerConnected
+                ? "Theo dõi các bàn đang có khách hoặc cần xử lý"
+                : "Dữ liệu bàn chưa đồng bộ (mất kết nối API)";
 
-            // Tính doanh thu thực tế từ các hóa đơn đã thanh toán
+            TotalTables = rawTables.Count;
+            OccupiedTables = rawTables.Count(t => string.Equals(t.TrangThai?.Trim(), "Có Khách", StringComparison.OrdinalIgnoreCase));
+            EmptyTables = rawTables.Count(t => string.Equals(t.TrangThai?.Trim(), "Trống", StringComparison.OrdinalIgnoreCase));
+            ReservedTables = rawTables.Count(t => string.Equals(t.TrangThai?.Trim(), "Đã Đặt", StringComparison.OrdinalIgnoreCase));
+            CleaningTables = rawTables.Count(t =>
+                string.Equals(t.TrangThai?.Trim(), "Chờ Dọn", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(t.TrangThai?.Trim(), "Chưa dọn", StringComparison.OrdinalIgnoreCase));
+
             var paidBillsToday = rawBills.Where(b => b.TrangThai.Equals("Đã thanh toán", StringComparison.OrdinalIgnoreCase)
                                                   && ((b.ThoiGianRa.HasValue && b.ThoiGianRa.Value.Date == DateTime.Today)
                                                       || b.ThoiGianVao.Date == DateTime.Today)).ToList();
-            if (paidBillsToday.Count > 0)
-            {
-                TodayRevenue = paidBillsToday.Sum(b => b.TongThanhToan);
-            }
-            else
-            {
-                TodayRevenue = rawBills.Where(b => b.TrangThai.Equals("Đã thanh toán", StringComparison.OrdinalIgnoreCase)).Sum(b => b.TongThanhToan);
-            }
+            TodayRevenue = paidBillsToday.Count > 0
+                ? paidBillsToday.Sum(b => b.TongThanhToan)
+                : rawBills.Where(b => b.TrangThai.Equals("Đã thanh toán", StringComparison.OrdinalIgnoreCase)).Sum(b => b.TongThanhToan);
 
             ActiveTables.Clear();
-            foreach (var t in rawTables.Take(8))
+            var attentionTables = rawTables
+                .Where(t => !string.Equals(t.TrangThai?.Trim(), "Trống", StringComparison.OrdinalIgnoreCase))
+                .Take(8)
+                .ToList();
+
+            foreach (var t in attentionTables)
             {
-                // Lấy tiền tạm tính thực tế từ hóa đơn đang mở của bàn (nếu có)
-                var pendingBill = rawBills.FirstOrDefault(b => (b.BanID == t.BanID || (!string.IsNullOrEmpty(b.MaBan) && b.MaBan == t.MaBan))
-                                                            && !b.TrangThai.Equals("Đã thanh toán", StringComparison.OrdinalIgnoreCase));
-                decimal tongTienTamTinh = pendingBill?.TongThanhToan ?? 0;
+                var pendingBill = rawBills.FirstOrDefault(b =>
+                    (b.BanID == t.BanID || (!string.IsNullOrEmpty(b.MaBan) && b.MaBan == t.MaBan))
+                    && !b.TrangThai.Equals("Đã thanh toán", StringComparison.OrdinalIgnoreCase));
 
                 ActiveTables.Add(new TableItem
                 {
@@ -99,7 +107,7 @@ public class OverviewViewModel : ViewModelBase
                     SucChua = t.SucChua,
                     TrangThai = t.TrangThai,
                     CheckIn = t.CheckIn,
-                    TongTienTamTinh = tongTienTamTinh
+                    TongTienTamTinh = pendingBill?.TongThanhToan ?? 0
                 });
             }
         }

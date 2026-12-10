@@ -17,18 +17,35 @@ public class TableManagementViewModel : ViewModelBase
     private string _selectedArea = "Tất cả";
     private string _searchText = string.Empty;
     private bool _isLoading;
-
-    private int _totalTables;
-    private int _emptyTables;
-    private int _occupiedTables;
-    private int _cleaningTables;
-
-    public int TotalTables { get => _totalTables; set => SetProperty(ref _totalTables, value); }
-    public int EmptyTables { get => _emptyTables; set => SetProperty(ref _emptyTables, value); }
-    public int OccupiedTables { get => _occupiedTables; set => SetProperty(ref _occupiedTables, value); }
-    public int CleaningTables { get => _cleaningTables; set => SetProperty(ref _cleaningTables, value); }
+    private string _dataSourceNote = "Đang tải danh sách bàn...";
 
     public ObservableCollection<TableItem> FilteredTables { get; } = [];
+
+    public int TotalTables => _allTables.Count;
+    public int EmptyTables => CountStatus("Trống");
+    public int OccupiedTables => CountStatus("Có Khách");
+    public int ReservedTables => CountStatus("Đã Đặt");
+    public int CleaningTables => _allTables.Count(t =>
+        string.Equals(t.TrangThai?.Trim(), "Chờ Dọn", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(t.TrangThai?.Trim(), "Chưa dọn", StringComparison.OrdinalIgnoreCase));
+
+    public string DataSourceNote
+    {
+        get => _dataSourceNote;
+        private set => SetProperty(ref _dataSourceNote, value);
+    }
+
+    private int CountStatus(string status) => _allTables.Count(t =>
+        string.Equals(t.TrangThai?.Trim(), status, StringComparison.OrdinalIgnoreCase));
+
+    private void NotifyMetricsChanged()
+    {
+        OnPropertyChanged(nameof(TotalTables));
+        OnPropertyChanged(nameof(EmptyTables));
+        OnPropertyChanged(nameof(OccupiedTables));
+        OnPropertyChanged(nameof(ReservedTables));
+        OnPropertyChanged(nameof(CleaningTables));
+    }
 
     public string SelectedFilter
     {
@@ -83,7 +100,8 @@ public class TableManagementViewModel : ViewModelBase
     public void AddTable(TableItem table)
     {
         _allTables.Add(table);
-        UpdateCounts();
+        DataSourceNote = "Có thay đổi cục bộ chưa lưu vào máy chủ.";
+        NotifyMetricsChanged();
         ApplyFilters();
     }
 
@@ -106,7 +124,8 @@ public class TableManagementViewModel : ViewModelBase
                     {
                         _allTables.Add(MapToTableItem(created));
                     }
-                    UpdateCounts();
+                    DataSourceNote = "Dữ liệu từ API.";
+                    NotifyMetricsChanged();
                     ApplyFilters();
                 }
                 else
@@ -124,16 +143,19 @@ public class TableManagementViewModel : ViewModelBase
 
     public async Task LoadTablesAsync()
     {
+        if (IsLoading) return;
         IsLoading = true;
         try
         {
             var raw = await _api.GetTablesAsync();
+            DataSourceNote = _api.IsServerConnected ? "Dữ liệu từ API." : "Đang hiển thị dữ liệu demo (mất kết nối API).";
             _allTables.Clear();
             foreach (var t in raw)
             {
                 _allTables.Add(MapToTableItem(t));
             }
-            UpdateCounts();
+
+            NotifyMetricsChanged();
             ApplyFilters();
         }
         finally
@@ -162,16 +184,6 @@ public class TableManagementViewModel : ViewModelBase
         };
     }
 
-    private void UpdateCounts()
-    {
-        TotalTables = _allTables.Count;
-        EmptyTables = _allTables.Count(t => t.TrangThai.Equals("Trống", StringComparison.OrdinalIgnoreCase));
-        OccupiedTables = _allTables.Count(t => t.TrangThai.Equals("Có Khách", StringComparison.OrdinalIgnoreCase));
-        CleaningTables = _allTables.Count(t => t.TrangThai.Equals("Chờ Dọn", StringComparison.OrdinalIgnoreCase) 
-                                           || t.TrangThai.Equals("Chưa dọn", StringComparison.OrdinalIgnoreCase)
-                                           || t.TrangThai.Equals("Chờ dọn", StringComparison.OrdinalIgnoreCase));
-    }
-
     private void ApplyFilters()
     {
         FilteredTables.Clear();
@@ -181,13 +193,13 @@ public class TableManagementViewModel : ViewModelBase
         {
             if (SelectedFilter.Equals("Chờ Dọn", StringComparison.OrdinalIgnoreCase) || SelectedFilter.Equals("Chưa dọn", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(t => t.TrangThai.Equals("Chờ Dọn", StringComparison.OrdinalIgnoreCase)
-                                      || t.TrangThai.Equals("Chưa dọn", StringComparison.OrdinalIgnoreCase)
-                                      || t.TrangThai.Equals("Chờ dọn", StringComparison.OrdinalIgnoreCase));
+                query = query.Where(t =>
+                    string.Equals(t.TrangThai?.Trim(), "Chờ Dọn", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(t.TrangThai?.Trim(), "Chưa dọn", StringComparison.OrdinalIgnoreCase));
             }
             else
             {
-                query = query.Where(t => t.TrangThai.Equals(SelectedFilter, StringComparison.OrdinalIgnoreCase));
+                query = query.Where(t => string.Equals(t.TrangThai?.Trim(), SelectedFilter, StringComparison.OrdinalIgnoreCase));
             }
         }
 

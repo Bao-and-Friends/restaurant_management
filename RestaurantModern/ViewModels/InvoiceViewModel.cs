@@ -59,8 +59,10 @@ public class InvoiceViewModel : ViewModelBase
         {
             if (p is InvoiceItemModel inv)
             {
-                // Open payment or preview
-                _navigate("payment", null);
+                var dialog = new RestaurantModern.Dialogs.InvoicePreview(inv);
+                var owner = System.Windows.Application.Current.MainWindow;
+                if (owner != null && owner.IsVisible) dialog.Owner = owner;
+                dialog.ShowDialog();
             }
         });
 
@@ -72,21 +74,30 @@ public class InvoiceViewModel : ViewModelBase
         IsLoading = true;
         try
         {
-            var bills = await _api.GetBillsAsync();
+            var bills = (await _api.GetBillsAsync()).ToList();
             _allInvoices.Clear();
-            foreach (var b in bills)
+
+            if (_api.IsServerConnected)
             {
-                _allInvoices.Add(new InvoiceItemModel
+                foreach (var b in bills)
                 {
-                    MaHD = b.MaHoaDon,
-                    TenBan = !string.IsNullOrWhiteSpace(b.TenBan) ? b.TenBan : (b.BanID > 0 ? $"Bàn {b.BanID:D2}" : "Mang về"),
-                    NgayLap = b.ThoiGianRa ?? b.ThoiGianVao,
-                    NhanVienLap = !string.IsNullOrWhiteSpace(b.TenNhanVien) ? b.TenNhanVien : "Nhân viên",
-                    TongTien = b.TongThanhToan,
-                    PhuongThuc = !string.IsNullOrWhiteSpace(b.GhiChu) ? b.GhiChu : "Tiền mặt",
-                    TrangThai = b.TrangThai
-                });
+                    _allInvoices.Add(new InvoiceItemModel
+                    {
+                        MaHD = b.MaHoaDon,
+                        TenBan = !string.IsNullOrWhiteSpace(b.TenBan) ? b.TenBan : (b.BanID > 0 ? $"Bàn {b.BanID:D2}" : "Mang về"),
+                        NgayLap = b.ThoiGianRa ?? b.ThoiGianVao,
+                        NhanVienLap = !string.IsNullOrWhiteSpace(b.TenNhanVien) ? b.TenNhanVien : "Nhân viên",
+                        TongTien = b.TongThanhToan,
+                        PhuongThuc = !string.IsNullOrWhiteSpace(b.GhiChu) ? b.GhiChu : "Tiền mặt",
+                        TrangThai = b.TrangThai
+                    });
+                }
             }
+            else
+            {
+                _allInvoices.AddRange(DemoInvoiceData.Create());
+            }
+
             ApplyFilters();
         }
         finally

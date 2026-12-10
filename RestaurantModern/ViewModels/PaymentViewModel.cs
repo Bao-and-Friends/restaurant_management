@@ -11,8 +11,9 @@ public class PaymentViewModel : ViewModelBase
     private readonly Action<string, object?> _navigate;
 
     private InvoiceItemModel? _selectedInvoice;
-    private string _paymentMethod = "VietQR";
-    private decimal _customerCash = 1000000;
+    private string _paymentMethod = "Tiền mặt";
+    private string _cashInput = string.Empty;
+    private decimal _customerCash;
     private decimal _changeAmount;
     private string _notificationMessage = string.Empty;
     private bool _isLoading;
@@ -34,6 +35,7 @@ public class PaymentViewModel : ViewModelBase
             if (SetProperty(ref _selectedInvoice, value))
             {
                 LoadBillItems();
+                CashInput = string.Empty;
                 CalculateChange();
             }
         }
@@ -42,8 +44,32 @@ public class PaymentViewModel : ViewModelBase
     public string PaymentMethod
     {
         get => _paymentMethod;
-        set => SetProperty(ref _paymentMethod, value);
+        set { if (SetProperty(ref _paymentMethod, value)) CalculateChange(); }
     }
+
+    public string CashInput
+    {
+        get => _cashInput;
+        set
+        {
+            if (SetProperty(ref _cashInput, value))
+            {
+                CustomerCash = TryParseCash(out var cash) ? cash : 0;
+                CalculateChange();
+            }
+        }
+    }
+
+    private bool TryParseCash(out decimal cash) =>
+        decimal.TryParse(CashInput.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out cash) && cash >= 0;
+
+    public string CashHint => SelectedInvoice == null
+        ? "Chọn hóa đơn trước."
+        : !TryParseCash(out var cash)
+            ? "Nhập số tiền nguyên không dấu phân cách."
+            : cash < SelectedInvoice.TongTien
+                ? $"Còn thiếu: {SelectedInvoice.TongTien - cash:N0} đ"
+                : "Số tiền khách đưa đủ.";
 
     public decimal CustomerCash
     {
@@ -79,13 +105,24 @@ public class PaymentViewModel : ViewModelBase
         BackToTablesCommand = new RelayCommand(() => _navigate("tables", null));
         CompletePaymentCommand = new RelayCommand(() =>
         {
-            if (SelectedInvoice != null)
+            var invoice = SelectedInvoice;
+            if (invoice == null) { NotificationMessage = "Hãy chọn hóa đơn."; return; }
+            bool cashMethod = PaymentMethod == "Tiền mặt";
+            if (cashMethod && (!TryParseCash(out var cash) || cash < invoice.TongTien))
             {
-                NotificationMessage = $"Thanh toán thành công cho {SelectedInvoice.TenBan} qua {PaymentMethod}!";
-                SelectedInvoice.TrangThai = "Đã thanh toán";
-                PendingInvoices.Remove(SelectedInvoice);
-                SelectedInvoice = PendingInvoices.FirstOrDefault();
+                NotificationMessage = "Tiền khách đưa không hợp lệ hoặc chưa đủ.";
+                return;
             }
+            var confirmation = new RestaurantModern.Dialogs.PaymentConfirmDialog(invoice, PaymentMethod, CustomerCash, ChangeAmount);
+            var owner = System.Windows.Application.Current.MainWindow;
+            if (owner != null && owner.IsVisible) confirmation.Owner = owner;
+            if (confirmation.ShowDialog() != true) return;
+
+            invoice.PhuongThuc = PaymentMethod;
+            invoice.TrangThai = "Đã thanh toán";
+            PendingInvoices.Remove(invoice);
+            SelectedInvoice = PendingInvoices.FirstOrDefault();
+            NotificationMessage = $"Đã xác nhận thanh toán cho {invoice.TenBan}. (Chưa nối API lưu thanh toán xuống DB)";
         });
 
         _ = LoadInvoicesAsync(preselectedTable);
@@ -97,32 +134,39 @@ public class PaymentViewModel : ViewModelBase
         try
         {
             PendingInvoices.Clear();
-            var bills = await _api.GetBillsAsync();
-            var pending = bills.Where(b => !b.TrangThai.Equals("Đã thanh toán", StringComparison.OrdinalIgnoreCase));
+            var bills = (await _api.GetBillsAsync()).ToList();
 
-            foreach (var b in pending)
+            if (_api.IsServerConnected)
             {
-                PendingInvoices.Add(new InvoiceItemModel
+                var pending = bills.Where(b => !b.TrangThai.Equals("Đã thanh toán", StringComparison.OrdinalIgnoreCase));
+                foreach (var b in pending)
                 {
-                    MaHD = b.MaHoaDon,
-                    TenBan = !string.IsNullOrWhiteSpace(b.TenBan) ? b.TenBan : (b.BanID > 0 ? $"Bàn {b.BanID:D2}" : "Mang về"),
-                    NgayLap = b.ThoiGianVao,
-                    NhanVienLap = !string.IsNullOrWhiteSpace(b.TenNhanVien) ? b.TenNhanVien : "Phục vụ",
-                    TongTien = b.TongThanhToan,
-                    PhuongThuc = !string.IsNullOrWhiteSpace(b.GhiChu) ? b.GhiChu : "VietQR",
-                    TrangThai = b.TrangThai
-                });
+                    PendingInvoices.Add(new InvoiceItemModel
+                    {
+                        MaHD = b.MaHoaDon,
+                        TenBan = !string.IsNullOrWhiteSpace(b.TenBan) ? b.TenBan : (b.BanID > 0 ? $"Bàn {b.BanID:D2}" : "Mang về"),
+                        NgayLap = b.ThoiGianVao,
+                        NhanVienLap = !string.IsNullOrWhiteSpace(b.TenNhanVien) ? b.TenNhanVien : "Phục vụ",
+                        TongTien = b.TongThanhToan,
+                        PhuongThuc = !string.IsNullOrWhiteSpace(b.GhiChu) ? b.GhiChu : "Tiền mặt",
+                        TrangThai = b.TrangThai
+                    });
+                }
+            }
+            else
+            {
+                foreach (var invoice in DemoInvoiceData.Create().Where(x => x.TrangThai == "Chờ thanh toán"))
+                    PendingInvoices.Add(invoice);
             }
 
             if (preselectedTable != null)
             {
-                var match = PendingInvoices.FirstOrDefault(x => x.TenBan.Equals(preselectedTable.TenBan, StringComparison.OrdinalIgnoreCase) 
-                                                             || (!string.IsNullOrEmpty(preselectedTable.MaBan) && x.TenBan.Contains(preselectedTable.MaBan, StringComparison.OrdinalIgnoreCase)));
-                if (match != null)
-                {
-                    SelectedInvoice = match;
-                    return;
-                }
+                var match = PendingInvoices.FirstOrDefault(x =>
+                    x.TenBan.Equals(preselectedTable.TenBan, StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrEmpty(preselectedTable.MaBan) && x.TenBan.Contains(preselectedTable.MaBan, StringComparison.OrdinalIgnoreCase)));
+                SelectedInvoice = match;
+                if (match == null) NotificationMessage = "Chưa có hóa đơn chờ thanh toán cho bàn này.";
+                return;
             }
             SelectedInvoice = PendingInvoices.FirstOrDefault();
         }
@@ -137,15 +181,14 @@ public class PaymentViewModel : ViewModelBase
         SelectedBillItems.Clear();
         if (SelectedInvoice != null)
         {
-            SelectedBillItems.Add(new OrderDetailItem { TenMon = "Lẩu Thái Hải Sản Đặc Biệt", SoLuong = 1, DonGia = 350000 });
-            SelectedBillItems.Add(new OrderDetailItem { TenMon = "Bò Mỹ Nướng Tảng Sốt Phô Mai", SoLuong = 2, DonGia = 189000 });
-            SelectedBillItems.Add(new OrderDetailItem { TenMon = "Bia Tiger Bạc (Lon)", SoLuong = 6, DonGia = 28000 });
+            foreach (var item in SelectedInvoice.BillItems) SelectedBillItems.Add(item);
         }
     }
 
     private void CalculateChange()
     {
-        if (SelectedInvoice == null)
+        OnPropertyChanged(nameof(CashHint));
+        if (SelectedInvoice == null || PaymentMethod != "Tiền mặt")
         {
             ChangeAmount = 0;
             return;

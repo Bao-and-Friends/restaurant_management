@@ -54,9 +54,9 @@ public partial class MenuView : UserControl
                 item.DonViTinh = dlg.ResultDish.DonViTinh;
                 item.ConMon = dlg.ResultDish.ConMon;
                 item.Icon = dlg.ResultDish.Icon;
-                vm.FilteredDishes.Clear();
-                // trigger refresh
-                vm.FilterCommand.Execute("Tất cả");
+                item.MoTa = dlg.ResultDish.MoTa;
+                item.PreviewImage = dlg.ResultDish.PreviewImage;
+                vm.RefreshDishes();
             }
         }
     }

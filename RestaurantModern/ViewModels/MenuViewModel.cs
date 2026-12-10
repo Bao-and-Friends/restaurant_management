@@ -144,6 +144,8 @@ public class MenuViewModel : ViewModelBase
         return "🍽";
     }
 
+    public void RefreshDishes() => ApplyFilter();
+
     private void ApplyFilter()
     {
         FilteredDishes.Clear();

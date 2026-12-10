@@ -17,26 +17,26 @@
             <StackPanel>
                 <TextBlock Text="QUẢN LÝ NHÀ HÀNG" Foreground="{StaticResource Brush.Accent.Primary}" FontWeight="Bold" FontSize="11" Margin="0,0,0,4"/>
                 <TextBlock Text="Hóa đơn" Foreground="{StaticResource Brush.Text.Dark}" FontWeight="Bold" FontSize="26"/>
-                <TextBlock Text="Danh sách hóa đơn, xem trước phiếu thanh toán và quản lý lịch sử thu ngân." 
+                <TextBlock Text="Dữ liệu minh họa • xem trước phiếu hóa đơn và lịch sử thu ngân."
                            Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,4,0,0"/>
             </StackPanel>
         </Border>
 
         <!-- 2. Filters Bar -->
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,16">
-            <DockPanel LastChildFill="True">
-                <Button DockPanel.Dock="Right" Content="Mở quản lý bàn →" Command="{Binding OpenTablesCommand}" Style="{StaticResource PrimaryButton}" Height="38" Padding="14,4"/>
+            <WrapPanel>
+                <Button Margin="0,0,12,8" Content="Mở quản lý bàn →" Command="{Binding OpenTablesCommand}" Style="{StaticResource PrimaryButton}" Height="38" Padding="14,4"/>
 
-                <TextBox DockPanel.Dock="Right" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" 
-                         Width="260" Height="38" VerticalContentAlignment="Center" Margin="0,0,14,0"
+                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         Width="240" Height="38" VerticalContentAlignment="Center" Margin="0,0,14,8"
                          ToolTip="Tìm theo mã HĐ hoặc số bàn..."/>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <WrapPanel VerticalAlignment="Center">
                     <Button Content="Tất cả" Command="{Binding FilterCommand}" CommandParameter="Tất cả" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,0"/>
                     <Button Content="Chờ thanh toán" Command="{Binding FilterCommand}" CommandParameter="Chờ thanh toán" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,0"/>
                     <Button Content="Đã thanh toán" Command="{Binding FilterCommand}" CommandParameter="Đã thanh toán" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2"/>
-                </StackPanel>
-            </DockPanel>
+                </WrapPanel>
+            </WrapPanel>
         </Border>
 
         <!-- 3. Invoices Card / DataGrid (Khớp Figma 6:432) -->
@@ -49,7 +49,7 @@
 
                 <TextBlock Grid.Row="0" Text="Danh sách hóa đơn" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,14"/>
 
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                     <StackPanel>
                         <!-- Table Header (Figma 6:434) -->
                         <Grid Background="{StaticResource Brush.Surface.Subtle}" Margin="0,0,0,8">
@@ -96,7 +96,7 @@
                                             <TextBlock Grid.Column="3" Text="{Binding NhanVienLap}" Foreground="{StaticResource Brush.Text.Dark}" FontSize="13" Margin="14,0" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="4" Text="{Binding TongTien, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" Foreground="{StaticResource Brush.Accent.Primary}" FontSize="14" Margin="14,0" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="5" Text="{Binding PhuongThuc}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="14,0" VerticalAlignment="Center"/>
-                                            
+
                                             <Border Grid.Column="6" Background="{Binding StatusBg}" CornerRadius="6" Padding="8,4" HorizontalAlignment="Left" Margin="14,0" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding TrangThai}" Foreground="{Binding StatusFg}" FontWeight="Bold" FontSize="12"/>
                                             </Border>

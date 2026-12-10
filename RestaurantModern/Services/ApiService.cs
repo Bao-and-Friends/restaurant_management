@@ -10,6 +10,7 @@ namespace RestaurantModern.Services;
 
 public class ApiService : IApiService
 {
+    private const string OfflineToken = "demo-offline-token";
     private readonly HttpClient _http;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -22,7 +23,7 @@ public class ApiService : IApiService
     {
         var handler = new HttpClientHandler
         {
-            // Tối ưu tốc độ: Bỏ qua kiểm tra SSL cert nội bộ của localhost (tránh delay kiểm tra CRL)
+            // Bỏ qua kiểm tra SSL cert nội bộ của localhost để tránh trễ khi gọi API cục bộ
             ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
         };
         _http = new HttpClient(handler)
@@ -124,17 +125,33 @@ public class ApiService : IApiService
 
     public async Task<IEnumerable<StaffDATA>> GetStaffAsync()
     {
+        var sessionError = GetStaffSessionError();
+        if (sessionError != null)
+            throw new InvalidOperationException(sessionError);
+
         try
         {
-            var res = await _http.GetAsync("api/staff");
-            var staff = await HandleResponse<List<StaffDATA>>(res);
+            using var response = await _http.GetAsync("api/staff");
             IsServerConnected = true;
-            return staff;
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException(await GetStaffErrorMessageAsync(response));
+
+            return await response.Content.ReadFromJsonAsync<List<StaffDATA>>(JsonOptions)
+                ?? throw new InvalidOperationException("Máy chủ trả về danh sách nhân viên rỗng.");
         }
-        catch
+        catch (HttpRequestException ex)
         {
             IsServerConnected = false;
-            return [];
+            throw new InvalidOperationException("Không thể kết nối đến máy chủ để tải danh sách nhân viên.", ex);
+        }
+        catch (TaskCanceledException ex)
+        {
+            IsServerConnected = false;
+            throw new InvalidOperationException("Máy chủ phản hồi quá thời gian khi tải danh sách nhân viên.", ex);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            throw new InvalidOperationException("Phản hồi danh sách nhân viên không hợp lệ.", ex);
         }
     }
 
@@ -214,7 +231,6 @@ public class ApiService : IApiService
         }
     }
 
-    // Đặt lại mật khẩu ở luồng Quên mật khẩu (sau khi đã verify-otp, chưa đăng nhập)
     public async Task<ApiResponse> ResetPasswordAsync(string username, string newPassword)
     {
         try
@@ -237,7 +253,6 @@ public class ApiService : IApiService
         }
     }
 
-    // Đổi mật khẩu cho người dùng đã đăng nhập (yêu cầu JWT Bearer)
     public async Task<ApiResponse> ChangePasswordAsync(string username, string newPassword)
     {
         try
@@ -262,36 +277,28 @@ public class ApiService : IApiService
 
     public async Task<ApiResponse> RegisterStaffAsync(RegisterAccountRequest request)
     {
+        var sessionError = GetStaffSessionError();
+        if (sessionError != null)
+            return new ApiResponse(false, sessionError);
+
         try
         {
-            var res = await _http.PostAsJsonAsync("api/staff/register", request);
-            if (res.IsSuccessStatusCode)
-            {
-                var ok = await res.Content.ReadFromJsonAsync<ApiResponse>(JsonOptions);
-                return ok ?? new ApiResponse(true, "Tạo nhân viên thành công!");
-            }
+            using var response = await _http.PostAsJsonAsync("api/staff/register", request);
+            IsServerConnected = true;
+            if (!response.IsSuccessStatusCode)
+                return new ApiResponse(false, await GetStaffErrorMessageAsync(response));
 
-            // Xử lý rõ ràng khi bị phân quyền 401/403
-            if (res.StatusCode == HttpStatusCode.Unauthorized || res.StatusCode == HttpStatusCode.Forbidden)
-            {
-                var role = CurrentStaff?.VaiTro ?? "Nhân viên";
-                return new ApiResponse(false, $"Từ chối quyền (401): Bạn đang đăng nhập vai trò '{role}'. Chỉ tài khoản 'Quản lý' (ví dụ QL01) mới có quyền lưu nhân viên vào Database.");
-            }
-
-            // Lấy chi tiết lỗi từ máy chủ
-            var errMsg = await ExtractServerErrorMessage(res);
-            if (!string.IsNullOrWhiteSpace(errMsg))
-                return new ApiResponse(false, errMsg);
-
-            return new ApiResponse(false, $"Lỗi từ máy chủ (Mã: {(int)res.StatusCode})");
+            return await response.Content.ReadFromJsonAsync<ApiResponse>(JsonOptions)
+                ?? new ApiResponse(false, "Máy chủ chưa xác nhận việc tạo tài khoản. Hãy kiểm tra danh sách trước khi thử lại.");
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return new ApiResponse(false, $"Không thể kết nối đến máy chủ: {ex.Message}");
+            IsServerConnected = false;
+            return new ApiResponse(false, "Mất kết nối hoặc máy chủ phản hồi quá thời gian. Hãy kiểm tra danh sách trước khi thử lại.");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            return new ApiResponse(false, $"Lỗi kết nối: {ex.Message}");
+            return new ApiResponse(false, "Phản hồi tạo tài khoản không hợp lệ. Hãy kiểm tra danh sách trước khi thử lại.");
         }
     }
 
@@ -387,5 +394,24 @@ public class ApiService : IApiService
         {
             return new InsertTablesResponse(false, ex.Message);
         }
+    }
+
+    private string? GetStaffSessionError() => Token switch
+    {
+        OfflineToken => "Bạn đang ở chế độ ngoại tuyến. Hãy kết nối máy chủ và đăng nhập lại bằng tài khoản Quản lý.",
+        null or "" => "Bạn cần đăng nhập lại để quản lý nhân viên.",
+        _ => null
+    };
+
+    private static async Task<string> GetStaffErrorMessageAsync(HttpResponseMessage response)
+    {
+        return response.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized => "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.",
+            HttpStatusCode.Forbidden => "Chỉ tài khoản Quản lý có quyền quản lý nhân viên.",
+            _ when (int)response.StatusCode >= 500 => $"Máy chủ không thể xử lý yêu cầu nhân viên (HTTP {(int)response.StatusCode}).",
+            _ => await ExtractServerErrorMessage(response)
+                ?? $"Không thể xử lý yêu cầu nhân viên (HTTP {(int)response.StatusCode})."
+        };
     }
 }
