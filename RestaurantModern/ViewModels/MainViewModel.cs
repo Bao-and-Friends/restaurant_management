@@ -90,6 +90,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.TableStatusChanged += OnTableStatusChanged;
         _api.BillOrderUpdated += OnBillOrderUpdated;
         _api.NewAccountCreated += OnNewAccountCreated;
+        _api.ChatMessageReceived += OnChatMessageReceived;
         _api.CurrentStaffUpdated += OnCurrentStaffUpdated;
 
         InitNavigation();
@@ -142,6 +143,15 @@ public class MainViewModel : ViewModelBase, IDisposable
         });
     }
 
+    private void OnChatMessageReceived(ChatMessageNotification notification)
+    {
+        Application.Current?.Dispatcher.InvokeAsync(() =>
+        {
+            if (CurrentViewModel is ChatViewModel chat)
+                chat.ReceiveRealtimeMessage(notification);
+        });
+    }
+
     private void OnCurrentStaffUpdated()
     {
         Application.Current?.Dispatcher.InvokeAsync(() =>
@@ -160,6 +170,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.TableStatusChanged -= OnTableStatusChanged;
         _api.BillOrderUpdated -= OnBillOrderUpdated;
         _api.NewAccountCreated -= OnNewAccountCreated;
+        _api.ChatMessageReceived -= OnChatMessageReceived;
         _api.CurrentStaffUpdated -= OnCurrentStaffUpdated;
         GC.SuppressFinalize(this);
     }

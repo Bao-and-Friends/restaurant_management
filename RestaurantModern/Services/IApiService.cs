@@ -14,6 +14,7 @@ public interface IApiService
     event Action<TableStatusNotification>? TableStatusChanged;
     event Action<BillOrderUpdatedNotification>? BillOrderUpdated;
     event Action<NewAccountNotification>? NewAccountCreated;
+    event Action<ChatMessageNotification>? ChatMessageReceived;
     event Action<bool>? RealtimeConnectionChanged;
     event Action? CurrentStaffUpdated;
 
@@ -53,4 +54,7 @@ public interface IApiService
     Task<BillWithDetailsResponse> RemoveOrderItemAsync(int chiTietId, string? lyDo = null);
     Task<CheckoutResponse> CheckoutAsync(CheckoutRequest request);
     Task<RevenueReportResponse> GetRevenueReportAsync(DateTime? fromDate = null, DateTime? toDate = null);
+    Task<List<ChatContactDto>> GetChatContactsAsync();
+    Task<List<ChatMessageDto>> GetChatMessagesAsync(int peerStaffId);
+    Task<SendChatMessageResponse> SendChatMessageAsync(int peerStaffId, string content);
 }

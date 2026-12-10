@@ -107,15 +107,22 @@ public class InvoiceItemModel
 
 public class ChatContactModel
 {
+    public int NhanVienID { get; set; }
     public string HoTen { get; set; } = string.Empty;
     public string VaiTro { get; set; } = string.Empty;
+    public int UnreadCount { get; set; }
     public bool IsOnline { get; set; } = true;
-    public string DisplayText => $"● {HoTen} · {VaiTro}";
+    public string DisplayText => UnreadCount > 0
+        ? $"● {HoTen} · {VaiTro} ({UnreadCount} mới)"
+        : $"● {HoTen} · {VaiTro}";
     public string StatusColor => IsOnline ? "#16A34A" : "#94A3B8";
 }
 
 public class ChatMessageModel
 {
+    public int TinNhanID { get; set; }
+    public int NguoiGuiID { get; set; }
+    public int NguoiNhanID { get; set; }
     public string SenderName { get; set; } = string.Empty;
     public string SenderRole { get; set; } = string.Empty;
     public string Text { get; set; } = string.Empty;

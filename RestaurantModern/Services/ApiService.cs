@@ -39,6 +39,12 @@ public class ApiService : IApiService
         remove => _signalR.NewAccountCreated -= value;
     }
 
+    public event Action<ChatMessageNotification>? ChatMessageReceived
+    {
+        add => _signalR.ChatMessageReceived += value;
+        remove => _signalR.ChatMessageReceived -= value;
+    }
+
     public event Action<bool>? RealtimeConnectionChanged
     {
         add => _signalR.ConnectionStateChanged += value;
@@ -641,6 +647,46 @@ public class ApiService : IApiService
             () => _http.PutAsJsonAsync($"api/dish/{monId}", request),
             msg => new DishActionResponse(false, msg),
             "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được chỉnh sửa món.");
+
+    public async Task<List<ChatContactDto>> GetChatContactsAsync()
+    {
+        if (Token == OfflineToken) return [];
+        try
+        {
+            using var res = await _http.GetAsync("api/chat/contacts");
+            IsServerConnected = true;
+            if (!res.IsSuccessStatusCode) return [];
+            return await res.Content.ReadFromJsonAsync<List<ChatContactDto>>(JsonOptions) ?? [];
+        }
+        catch
+        {
+            IsServerConnected = false;
+            return [];
+        }
+    }
+
+    public async Task<List<ChatMessageDto>> GetChatMessagesAsync(int peerStaffId)
+    {
+        if (Token == OfflineToken) return [];
+        try
+        {
+            using var res = await _http.GetAsync($"api/chat/messages/{peerStaffId}");
+            IsServerConnected = true;
+            if (!res.IsSuccessStatusCode) return [];
+            return await res.Content.ReadFromJsonAsync<List<ChatMessageDto>>(JsonOptions) ?? [];
+        }
+        catch
+        {
+            IsServerConnected = false;
+            return [];
+        }
+    }
+
+    public Task<SendChatMessageResponse> SendChatMessageAsync(int peerStaffId, string content)
+        => SendTypedActionAsync(
+            () => _http.PostAsJsonAsync("api/chat/send", new SendChatMessageRequest(peerStaffId, content)),
+            msg => new SendChatMessageResponse(false, msg),
+            "Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại.");
 
     private async Task<TResponse> SendTypedActionAsync<TResponse>(
         Func<Task<HttpResponseMessage>> call,
