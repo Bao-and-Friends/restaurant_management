@@ -12,26 +12,24 @@ public class StaffViewModel : ViewModelBase
     private readonly List<StaffItemModel> _allStaff = [];
     private string _selectedRole = "Tất cả";
     private string _searchText = string.Empty;
-    private bool _showAddModal = false;
+    private bool _showAddModal;
+    private bool _isBusy;
+    private bool _hasLoadedStaff;
+    private bool _canRetry;
     private string _statusMessage = string.Empty;
     private bool _isStatusError;
 
-    // Add Form Fields
     private string _newUsername = string.Empty;
     private string _newPassword = string.Empty;
     private string _newFullName = string.Empty;
     private string _newRole = "Phục vụ";
     private string _newGender = "Nam";
     private string _newPhone = string.Empty;
-    private string _newEmail = string.Empty;
-    private string _newAddress = "Hà Nội";
+    private string _newAddress = string.Empty;
 
     public ObservableCollection<StaffItemModel> FilteredStaff { get; } = [];
 
     public bool IsManager => string.Equals(_api.CurrentStaff?.VaiTro?.Trim(), "Quản lý", StringComparison.OrdinalIgnoreCase);
-    public bool ShowRoleWarning => !IsManager;
-    public string CurrentStaffRole => _api.CurrentStaff?.VaiTro ?? "Nhân viên";
-    public string CurrentStaffCode => _api.CurrentStaff?.MaNV ?? "NV01";
 
     public string SelectedRole
     {
@@ -48,28 +46,41 @@ public class StaffViewModel : ViewModelBase
     public bool ShowAddModal
     {
         get => _showAddModal;
-        set => SetProperty(ref _showAddModal, value);
-    }
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        set
+        private set
         {
-            if (SetProperty(ref _statusMessage, value))
-            {
-                OnPropertyChanged(nameof(HasStatusMessage));
-            }
+            if (SetProperty(ref _showAddModal, value))
+                UpdateStatusBindings();
         }
     }
 
-    public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
-
-    public bool IsStatusError
+    public bool IsBusy
     {
-        get => _isStatusError;
-        set => SetProperty(ref _isStatusError, value);
+        get => _isBusy;
+        private set
+        {
+            if (!SetProperty(ref _isBusy, value)) return;
+
+            OnPropertyChanged(nameof(CanEditForm));
+            LoadStaffCommand.RaiseCanExecuteChanged();
+            OpenAddModalCommand.RaiseCanExecuteChanged();
+            CloseAddModalCommand.RaiseCanExecuteChanged();
+            SubmitAddStaffCommand.RaiseCanExecuteChanged();
+        }
     }
+
+    public bool CanEditForm => !IsBusy;
+
+    public string StatusMessage => _statusMessage;
+    public bool IsStatusError => _isStatusError;
+    public bool ShowFormStatus => ShowAddModal && StatusMessage.Length > 0;
+    public bool ShowPageStatus => !ShowAddModal && PageStatusMessage.Length > 0;
+    public bool ShowRetry => !ShowAddModal && _canRetry;
+
+    public string PageStatusMessage => StatusMessage.Length > 0 ? StatusMessage
+        : !_hasLoadedStaff ? string.Empty
+        : _allStaff.Count == 0 ? "Danh sách nhân viên đang trống."
+        : FilteredStaff.Count == 0 ? "Không tìm thấy nhân viên phù hợp."
+        : string.Empty;
 
     public string NewUsername { get => _newUsername; set => SetProperty(ref _newUsername, value); }
     public string NewPassword { get => _newPassword; set => SetProperty(ref _newPassword, value); }
@@ -77,124 +88,172 @@ public class StaffViewModel : ViewModelBase
     public string NewRole { get => _newRole; set => SetProperty(ref _newRole, value); }
     public string NewGender { get => _newGender; set => SetProperty(ref _newGender, value); }
     public string NewPhone { get => _newPhone; set => SetProperty(ref _newPhone, value); }
-    public string NewEmail { get => _newEmail; set => SetProperty(ref _newEmail, value); }
     public string NewAddress { get => _newAddress; set => SetProperty(ref _newAddress, value); }
 
     public RelayCommand FilterCommand { get; }
     public RelayCommand OpenAddModalCommand { get; }
     public RelayCommand CloseAddModalCommand { get; }
+    public AsyncRelayCommand LoadStaffCommand { get; }
     public AsyncRelayCommand SubmitAddStaffCommand { get; }
 
     public StaffViewModel(IApiService api)
     {
         _api = api;
 
-        FilterCommand = new RelayCommand(p => { if (p is string r) SelectedRole = r; });
-        OpenAddModalCommand = new RelayCommand(() =>
+        FilterCommand = new RelayCommand(parameter =>
         {
-            StatusMessage = string.Empty;
-            IsStatusError = false;
+            if (parameter is string role)
+                SelectedRole = role;
+        });
+        LoadStaffCommand = new AsyncRelayCommand(_ => LoadStaffAsync(), _ => IsManager && !IsBusy && !ShowAddModal);
+        OpenAddModalCommand = new RelayCommand(_ =>
+        {
+            SetStatus(string.Empty);
             ShowAddModal = true;
-        });
-        CloseAddModalCommand = new RelayCommand(() => ShowAddModal = false);
-
-        SubmitAddStaffCommand = new AsyncRelayCommand(async () =>
+        }, _ => IsManager && _hasLoadedStaff && !IsBusy);
+        CloseAddModalCommand = new RelayCommand(_ =>
         {
-            if (!IsManager)
-            {
-                IsStatusError = true;
-                StatusMessage = $"Từ chối quyền: Bạn đang đăng nhập với vai trò '{CurrentStaffRole}'. Vui lòng đăng xuất và đăng nhập tài khoản Quản lý (ví dụ: QL01) để lưu nhân viên vào Database.";
-                return;
-            }
+            NewPassword = string.Empty;
+            SetStatus(string.Empty);
+            ShowAddModal = false;
+        }, _ => !IsBusy);
+        SubmitAddStaffCommand = new AsyncRelayCommand(_ => SubmitAddStaffAsync(), _ => IsManager && ShowAddModal && !IsBusy);
 
-            if (string.IsNullOrWhiteSpace(NewFullName))
-            {
-                IsStatusError = true;
-                StatusMessage = "Vui lòng nhập họ và tên nhân viên.";
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(NewUsername))
-            {
-                IsStatusError = true;
-                StatusMessage = "Vui lòng nhập tên đăng nhập.";
-                return;
-            }
-
-            var passwordToUse = string.IsNullOrWhiteSpace(NewPassword) ? "123456" : NewPassword;
-            if (passwordToUse.Length < 6)
-            {
-                IsStatusError = true;
-                StatusMessage = "Mật khẩu khởi tạo phải có tối thiểu 6 ký tự.";
-                return;
-            }
-
-            var req = new RegisterAccountRequest(
-                NewUsername.Trim(),
-                passwordToUse.Trim(),
-                NewFullName.Trim(),
-                NewRole,
-                NewGender,
-                DateTimeOffset.Now.AddYears(-22),
-                string.IsNullOrWhiteSpace(NewPhone) ? "0981112233" : NewPhone.Trim(),
-                string.IsNullOrWhiteSpace(NewEmail) ? $"{NewUsername.ToLower()}@nhau.vn" : NewEmail.Trim(),
-                string.IsNullOrWhiteSpace(NewAddress) ? "Hà Nội" : NewAddress.Trim()
-            );
-
-            // Calls POST /api/account/register to save into database NHANVIEN & TAIKHOAN
-            var res = await _api.RegisterStaffAsync(req);
-            if (res.IsSuccess)
-            {
-                _allStaff.Add(new StaffItemModel
-                {
-                    MaNV = $"NV{_allStaff.Count + 1:D3}",
-                    HoTen = NewFullName.Trim(),
-                    VaiTro = NewRole,
-                    SoDienThoai = string.IsNullOrWhiteSpace(NewPhone) ? "0981112233" : NewPhone.Trim(),
-                    Email = string.IsNullOrWhiteSpace(NewEmail) ? $"{NewUsername.ToLower()}@nhau.vn" : NewEmail.Trim(),
-                    TrangThai = "Đang làm việc"
-                });
-                ApplyFilter();
-                ShowAddModal = false;
-                StatusMessage = "Đã lưu nhân viên và tạo tài khoản vào Database thành công!";
-                IsStatusError = false;
-
-                // Reset form
-                NewFullName = string.Empty;
-                NewUsername = string.Empty;
-                NewPassword = string.Empty;
-                NewPhone = string.Empty;
-                NewEmail = string.Empty;
-            }
-            else
-            {
-                IsStatusError = true;
-                StatusMessage = res.Message ?? "Lỗi khi lưu nhân viên vào cơ sở dữ liệu.";
-            }
-        });
-
-        LoadDemoStaff();
+        if (!IsManager)
+            SetStatus("Chỉ tài khoản Quản lý có quyền quản lý nhân viên.", isError: true);
     }
 
-    private void LoadDemoStaff()
+    private async Task LoadStaffAsync()
     {
-        _allStaff.Clear();
-        _allStaff.AddRange([
-            new() { MaNV = "NV001", HoTen = "Trần Quốc Huy", VaiTro = "Quản lý", SoDienThoai = "0981234567", Email = "huytq@nhau.vn", TrangThai = "Đang làm việc" },
-            new() { MaNV = "NV002", HoTen = "Nguyễn Thu Hà", VaiTro = "Thu ngân", SoDienThoai = "0972345678", Email = "hant@nhau.vn", TrangThai = "Đang làm việc" },
-            new() { MaNV = "NV003", HoTen = "Lê Hoàng Long", VaiTro = "Phục vụ", SoDienThoai = "0963456789", Email = "longlh@nhau.vn", TrangThai = "Đang làm việc" },
-            new() { MaNV = "NV004", HoTen = "Phạm Đình Bảo", VaiTro = "Bếp trưởng", SoDienThoai = "0914567890", Email = "baopd@nhau.vn", TrangThai = "Đang làm việc" },
-            new() { MaNV = "NV005", HoTen = "Đỗ Quỳnh Mai", VaiTro = "Phục vụ", SoDienThoai = "0905678901", Email = "maidq@nhau.vn", TrangThai = "Nghỉ phép" }
-        ]);
-        ApplyFilter();
+        IsBusy = true;
+        SetStatus("Đang tải danh sách nhân viên…");
+
+        try
+        {
+            var error = await RefreshStaffAsync();
+            SetStatus(error ?? string.Empty, isError: error != null, canRetry: error != null);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task SubmitAddStaffAsync()
+    {
+        var request = new RegisterAccountRequest(
+            NewUsername, NewPassword, NewFullName, NewRole, NewGender,
+            NgaySinh: null, SoDienThoai: NewPhone, Email: null, DiaChi: NewAddress
+        ).Normalize();
+
+        var validationError = request.GetValidationError();
+        if (validationError != null)
+        {
+            SetStatus(validationError, isError: true);
+            return;
+        }
+
+        IsBusy = true;
+        SetStatus("Đang tạo nhân viên và tài khoản…");
+
+        try
+        {
+            var response = await _api.RegisterStaffAsync(request);
+            if (!response.IsSuccess)
+            {
+                SetStatus(response.Message ?? "Máy chủ chưa xác nhận việc tạo tài khoản.", isError: true);
+                return;
+            }
+
+            NewFullName = string.Empty;
+            NewUsername = string.Empty;
+            NewPassword = string.Empty;
+            NewRole = "Phục vụ";
+            NewGender = "Nam";
+            NewPhone = string.Empty;
+            NewAddress = string.Empty;
+            ShowAddModal = false;
+
+            SetStatus("Đã tạo nhân viên và tài khoản. Đang tải lại danh sách…");
+            var error = await RefreshStaffAsync();
+            if (error != null)
+            {
+                SetStatus($"Đã tạo nhân viên và tài khoản. Tải lại danh sách thất bại. {error}", isError: true, canRetry: true);
+                return;
+            }
+
+            SetStatus("Đã tạo nhân viên và tài khoản.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task<string?> RefreshStaffAsync()
+    {
+        try
+        {
+            var staff = await _api.GetStaffAsync();
+            _allStaff.Clear();
+            _allStaff.AddRange(staff.Select(item => new StaffItemModel
+            {
+                MaNV = item.MaNV,
+                HoTen = item.HoTen,
+                VaiTro = item.VaiTro,
+                SoDienThoai = item.SoDienThoai ?? "—",
+                Email = item.Email ?? "—",
+                TrangThai = item.TrangThai ?? "Chưa cập nhật"
+            }));
+            _hasLoadedStaff = true;
+            ApplyFilter();
+            return null;
+        }
+        catch (InvalidOperationException ex)
+        {
+            _hasLoadedStaff = false;
+            _allStaff.Clear();
+            ApplyFilter();
+            return ex.Message;
+        }
+    }
+
+    private void SetStatus(string message, bool isError = false, bool canRetry = false)
+    {
+        _statusMessage = message;
+        _isStatusError = isError;
+        _canRetry = canRetry;
+        OnPropertyChanged(nameof(StatusMessage));
+        OnPropertyChanged(nameof(IsStatusError));
+        UpdateStatusBindings();
+    }
+
+    private void UpdateStatusBindings()
+    {
+        OnPropertyChanged(nameof(PageStatusMessage));
+        OnPropertyChanged(nameof(ShowPageStatus));
+        OnPropertyChanged(nameof(ShowFormStatus));
+        OnPropertyChanged(nameof(ShowRetry));
     }
 
     private void ApplyFilter()
     {
         FilteredStaff.Clear();
-        var q = _allStaff.AsEnumerable();
-        if (SelectedRole != "Tất cả") q = q.Where(x => x.VaiTro.Equals(SelectedRole, StringComparison.OrdinalIgnoreCase));
-        if (!string.IsNullOrWhiteSpace(SearchText)) q = q.Where(x => x.HoTen.Contains(SearchText, StringComparison.OrdinalIgnoreCase) || x.MaNV.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
-        foreach (var item in q) FilteredStaff.Add(item);
+        var staff = _allStaff.AsEnumerable();
+        if (SelectedRole != "Tất cả")
+            staff = staff.Where(item => item.VaiTro.Equals(SelectedRole, StringComparison.OrdinalIgnoreCase));
+
+        var search = SearchText.Trim();
+        if (search.Length > 0)
+        {
+            staff = staff.Where(item => item.HoTen.Contains(search, StringComparison.OrdinalIgnoreCase)
+                || item.MaNV.Contains(search, StringComparison.OrdinalIgnoreCase));
+        }
+
+        foreach (var item in staff)
+            FilteredStaff.Add(item);
+
+        OnPropertyChanged(nameof(PageStatusMessage));
+        OnPropertyChanged(nameof(ShowPageStatus));
     }
 }

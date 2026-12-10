@@ -18,7 +18,9 @@ namespace RestaurantAPI.Controllers
             var result = await accountService.RegisterStaffAccountAsync(request);
             return result.Match(
                 _ => Ok(new ApiResponse(true, "Tạo nhân viên thành công!")),
-                errors => this.Problem(errors)
+                errors => errors[0].Type == ErrorType.Failure
+                    ? StatusCode(StatusCodes.Status500InternalServerError, new ApiResponse(false, errors[0].Description))
+                    : this.Problem(errors)
             );
         }
 

@@ -16,5 +16,6 @@ public interface IApiService
     Task<ApiResponse> ForgotPasswordAsync(string username);
     Task<ApiResponse> VerifyOtpAsync(string username, string otp);
     Task<ApiResponse> ChangePasswordAsync(string username, string newPassword);
+    Task<List<StaffListItem>> GetStaffAsync();
     Task<ApiResponse> RegisterStaffAsync(RegisterAccountRequest request);
 }

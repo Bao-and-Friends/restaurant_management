@@ -1,10 +1,9 @@
-﻿using RestaurantShared.Models.SQLData;
+﻿using RestaurantShared.DTOs;
 
 namespace RestaurantAPI.Services.Interface
 {
     public interface IStaffService
     {
-        Task<IEnumerable<StaffDATA>> GetListStaff();
-       
+        Task<IEnumerable<StaffListItem>> GetListStaff();
     }
 }

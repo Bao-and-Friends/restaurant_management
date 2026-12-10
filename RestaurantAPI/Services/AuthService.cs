@@ -45,7 +45,7 @@ namespace RestaurantAPI.Services
                 return Error.Unauthorized("Account.InvalidPassword", "Mật khẩu không chính xác!");
 
             // 1.4 Lấy thông tin nhân viên
-            var staff = await StaffRepo.GetByIdAsync(account.NVId);
+            var staff = await StaffRepo.GetByIdAsync(account.NhanVienID);
             if (staff == null)
                 return Error.NotFound("Staff.NotFound", "Không tìm thấy thông tin nhân viên!");
 
@@ -59,7 +59,7 @@ namespace RestaurantAPI.Services
         {
             string? email = await AccRepo.GetEmailByUsernameAsync(username);
             if (string.IsNullOrEmpty(email))
-                return Error.NotFound("Account.NoEmail", "Tài khoản không tồn tại hoặc chưa cập nhật email!");
+                return Error.NotFound("Account.NoEmail", "Không tìm thấy email khôi phục cho tài khoản.");
 
             if (otpService.IsOtpSent(username))
                 return Error.Conflict("Otp.Cooldown", "Mã OTP vừa được gửi. Vui lòng chờ 2 phút!");

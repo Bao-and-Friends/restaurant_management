@@ -1,4 +1,5 @@
 using ErrorOr;
+using Microsoft.Data.SqlClient;
 using RestaurantAPI.DAO.Interface;
 using RestaurantAPI.Services.Interface;
 using RestaurantAPI.Services.Interface.IHubs;
@@ -10,57 +11,79 @@ namespace RestaurantAPI.Services
         IUnitOfWork uow, 
         IStaffRepository StaffRepo, 
         IAccountRepository AccRepo,
-        IAccountNotifier accNotifier): IAccountService
+        IAccountNotifier accNotifier,
+        ILogger<AccountService> logger) : IAccountService
     {
+        private static readonly Error DuplicateUsername = Error.Conflict(
+            "Account.DuplicateUsername", "Tên đăng nhập này đã tồn tại, vui lòng chọn tên khác!");
+
         public async Task<ErrorOr<Success>> RegisterStaffAccountAsync(RegisterAccountRequest request)
         {
-            // 1. Kiểm tra tính hợp lệ của dữ liệu đầu vào (Validation)
-            if (string.IsNullOrWhiteSpace(request.Username))
-                return Error.Validation("Account.EmptyUsername", "Tên đăng nhập không được để trống!");
+            request = request.Normalize();
+            var validationError = request.GetValidationError();
+            if (validationError != null)
+                return Error.Validation("Account.InvalidRegistration", validationError);
 
-            if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)
-                return Error.Validation("Account.InvalidPassword", "Mật khẩu phải có ít nhất 6 ký tự!");
-
-            if (string.IsNullOrWhiteSpace(request.HoTen))
-                return Error.Validation("Account.EmptyHoTen", "Họ tên không được để trống!");
-
-            // 2. Kiểm tra Username đã có ai dùng chưa
-            if (await AccRepo.CheckUsernameExistsAsync(request.Username))
-                return Error.Conflict("Account.DuplicateUsername", "Tên đăng nhập này đã tồn tại, vui lòng chọn tên khác!");
-
-            // 3. Băm mật khẩu bảo mật bằng BCrypt
-            string passwordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
-
-            // 4. 🔒 BẮT ĐẦU TRANSACTION QUA UNIT OF WORK
-            await uow.BeginTransactionAsync();
-            string maNV = string.Empty;
+            var transactionStarted = false;
+            string maNV;
             try
             {
-                // Thêm vào bảng NHANVIEN (dùng chung Connection và Transaction)
-                int nvId;
-                (nvId, maNV) = await StaffRepo.InsertAsync(request.HoTen, request.GioiTinh, request.VaiTro, request.NgaySinh, request.SoDienThoai, request.DiaChi);
+                var passwordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
 
-                // Thêm vào bảng TAIKHOAN liên kết qua NVId
-                await AccRepo.InsertAccountAsync(nvId, request.Username, passwordHash, request.Email);
+                await uow.BeginTransactionAsync();
+                transactionStarted = true;
 
-                // ✅ Xác nhận lưu cả 2 bảng thành công vào DB
+                if (!await AccRepo.TryLockStaffRegistrationAsync())
+                    return Error.Failure("Account.RegistrationBusy", "Đang có yêu cầu tạo tài khoản khác. Vui lòng thử lại.");
+
+                if (await AccRepo.CheckUsernameExistsAsync(request.Username))
+                    return DuplicateUsername;
+
+                var staff = await StaffRepo.InsertAsync(
+                    request.HoTen, request.GioiTinh, request.VaiTro, request.NgaySinh, request.SoDienThoai, request.DiaChi);
+                maNV = staff.MaNV;
+
+                if (!await AccRepo.InsertAccountAsync(staff.Id, request.Username, passwordHash))
+                {
+                    logger.LogError("Không có bản ghi tài khoản được tạo cho nhân viên {MaNV}", maNV);
+                    return Error.Failure("Account.RegisterFailed", "Không thể lưu nhân viên và tài khoản.");
+                }
+
                 await uow.CommitAsync();
+                transactionStarted = false;
+            }
+            catch (SqlException ex) when (ex.Number is 2601 or 2627
+                && ex.Message.Contains("UQ_TAIKHOAN_TENDANGNHAP", StringComparison.OrdinalIgnoreCase))
+            {
+                return DuplicateUsername;
             }
             catch (Exception ex)
             {
-                // ❌ Nếu có bất kỳ lỗi nào -> Tự động hủy sạch, không có dữ liệu rác
-                await uow.RollbackAsync();
-                return Error.Failure("Account.RegisterFailed", $"Lỗi khi lưu dữ liệu nhân viên: {ex.Message}");
+                logger.LogError(ex, "Lỗi khi tạo nhân viên và tài khoản");
+                return Error.Failure("Account.RegisterFailed", "Không thể lưu nhân viên và tài khoản.");
+            }
+            finally
+            {
+                if (transactionStarted)
+                {
+                    try
+                    {
+                        await uow.RollbackAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogError(ex, "Lỗi khi rollback transaction tạo nhân viên và tài khoản");
+                    }
+                }
             }
 
-            // 5. 📢 Gửi thông báo realtime qua SignalR tới nhóm Quản lý (sau khi DB transaction đã commit thành công)
             await accNotifier.NotifyAccountCreatedAsync(new NewAccountNotification(
                 maNV,
                 request.Username,
                 request.HoTen,
                 request.VaiTro,
                 request.SoDienThoai,
-                request.Email
+                Email: null
             ));
 
             return Result.Success;
