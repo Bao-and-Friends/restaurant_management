@@ -19,7 +19,7 @@
 
                 <StackPanel Grid.Row="0" Margin="0,0,0,14">
                     <TextBlock Text="Hóa đơn chờ thanh toán" FontSize="16" FontWeight="Bold"/>
-                    <TextBlock Text="Dữ liệu demo • chọn bàn cần tính tiền" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,2,0,0"/>
+                    <TextBlock Text="Chọn bàn cần thu tiền thanh toán" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,2,0,0"/>
                 </StackPanel>
 
                 <ListBox Grid.Row="1" ItemsSource="{Binding PendingInvoices}"
@@ -132,7 +132,7 @@
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                    <TextBlock Text="Chi tiết món minh họa • chưa kết nối API hóa đơn." Foreground="{StaticResource Brush.Text.Secondary}" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                    <TextBlock Text="Chi tiết các món gọi trong phiên phục vụ" Foreground="{StaticResource Brush.Text.Secondary}" TextWrapping="Wrap" Margin="0,6,0,12"/>
                     <ItemsControl ItemsSource="{Binding SelectedBillItems}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -240,7 +240,8 @@
         </ComboBox.ItemContainerStyle>
 
         <ComboBoxItem Content="Tiền mặt"/>
-        <ComboBoxItem Content="VietQR"/>
+        <ComboBoxItem Content="Chuyển khoản ngân hàng (VietQR)"/>
+        <ComboBoxItem Content="Thẻ tín dụng / Ghi nợ"/>
     </ComboBox>
                 <Border Background="{StaticResource Brush.Surface.Subtle}" CornerRadius="10" Padding="12" Margin="0,0,0,12">
                     <StackPanel>

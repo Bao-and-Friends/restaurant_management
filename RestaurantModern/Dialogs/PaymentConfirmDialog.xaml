@@ -10,7 +10,7 @@
    <TextBlock x:Name="AmountText" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Brush.Accent.Primary}" Margin="0,10,0,0"/>
    <TextBlock x:Name="CashText" TextWrapping="Wrap" Margin="0,8,0,0"/>
   </StackPanel></Border>
-  <TextBlock Text="Chỉ xác nhận trên dữ liệu demo; chưa gọi API thanh toán." TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" Margin="0,14,0,14"/>
+  <TextBlock x:Name="NoteText" Text="Xác nhận lưu giao dịch thanh toán vào hệ thống và chuyển bàn sang Chờ Dọn." TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" Margin="0,14,0,14"/>
   <WrapPanel HorizontalAlignment="Right"><Button Content="Quay lại" IsCancel="True" Style="{StaticResource SecondaryButton}" Width="110" Height="42" Margin="0,0,10,0"/><Button Content="Xác nhận thanh toán" Click="Confirm_Click" Style="{StaticResource PrimaryButton}" Width="150" Height="42"/></WrapPanel>
  </StackPanel>
 </Window>

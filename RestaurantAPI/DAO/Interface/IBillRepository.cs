@@ -10,5 +10,25 @@ namespace RestaurantAPI.DAO.Interface
         Task<int> CreateEmptyBillAsync(int banId, int nhanVienId, string? ghiChu);
         Task CancelBillAsync(int hoaDonId, string? ghiChu);
         Task RecalculateBillTotalsAsync(int hoaDonId);
+        Task<int> ResolvePaymentMethodIdAsync(string methodName);
+        Task<int?> GetLatestShiftAssignmentIdAsync(int nhanVienId);
+        Task MarkBillAsPaidAsync(
+            int hoaDonId,
+            decimal tongTienHang,
+            decimal phuThu,
+            decimal giamGia,
+            decimal thueVat,
+            decimal tongThanhToan,
+            string? ghiChu);
+        Task InsertPaymentTransactionAsync(
+            int hoaDonId,
+            int phuongThucId,
+            int? phanCongId,
+            int nhanVienId,
+            decimal soTien,
+            decimal tienKhachDua,
+            decimal tienThua,
+            string? maGiaoDich,
+            string? ghiChu);
     }
 }

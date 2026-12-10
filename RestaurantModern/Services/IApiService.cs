@@ -48,4 +48,5 @@ public interface IApiService
     Task<BillWithDetailsResponse> AddOrderItemsAsync(int hoaDonId, List<OrderItemRequest> items);
     Task<BillWithDetailsResponse> UpdateOrderItemAsync(int chiTietId, UpdateOrderItemRequest request);
     Task<BillWithDetailsResponse> RemoveOrderItemAsync(int chiTietId, string? lyDo = null);
+    Task<CheckoutResponse> CheckoutAsync(CheckoutRequest request);
 }

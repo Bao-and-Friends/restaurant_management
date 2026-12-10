@@ -1,0 +1,24 @@
+using RestaurantShared.Models.SQLData;
+
+namespace RestaurantShared.DTOs;
+
+public record CheckoutRequest(
+    int HoaDonID,
+    string PhuongThucThanhToan = "Tiền mặt",
+    decimal TienKhachDua = 0,
+    decimal PhuThu = 0,
+    decimal GiamGia = 0,
+    decimal VatRate = 0.08m,
+    string? MaGiaoDich = null,
+    string? GhiChu = null
+);
+
+public record CheckoutResponse(
+    bool IsSuccess,
+    string? Message,
+    BillDATA? Bill = null,
+    List<BillDetailDATA>? Items = null,
+    decimal ChangeAmount = 0,
+    int? BanID = null,
+    string? NewTableStatus = null
+);

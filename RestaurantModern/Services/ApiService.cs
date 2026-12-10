@@ -562,6 +562,38 @@ public class ApiService : IApiService
         return SendBillRequestAsync(() => _http.DeleteAsync($"api/bill/items/{chiTietId}{query}"));
     }
 
+    public async Task<CheckoutResponse> CheckoutAsync(CheckoutRequest request)
+    {
+        if (Token == OfflineToken)
+            return new CheckoutResponse(false, "Đang ở chế độ ngoại tuyến, không thể xác nhận thanh toán lên máy chủ.");
+
+        try
+        {
+            using var res = await _http.PostAsJsonAsync($"api/bill/{request.HoaDonID}/checkout", request);
+            IsServerConnected = true;
+            if (res.IsSuccessStatusCode)
+            {
+                return await res.Content.ReadFromJsonAsync<CheckoutResponse>(JsonOptions)
+                    ?? new CheckoutResponse(false, "Máy chủ trả về phản hồi rỗng.");
+            }
+
+            if (res.StatusCode == HttpStatusCode.Unauthorized)
+                return new CheckoutResponse(false, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
+
+            var errMsg = await ExtractServerErrorMessage(res);
+            return new CheckoutResponse(false, errMsg ?? $"Lỗi từ máy chủ (Mã: {(int)res.StatusCode})");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            IsServerConnected = false;
+            return new CheckoutResponse(false, "Không thể kết nối đến máy chủ API.");
+        }
+        catch (Exception ex)
+        {
+            return new CheckoutResponse(false, ex.Message);
+        }
+    }
+
     private async Task<BillWithDetailsResponse> SendBillRequestAsync(Func<Task<HttpResponseMessage>> call)
     {
         if (Token == OfflineToken)

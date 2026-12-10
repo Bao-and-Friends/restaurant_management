@@ -81,5 +81,19 @@ namespace RestaurantAPI.Controllers
                 errors => this.Problem(errors)
             );
         }
+
+        [HttpPost("{hoaDonId:int}/checkout")]
+        public async Task<IActionResult> Checkout(int hoaDonId, [FromBody] CheckoutRequest request)
+        {
+            var staffIdResult = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffIdResult.IsError)
+                return this.Problem(staffIdResult.Errors);
+
+            var result = await billService.CheckoutAsync(hoaDonId, staffIdResult.Value, request);
+            return result.Match(
+                Ok,
+                errors => this.Problem(errors)
+            );
+        }
     }
 }

@@ -15,5 +15,6 @@ namespace RestaurantAPI.Services.Interface
         Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> AddOrderItemsAsync(int hoaDonId, int nhanVienId, IReadOnlyList<OrderItemRequest> items);
         Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> UpdateOrderItemAsync(int chiTietId, int nhanVienId, UpdateOrderItemRequest request);
         Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> RemoveOrderItemAsync(int chiTietId, int nhanVienId, string? lyDo);
+        Task<ErrorOr<CheckoutResponse>> CheckoutAsync(int hoaDonId, int nhanVienId, CheckoutRequest request);
     }
 }

@@ -23,5 +23,6 @@ namespace RestaurantShared.Models.SQLData
         public decimal TongThanhToan { get; set; }
         public string TrangThai { get; set; } = "Chưa thanh toán";
         public string? GhiChu { get; set; }
+        public string? PhuongThucThanhToan { get; set; }
     }
 }

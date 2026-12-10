@@ -25,11 +25,19 @@ namespace RestaurantAPI.DAO.Implement
                 hd.ThueVAT,
                 hd.TongThanhToan,
                 hd.TrangThai,
-                hd.GhiChu
+                hd.GhiChu,
+                pt.TenPTTT AS PhuongThucThanhToan
             FROM HOADON hd
             LEFT JOIN BAN b ON hd.BanID = b.BanID
             LEFT JOIN NHANVIEN nv ON hd.NhanVienID = nv.NhanVienID
-            LEFT JOIN KHUYENMAI km ON hd.KhuyenMaiID = km.KhuyenMaiID";
+            LEFT JOIN KHUYENMAI km ON hd.KhuyenMaiID = km.KhuyenMaiID
+            OUTER APPLY (
+                SELECT TOP 1 p.TenPTTT
+                FROM THANHTOAN tt
+                JOIN PHUONGTHUCTHANHTOAN p ON tt.PhuongThucID = p.PhuongThucID
+                WHERE tt.HoaDonID = hd.HoaDonID AND tt.TrangThai = N'Thành công'
+                ORDER BY tt.ThoiGianThanhToan DESC, tt.ThanhToanID DESC
+            ) pt";
 
         public async Task<IEnumerable<BillDATA>> GetAllBillAsync()
         {
@@ -111,6 +119,119 @@ namespace RestaurantAPI.DAO.Implement
                 WHERE HoaDonID = @HoaDonID;";
 
             await session.Connect.ExecuteAsync(query, new { HoaDonID = hoaDonId }, session.Transaction);
+        }
+
+        public async Task<int> ResolvePaymentMethodIdAsync(string methodName)
+        {
+            string normalized = methodName?.Trim().ToLowerInvariant() ?? string.Empty;
+            string pattern = normalized.Contains("chuyển khoản") || normalized.Contains("vietqr") || normalized.Contains("qr")
+                ? "%Chuyển khoản%"
+                : normalized.Contains("thẻ") || normalized.Contains("card")
+                    ? "%Thẻ%"
+                    : "%Tiền mặt%";
+
+            string findSql = @"
+                SELECT TOP 1 PhuongThucID
+                FROM PHUONGTHUCTHANHTOAN
+                WHERE TenPTTT LIKE @Pattern
+                ORDER BY PhuongThucID ASC;";
+
+            var foundId = await session.Connect.ExecuteScalarAsync<int?>(findSql, new { Pattern = pattern }, session.Transaction);
+            if (foundId.HasValue && foundId.Value > 0)
+                return foundId.Value;
+
+            var anyId = await session.Connect.ExecuteScalarAsync<int?>(
+                "SELECT TOP 1 PhuongThucID FROM PHUONGTHUCTHANHTOAN ORDER BY PhuongThucID ASC;",
+                transaction: session.Transaction);
+
+            if (anyId.HasValue && anyId.Value > 0)
+                return anyId.Value;
+
+            string defaultName = string.IsNullOrWhiteSpace(methodName) ? "Tiền mặt" : methodName.Trim();
+            return await session.Connect.ExecuteScalarAsync<int>(
+                "INSERT INTO PHUONGTHUCTHANHTOAN (TenPTTT) VALUES (@TenPTTT); SELECT CAST(SCOPE_IDENTITY() AS int);",
+                new { TenPTTT = defaultName },
+                session.Transaction);
+        }
+
+        public async Task<int?> GetLatestShiftAssignmentIdAsync(int nhanVienId)
+        {
+            string sql = @"
+                SELECT TOP 1 PhanCongID
+                FROM PHANCONG_CA
+                WHERE NhanVienID = @NhanVienID
+                ORDER BY NgayLam DESC, PhanCongID DESC;";
+
+            return await session.Connect.ExecuteScalarAsync<int?>(
+                sql, new { NhanVienID = nhanVienId }, session.Transaction);
+        }
+
+        public async Task MarkBillAsPaidAsync(
+            int hoaDonId,
+            decimal tongTienHang,
+            decimal phuThu,
+            decimal giamGia,
+            decimal thueVat,
+            decimal tongThanhToan,
+            string? ghiChu)
+        {
+            string sql = @"
+                UPDATE HOADON
+                SET TongTienHang = @TongTienHang,
+                    PhuThu = @PhuThu,
+                    GiamGia = @GiamGia,
+                    ThueVAT = @ThueVAT,
+                    TongThanhToan = @TongThanhToan,
+                    ThoiGianRa = GETDATE(),
+                    TrangThai = N'Đã thanh toán',
+                    GhiChu = COALESCE(@GhiChu, GhiChu)
+                WHERE HoaDonID = @HoaDonID;";
+
+            await session.Connect.ExecuteAsync(sql, new
+            {
+                HoaDonID = hoaDonId,
+                TongTienHang = tongTienHang,
+                PhuThu = phuThu,
+                GiamGia = giamGia,
+                ThueVAT = thueVat,
+                TongThanhToan = tongThanhToan,
+                GhiChu = ghiChu
+            }, session.Transaction);
+        }
+
+        public async Task InsertPaymentTransactionAsync(
+            int hoaDonId,
+            int phuongThucId,
+            int? phanCongId,
+            int nhanVienId,
+            decimal soTien,
+            decimal tienKhachDua,
+            decimal tienThua,
+            string? maGiaoDich,
+            string? ghiChu)
+        {
+            string sql = @"
+                INSERT INTO THANHTOAN (
+                    HoaDonID, PhuongThucID, PhanCongID, NhanVienID,
+                    SoTien, TienKhachDua, TienThua, MaGiaoDich, GhiChu, ThoiGianThanhToan, TrangThai
+                )
+                VALUES (
+                    @HoaDonID, @PhuongThucID, @PhanCongID, @NhanVienID,
+                    @SoTien, @TienKhachDua, @TienThua, @MaGiaoDich, @GhiChu, GETDATE(), N'Thành công'
+                );";
+
+            await session.Connect.ExecuteAsync(sql, new
+            {
+                HoaDonID = hoaDonId,
+                PhuongThucID = phuongThucId,
+                PhanCongID = phanCongId,
+                NhanVienID = nhanVienId,
+                SoTien = soTien,
+                TienKhachDua = tienKhachDua,
+                TienThua = tienThua,
+                MaGiaoDich = maGiaoDich,
+                GhiChu = ghiChu
+            }, session.Transaction);
         }
     }
 }

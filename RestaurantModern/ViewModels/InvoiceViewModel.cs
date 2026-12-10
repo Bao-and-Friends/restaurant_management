@@ -55,10 +55,28 @@ public class InvoiceViewModel : ViewModelBase
         FilterCommand = new RelayCommand(p => { if (p is string f) SelectedFilter = f; });
         RefreshCommand = new RelayCommand(async () => await LoadInvoicesAsync());
         OpenTablesCommand = new RelayCommand(() => _navigate("tables", null));
-        ViewDetailCommand = new RelayCommand(p =>
+        ViewDetailCommand = new RelayCommand(async p =>
         {
             if (p is InvoiceItemModel inv)
             {
+                if (inv.BillItems.Count == 0 && inv.HoaDonID > 0 && _api.IsServerConnected)
+                {
+                    var detailRes = await _api.GetBillDetailsAsync(inv.HoaDonID);
+                    if (detailRes.IsSuccess && detailRes.Items != null)
+                    {
+                        inv.BillItems = detailRes.Items.Select(d => new OrderDetailItem
+                        {
+                            ChiTietID = d.ChiTietID,
+                            MonID = d.MonID,
+                            MaMon = d.MaMon,
+                            TenMon = d.TenMon,
+                            SoLuong = d.SoLuong,
+                            DonGia = d.DonGia,
+                            GhiChu = d.GhiChu ?? string.Empty
+                        }).ToList();
+                    }
+                }
+
                 var dialog = new RestaurantModern.Dialogs.InvoicePreview(inv);
                 var owner = System.Windows.Application.Current.MainWindow;
                 if (owner != null && owner.IsVisible) dialog.Owner = owner;
@@ -83,12 +101,18 @@ public class InvoiceViewModel : ViewModelBase
                 {
                     _allInvoices.Add(new InvoiceItemModel
                     {
+                        HoaDonID = b.HoaDonID,
+                        BanID = b.BanID,
                         MaHD = b.MaHoaDon,
                         TenBan = !string.IsNullOrWhiteSpace(b.TenBan) ? b.TenBan : (b.BanID > 0 ? $"Bàn {b.BanID:D2}" : "Mang về"),
                         NgayLap = b.ThoiGianRa ?? b.ThoiGianVao,
                         NhanVienLap = !string.IsNullOrWhiteSpace(b.TenNhanVien) ? b.TenNhanVien : "Nhân viên",
+                        TongTienHang = b.TongTienHang,
+                        ThueVAT = b.ThueVAT,
+                        GiamGia = b.GiamGia,
+                        PhuThu = b.PhuThu,
                         TongTien = b.TongThanhToan,
-                        PhuongThuc = !string.IsNullOrWhiteSpace(b.GhiChu) ? b.GhiChu : "Tiền mặt",
+                        PhuongThuc = !string.IsNullOrWhiteSpace(b.PhuongThucThanhToan) ? b.PhuongThucThanhToan : (b.TrangThai == "Đã thanh toán" ? "Tiền mặt" : "Chưa thanh toán"),
                         TrangThai = b.TrangThai
                     });
                 }
@@ -110,7 +134,18 @@ public class InvoiceViewModel : ViewModelBase
     {
         FilteredInvoices.Clear();
         var q = _allInvoices.AsEnumerable();
-        if (SelectedFilter != "Tất cả") q = q.Where(x => x.TrangThai.Equals(SelectedFilter, StringComparison.OrdinalIgnoreCase));
+        if (SelectedFilter != "Tất cả")
+        {
+            if (SelectedFilter.Equals("Chờ thanh toán", StringComparison.OrdinalIgnoreCase))
+            {
+                q = q.Where(x => x.TrangThai.Equals("Chờ thanh toán", StringComparison.OrdinalIgnoreCase)
+                              || x.TrangThai.Equals("Chưa thanh toán", StringComparison.OrdinalIgnoreCase));
+            }
+            else
+            {
+                q = q.Where(x => x.TrangThai.Equals(SelectedFilter, StringComparison.OrdinalIgnoreCase));
+            }
+        }
         if (!string.IsNullOrWhiteSpace(SearchText))
             q = q.Where(x => x.MaHD.Contains(SearchText, StringComparison.OrdinalIgnoreCase) || x.TenBan.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
 

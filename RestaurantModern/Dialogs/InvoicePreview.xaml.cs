@@ -17,6 +17,7 @@ public partial class InvoicePreview : Window
 
     private FlowDocument CreateReceipt()
     {
+        bool isRealBill = _invoice.HoaDonID > 0;
         var doc = new FlowDocument { PagePadding = new Thickness(24), FontSize = 13, ColumnWidth = 1000 };
         void Line(string text, bool bold = false, bool center = false)
         {
@@ -26,7 +27,7 @@ public partial class InvoicePreview : Window
             doc.Blocks.Add(paragraph);
         }
         Line("QUẢN LÝ NHÀ HÀNG", true, true);
-        Line("PHIẾU HÓA ĐƠN – DEMO", true, true);
+        Line(isRealBill ? "HÓA ĐƠN THANH TOÁN" : "PHIẾU HÓA ĐƠN – DEMO", true, true);
         Line("----------------------------------------", false, true);
         Line($"Mã hóa đơn: {_invoice.MaHD}");
         Line($"Bàn: {_invoice.TenBan}");
@@ -47,9 +48,15 @@ public partial class InvoicePreview : Window
             }
             Line("----------------------------------------", false, true);
         }
-        Line($"TỔNG TIỀN: {_invoice.TongTien:N0} đ", true);
-        Line("Thuế và giảm giá chưa áp dụng cho bộ dữ liệu minh họa này.");
-        Line("Chỉ dùng kiểm thử giao diện; không phải hóa đơn tài chính.", false, true);
+        if (isRealBill)
+        {
+            Line($"Tiền hàng: {_invoice.TongTienHang:N0} đ");
+            if (_invoice.PhuThu > 0) Line($"Phụ thu: {_invoice.PhuThu:N0} đ");
+            if (_invoice.ThueVAT > 0) Line($"Thuế VAT: {_invoice.ThueVAT:N0} đ");
+            if (_invoice.GiamGia > 0) Line($"Giảm giá: -{_invoice.GiamGia:N0} đ");
+        }
+        Line($"TỔNG THANH TOÁN: {_invoice.TongTien:N0} đ", true);
+        Line(isRealBill ? "Cảm ơn quý khách và hẹn gặp lại!" : "Dữ liệu minh họa kiểm thử giao diện.", false, true);
         return doc;
     }
 
@@ -64,7 +71,7 @@ public partial class InvoicePreview : Window
             var document = CreateReceipt();
             document.PageWidth = dialog.PrintableAreaWidth;
             document.PageHeight = dialog.PrintableAreaHeight;
-            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, "Phieu hoa don DEMO " + _invoice.MaHD);
+            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, "Hoa don " + _invoice.MaHD);
         }
         catch (Exception) { MessageBox.Show(this, "Không thể in. Kiểm tra máy in và thử lại.", "Thông báo"); }
     }

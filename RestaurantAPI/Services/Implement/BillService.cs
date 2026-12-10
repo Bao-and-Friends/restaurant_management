@@ -381,6 +381,118 @@ namespace RestaurantAPI.Services.Implement
             return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "RemoveItem");
         }
 
+        public async Task<ErrorOr<CheckoutResponse>> CheckoutAsync(int hoaDonId, int nhanVienId, CheckoutRequest request)
+        {
+            if (hoaDonId <= 0)
+                return Error.Validation("Bill.InvalidId", "HoaDonID không hợp lệ!");
+
+            if (request.PhuThu < 0 || request.GiamGia < 0 || request.VatRate < 0)
+                return Error.Validation("Payment.InvalidAmounts", "Phụ thu, giảm giá và VAT không được nhỏ hơn 0!");
+
+            var bill = await billRepo.GetBillByIdAsync(hoaDonId);
+            if (bill is null)
+                return Error.NotFound("Bill.NotFound", $"Không tìm thấy hóa đơn có ID = {hoaDonId}!");
+
+            if (!string.Equals(bill.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase))
+                return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể thanh toán lại!");
+
+            var items = await billDetailRepo.GetBillDetailsAsync(hoaDonId);
+            if (items.Count == 0)
+                return Error.Validation("Bill.EmptyForCheckout", $"Hóa đơn '{bill.MaHoaDon}' chưa có món ăn nào để thanh toán!");
+
+            decimal tongTienHang = items.Sum(x => x.SoLuong * x.DonGia);
+            decimal thueVat = Math.Round(tongTienHang * request.VatRate, 0, MidpointRounding.AwayFromZero);
+            decimal tongThanhToan = Math.Max(0, tongTienHang + request.PhuThu + thueVat - request.GiamGia);
+            if (tongThanhToan <= 0)
+                return Error.Validation("Payment.ZeroTotal", "Tổng thanh toán phải lớn hơn 0!");
+
+            string method = string.IsNullOrWhiteSpace(request.PhuongThucThanhToan) ? "Tiền mặt" : request.PhuongThucThanhToan.Trim();
+            bool isCash = method.Contains("Tiền mặt", StringComparison.OrdinalIgnoreCase);
+
+            decimal tienKhachDua = isCash
+                ? request.TienKhachDua
+                : (request.TienKhachDua > 0 ? request.TienKhachDua : tongThanhToan);
+
+            if (isCash && tienKhachDua < tongThanhToan)
+                return Error.Validation("Payment.InsufficientCash", $"Tiền khách đưa ({tienKhachDua:N0} đ) chưa đủ cho tổng hóa đơn ({tongThanhToan:N0} đ)!");
+
+            decimal tienThua = Math.Max(0, tienKhachDua - tongThanhToan);
+            string? normalizedNote = string.IsNullOrWhiteSpace(request.GhiChu) ? null : request.GhiChu.Trim();
+            string? normalizedTx = string.IsNullOrWhiteSpace(request.MaGiaoDich) ? null : request.MaGiaoDich.Trim();
+
+            TableDATA? table = bill.BanID > 0 ? await tableRepo.GetTableByIdAsync(bill.BanID) : null;
+
+            await uow.BeginTransactionAsync();
+            try
+            {
+                int phuongThucId = await billRepo.ResolvePaymentMethodIdAsync(method);
+                int? phanCongId = await billRepo.GetLatestShiftAssignmentIdAsync(nhanVienId);
+
+                await billRepo.MarkBillAsPaidAsync(
+                    hoaDonId,
+                    tongTienHang,
+                    request.PhuThu,
+                    request.GiamGia,
+                    thueVat,
+                    tongThanhToan,
+                    normalizedNote);
+
+                await billRepo.InsertPaymentTransactionAsync(
+                    hoaDonId,
+                    phuongThucId,
+                    phanCongId,
+                    nhanVienId,
+                    tongThanhToan,
+                    tienKhachDua,
+                    tienThua,
+                    normalizedTx,
+                    normalizedNote);
+
+                if (table is not null)
+                    await tableRepo.UpdateTableStatusAsync(table.BanID, "Chờ Dọn");
+
+                await uow.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await uow.RollbackAsync();
+                return Error.Failure("Payment.CheckoutFailed", $"Lỗi khi xử lý thanh toán: {ex.Message}");
+            }
+
+            var updatedBill = await billRepo.GetBillByIdAsync(hoaDonId);
+
+            if (table is not null)
+            {
+                await billNotifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
+                    table.BanID,
+                    table.MaBan,
+                    table.TenBan,
+                    "Chờ Dọn",
+                    null,
+                    hoaDonId));
+            }
+
+            if (updatedBill is not null)
+            {
+                await billNotifier.NotifyBillOrderUpdatedAsync(new BillOrderUpdatedNotification(
+                    updatedBill.HoaDonID,
+                    updatedBill.BanID,
+                    updatedBill.MaHoaDon,
+                    updatedBill.TongTienHang,
+                    updatedBill.TongThanhToan,
+                    "Checkout"));
+            }
+
+            return new CheckoutResponse(
+                true,
+                "Thanh toán hóa đơn thành công!",
+                updatedBill,
+                items,
+                tienThua,
+                table?.BanID,
+                table is not null ? "Chờ Dọn" : null);
+        }
+
         private async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> ReloadAndNotifyOrderUpdatedAsync(
             int hoaDonId, int banId, string action)
         {

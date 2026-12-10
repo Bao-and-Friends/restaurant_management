@@ -17,7 +17,7 @@
             <StackPanel>
                 <TextBlock Text="QUẢN LÝ NHÀ HÀNG" Foreground="{StaticResource Brush.Accent.Primary}" FontWeight="Bold" FontSize="11" Margin="0,0,0,4"/>
                 <TextBlock Text="Hóa đơn" Foreground="{StaticResource Brush.Text.Dark}" FontWeight="Bold" FontSize="26"/>
-                <TextBlock Text="Dữ liệu minh họa • xem trước phiếu hóa đơn và lịch sử thu ngân."
+                <TextBlock Text="Tra cứu lịch sử hóa đơn, chi tiết món gọi và in chứng từ thanh toán."
                            Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,4,0,0"/>
             </StackPanel>
         </Border>
