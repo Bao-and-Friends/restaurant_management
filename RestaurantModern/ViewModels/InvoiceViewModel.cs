@@ -50,8 +50,10 @@ public class InvoiceViewModel : ViewModelBase
         {
             if (p is InvoiceItemModel inv)
             {
-                // Open payment or preview
-                _navigate("payment", null);
+                var dialog = new RestaurantModern.Dialogs.InvoicePreview(inv);
+                var owner = System.Windows.Application.Current.MainWindow;
+                if (owner != null && owner.IsVisible) dialog.Owner = owner;
+                dialog.ShowDialog();
             }
         });
 
@@ -61,14 +63,7 @@ public class InvoiceViewModel : ViewModelBase
     private void LoadDemoInvoices()
     {
         _allInvoices.Clear();
-        _allInvoices.AddRange([
-            new() { MaHD = "HD001", TenBan = "Bàn 02", NgayLap = DateTime.Now.AddMinutes(-40), NhanVienLap = "Trần Thị B", TongTien = 310000, PhuongThuc = "Chuyển khoản VietQR", TrangThai = "Chờ thanh toán" },
-            new() { MaHD = "HD002", TenBan = "Bàn 05", NgayLap = DateTime.Now.AddHours(-1), NhanVienLap = "Nguyễn Văn A", TongTien = 780000, PhuongThuc = "Tiền mặt", TrangThai = "Đã thanh toán" },
-            new() { MaHD = "HD003", TenBan = "Bàn 01", NgayLap = DateTime.Now.AddHours(-2), NhanVienLap = "Trần Thị B", TongTien = 1250000, PhuongThuc = "Chuyển khoản VietQR", TrangThai = "Đã thanh toán" },
-            new() { MaHD = "HD004", TenBan = "Bàn 08", NgayLap = DateTime.Now.AddHours(-3), NhanVienLap = "Lê Văn C", TongTien = 450000, PhuongThuc = "Tiền mặt", TrangThai = "Đã thanh toán" },
-            new() { MaHD = "HD005", TenBan = "Bàn 03", NgayLap = DateTime.Now.AddHours(-4), NhanVienLap = "Nguyễn Văn A", TongTien = 620000, PhuongThuc = "Chuyển khoản VietQR", TrangThai = "Đã thanh toán" },
-            new() { MaHD = "HD006", TenBan = "Bàn 07", NgayLap = DateTime.Now.AddHours(-5), NhanVienLap = "Trần Thị B", TongTien = 890000, PhuongThuc = "Tiền mặt", TrangThai = "Đã thanh toán" },
-        ]);
+        _allInvoices.AddRange(DemoInvoiceData.Create());
         ApplyFilters();
     }
 

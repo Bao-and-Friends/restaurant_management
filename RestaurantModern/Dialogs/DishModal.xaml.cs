@@ -6,6 +6,7 @@ namespace RestaurantModern.Dialogs;
 
 public partial class DishModal : Window
 {
+    private string? _editCode;
     public MenuItemModel? ResultDish { get; private set; }
 
     public DishModal()
@@ -16,6 +17,10 @@ public partial class DishModal : Window
     public DishModal(MenuItemModel editItem) : this()
     {
         TxtTitle.Text = "Chỉnh sửa món ăn";
+        _editCode = editItem.MaMon;
+        TxtMoTa.Text = editItem.MoTa;
+        ImgPreview.Source = editItem.PreviewImage;
+        CmbTrangThai.SelectedIndex = editItem.ConMon ? 0 : 1;
         TxtTenMon.Text = editItem.TenMon;
         TxtDonViTinh.Text = editItem.DonViTinh;
         TxtDonGia.Text = editItem.DonGia.ToString("F0");
@@ -35,6 +40,26 @@ public partial class DishModal : Window
         Close();
     }
 
+    private void ChooseImage_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog { Filter = "Ảnh|*.png;*.jpg;*.jpeg;*.bmp" };
+        if (picker.ShowDialog(this) != true) return;
+        try
+        {
+            var image = new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = 360;
+            image.UriSource = new Uri(picker.FileName, UriKind.Absolute);
+            image.EndInit();
+            image.Freeze();
+            ImgPreview.Source = image;
+        }
+        catch (Exception) { MessageBox.Show(this, "Không đọc được ảnh đã chọn.", "Thông báo"); }
+    }
+
+    private void ClearImage_Click(object sender, RoutedEventArgs e) => ImgPreview.Source = null;
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(TxtTenMon.Text))
@@ -43,9 +68,15 @@ public partial class DishModal : Window
             return;
         }
 
-        if (!decimal.TryParse(TxtDonGia.Text.Replace(",", "").Replace(".", "").Trim(), out var donGia))
+        if (!decimal.TryParse(TxtDonGia.Text.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var donGia) || donGia <= 0)
         {
-            donGia = 100000;
+            MessageBox.Show(this, "Nhập đơn giá nguyên dương (VD: 150000, không dấu phân cách).", "Thông báo");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(TxtDonViTinh.Text))
+        {
+            MessageBox.Show(this, "Vui lòng nhập đơn vị tính.", "Thông báo");
+            return;
         }
 
         var danhMuc = (CmbDanhMuc.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Món chính";
@@ -53,7 +84,9 @@ public partial class DishModal : Window
 
         ResultDish = new MenuItemModel
         {
-            MaMon = $"M{new Random().Next(100, 999)}",
+            MaMon = _editCode ?? $"DEMO-{Guid.NewGuid():N}"[..13],
+            MoTa = TxtMoTa.Text.Trim(),
+            PreviewImage = ImgPreview.Source,
             TenMon = TxtTenMon.Text.Trim(),
             DanhMuc = danhMuc,
             DonGia = donGia,

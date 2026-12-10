@@ -4,7 +4,7 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <!-- 1. Top 4 Metric Cards (Figma 6:123) -->
+            <!-- 1. Top 5 Metric Cards (Figma 6:123) -->
             <RowDefinition Height="Auto"/>
             <!-- 2. Status Filters Bar (Figma 6:136) -->
             <RowDefinition Height="Auto"/>
@@ -12,70 +12,73 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 1. Top 4 Status Metric Cards (Khớp Figma 6:123) -->
-        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,20">
-            <!-- Tổng số bàn -->
-            <Border Style="{StaticResource Card}" Margin="0,0,16,0" Padding="17">
+        <!-- 1. Top 5 Status Metric Cards (Khớp Figma 6:123) -->
+        <UniformGrid Grid.Row="0" Columns="5" Margin="0,0,0,16">
+            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="12">
                 <StackPanel>
-                    <TextBlock Text="Tổng số bàn" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
-                    <TextBlock Text="{Binding FilteredTables.Count, StringFormat='{}{0:D2}'}" Foreground="{StaticResource Brush.Text.Dark}" FontSize="28" FontWeight="Bold" Margin="0,6,0,0"/>
+                    <TextBlock Text="Tổng số bàn" TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12"/>
+                    <TextBlock Text="{Binding TotalTables, StringFormat='{}{0:D2}'}" Foreground="{StaticResource Brush.Text.Dark}" FontSize="28" FontWeight="Bold" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
-
-            <!-- Trống -->
-            <Border Style="{StaticResource Card}" Margin="0,0,16,0" Padding="17">
+            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="12">
                 <StackPanel>
                     <DockPanel>
-                        <Ellipse Width="8" Height="8" Fill="{StaticResource Brush.Status.Empty}" Margin="0,0,6,0"/>
-                        <TextBlock Text="Trống" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
+                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource Brush.Status.Empty}" Margin="0,0,6,0"/>
+                        <TextBlock Text="Bàn trống" TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12"/>
                     </DockPanel>
-                    <TextBlock Text="05" Foreground="{StaticResource Brush.Status.Empty}" FontSize="28" FontWeight="Bold" Margin="0,6,0,0"/>
+                    <TextBlock Text="{Binding EmptyTables, StringFormat='{}{0:D2}'}" Foreground="{StaticResource Brush.Status.Empty}" FontSize="28" FontWeight="Bold" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
-
-            <!-- Có Khách -->
-            <Border Style="{StaticResource Card}" Margin="0,0,16,0" Padding="17">
+            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="12">
                 <StackPanel>
                     <DockPanel>
-                        <Ellipse Width="8" Height="8" Fill="{StaticResource Brush.Status.Occupied}" Margin="0,0,6,0"/>
-                        <TextBlock Text="Có Khách" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
+                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource Brush.Status.Occupied}" Margin="0,0,6,0"/>
+                        <TextBlock Text="Có khách" TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12"/>
                     </DockPanel>
-                    <TextBlock Text="04" Foreground="{StaticResource Brush.Accent.Primary}" FontSize="28" FontWeight="Bold" Margin="0,6,0,0"/>
+                    <TextBlock Text="{Binding OccupiedTables, StringFormat='{}{0:D2}'}" Foreground="{StaticResource Brush.Status.Occupied}" FontSize="28" FontWeight="Bold" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
-
-            <!-- Chờ Dọn -->
-            <Border Style="{StaticResource Card}" Padding="17">
+            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="12">
                 <StackPanel>
                     <DockPanel>
-                        <Ellipse Width="8" Height="8" Fill="{StaticResource Brush.Status.Cleaning}" Margin="0,0,6,0"/>
-                        <TextBlock Text="Chờ Dọn" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
+                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource Brush.Status.Reserved}" Margin="0,0,6,0"/>
+                        <TextBlock Text="Đã đặt" TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12"/>
                     </DockPanel>
-                    <TextBlock Text="01" Foreground="{StaticResource Brush.Status.Cleaning}" FontSize="28" FontWeight="Bold" Margin="0,6,0,0"/>
+                    <TextBlock Text="{Binding ReservedTables, StringFormat='{}{0:D2}'}" Foreground="{StaticResource Brush.Status.Reserved}" FontSize="28" FontWeight="Bold" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,0" Padding="12">
+                <StackPanel>
+                    <DockPanel>
+                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource Brush.Status.Cleaning}" Margin="0,0,6,0"/>
+                        <TextBlock Text="Chờ dọn" TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding CleaningTables, StringFormat='{}{0:D2}'}" Foreground="{StaticResource Brush.Status.Cleaning}" FontSize="28" FontWeight="Bold" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
         </UniformGrid>
 
         <!-- 2. Status Filters Bar (Khớp Figma 6:136) -->
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,20">
-            <DockPanel LastChildFill="True">
-                <!-- Action Buttons Right -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" 
-                             Width="220" Height="36" VerticalContentAlignment="Center" Margin="0,0,10,0"
-                             ToolTip="Tìm theo tên hoặc mã bàn..."/>
-                    <Button Content="+ Thêm bàn" Click="AddTable_Click" Style="{StaticResource PrimaryButton}" Height="36" Padding="16,4"/>
-                </StackPanel>
-
-                <!-- Filter Pills Left (Figma 6:136) -->
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="Tất cả" Command="{Binding FilterCommand}" CommandParameter="Tất cả" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,0"/>
-                    <Button Content="Trống" Command="{Binding FilterCommand}" CommandParameter="Trống" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,0"/>
-                    <Button Content="Có Khách" Command="{Binding FilterCommand}" CommandParameter="Có Khách" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,0"/>
-                    <Button Content="Đã Đặt" Command="{Binding FilterCommand}" CommandParameter="Đã Đặt" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,0"/>
-                    <Button Content="Chờ Dọn" Command="{Binding FilterCommand}" CommandParameter="Chờ Dọn" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2"/>
-                </StackPanel>
-            </DockPanel>
+            <StackPanel>
+                <DockPanel LastChildFill="True" Margin="0,0,12,8">
+                    <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                        <Button Content="Làm mới" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" Height="36" Padding="14,4" Margin="0,0,8,0"/>
+                        <Button Content="+ Thêm bàn" Click="AddTable_Click" Style="{StaticResource PrimaryButton}" Height="36" Padding="16,4"/>
+                    </WrapPanel>
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" MaxWidth="300" Height="36" HorizontalAlignment="Left" MinWidth="180" VerticalContentAlignment="Center" Margin="0,0,10,0" ToolTip="Tìm theo tên hoặc mã bàn..."/>
+                </DockPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <Button Content="Tất cả" Command="{Binding FilterCommand}" CommandParameter="Tất cả" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,6"/>
+                    <Button Content="Trống" Command="{Binding FilterCommand}" CommandParameter="Trống" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,6"/>
+                    <Button Content="Có khách" Command="{Binding FilterCommand}" CommandParameter="Có Khách" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,6"/>
+                    <Button Content="Đã đặt" Command="{Binding FilterCommand}" CommandParameter="Đã Đặt" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,6"/>
+                    <Button Content="Chờ dọn" Command="{Binding FilterCommand}" CommandParameter="Chờ Dọn" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,6"/>
+                </WrapPanel>
+                <TextBlock Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" TextWrapping="Wrap">
+                    <Run Text="Đang hiển thị "/><Run Text="{Binding FilteredTables.Count, Mode=OneWay}"/><Run Text=" / "/><Run Text="{Binding TotalTables, Mode=OneWay}"/><Run Text=" bàn. "/><Run Text="{Binding DataSourceNote, Mode=OneWay}"/>
+                </TextBlock>
+            </StackPanel>
         </Border>
 
         <!-- 3. Table Cards Grid (Khớp Figma 6:147: Thẻ bàn 360 x 170) -->
@@ -107,6 +110,7 @@
 
                                 <!-- Subtitle: Sức chứa & Mã bàn (Figma 6:153) -->
                                 <StackPanel Grid.Row="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding MaBan, StringFormat='Mã bàn: {0}'}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,0,0,3"/>
                                     <TextBlock Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13.5">
                                         <Run Text="{Binding SucChua}"/>
                                         <Run Text=" chỗ ngồi  •  Khu vực: "/>

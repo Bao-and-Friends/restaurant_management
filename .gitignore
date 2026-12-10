@@ -27,3 +27,4 @@ packages/
 
 # Test results
 TestResults/
+.DS_Store

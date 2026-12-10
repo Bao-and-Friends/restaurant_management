@@ -74,6 +74,8 @@ public class MenuViewModel : ViewModelBase
         ApplyFilter();
     }
 
+    public void RefreshDishes() => ApplyFilter();
+
     private void ApplyFilter()
     {
         FilteredDishes.Clear();

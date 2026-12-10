@@ -18,6 +18,28 @@ public class TableManagementViewModel : ViewModelBase
 
     public ObservableCollection<TableItem> FilteredTables { get; } = [];
 
+    // KPI count all tables, independently of the current search/filter.
+    public int TotalTables => _allTables.Count;
+    public int EmptyTables => CountStatus("Trống");
+    public int OccupiedTables => CountStatus("Có Khách");
+    public int ReservedTables => CountStatus("Đã Đặt");
+    public int CleaningTables => CountStatus("Chờ Dọn");
+
+    private string _dataSourceNote = "Đang tải danh sách bàn...";
+    public string DataSourceNote { get => _dataSourceNote; private set => SetProperty(ref _dataSourceNote, value); }
+
+    private int CountStatus(string status) => _allTables.Count(t =>
+        string.Equals(t.TrangThai?.Trim(), status, StringComparison.OrdinalIgnoreCase));
+
+    private void NotifyMetricsChanged()
+    {
+        OnPropertyChanged(nameof(TotalTables));
+        OnPropertyChanged(nameof(EmptyTables));
+        OnPropertyChanged(nameof(OccupiedTables));
+        OnPropertyChanged(nameof(ReservedTables));
+        OnPropertyChanged(nameof(CleaningTables));
+    }
+
     public string SelectedFilter
     {
         get => _selectedFilter;
@@ -71,15 +93,19 @@ public class TableManagementViewModel : ViewModelBase
     public void AddTable(TableItem table)
     {
         _allTables.Add(table);
+        DataSourceNote = "Có thay đổi cục bộ chưa lưu vào máy chủ.";
+        NotifyMetricsChanged();
         ApplyFilters();
     }
 
     public async Task LoadTablesAsync()
     {
+        if (IsLoading) return;
         IsLoading = true;
         try
         {
             var raw = await _api.GetTablesAsync();
+            DataSourceNote = _api.IsServerConnected ? "Dữ liệu từ API." : "Đang hiển thị dữ liệu demo (mất kết nối API).";
             _allTables.Clear();
             foreach (var t in raw)
             {
@@ -100,23 +126,7 @@ public class TableManagementViewModel : ViewModelBase
                 });
             }
 
-            if (_allTables.Count == 0)
-            {
-                // Fallback demo tables matching Figma 6:148
-                _allTables.AddRange([
-                    new() { MaBan = "B01", TenBan = "Bàn 01", SucChua = 4, TrangThai = "Trống", KhuVuc = "Tầng 1" },
-                    new() { MaBan = "B02", TenBan = "Bàn 02", SucChua = 6, TrangThai = "Có Khách", KhuVuc = "Tầng 1", CheckIn = DateTime.Now.AddMinutes(-40) },
-                    new() { MaBan = "B03", TenBan = "Bàn 03", SucChua = 4, TrangThai = "Có Khách", KhuVuc = "Tầng 1", CheckIn = DateTime.Now.AddMinutes(-20) },
-                    new() { MaBan = "B04", TenBan = "Bàn 04", SucChua = 2, TrangThai = "Trống", KhuVuc = "Tầng 1" },
-                    new() { MaBan = "B05", TenBan = "Bàn 05", SucChua = 6, TrangThai = "Chờ Dọn", KhuVuc = "Tầng 2" },
-                    new() { MaBan = "B06", TenBan = "Bàn 06", SucChua = 8, TrangThai = "Đã Đặt", KhuVuc = "Tầng 2" },
-                    new() { MaBan = "B07", TenBan = "Bàn 07", SucChua = 4, TrangThai = "Trống", KhuVuc = "Tầng 2" },
-                    new() { MaBan = "B08", TenBan = "Bàn 08", SucChua = 6, TrangThai = "Có Khách", KhuVuc = "Tầng 2", CheckIn = DateTime.Now.AddHours(-1) },
-                    new() { MaBan = "B09", TenBan = "Bàn 09", SucChua = 4, TrangThai = "Trống", KhuVuc = "Sân vườn" },
-                    new() { MaBan = "VIP01", TenBan = "Bàn VIP 01", SucChua = 10, TrangThai = "Có Khách", KhuVuc = "VIP", CheckIn = DateTime.Now.AddMinutes(-15) }
-                ]);
-            }
-
+            NotifyMetricsChanged();
             ApplyFilters();
         }
         finally
@@ -132,7 +142,7 @@ public class TableManagementViewModel : ViewModelBase
 
         if (SelectedFilter != "Tất cả")
         {
-            query = query.Where(t => t.TrangThai.Equals(SelectedFilter, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(t => string.Equals(t.TrangThai?.Trim(), SelectedFilter, StringComparison.OrdinalIgnoreCase));
         }
 
         if (SelectedArea != "Tất cả")

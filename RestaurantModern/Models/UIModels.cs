@@ -63,6 +63,8 @@ public class MenuItemModel
     public string DonViTinh { get; set; } = "Đĩa";
     public bool ConMon { get; set; } = true;
     public string Icon { get; set; } = "🍲";
+    public string MoTa { get; set; } = string.Empty;
+    public System.Windows.Media.ImageSource? PreviewImage { get; set; }
     public string StatusText => ConMon ? "Đang phục vụ" : "Hết món";
     public string StatusBg => ConMon ? "#DCFCE7" : "#FEE2E2";
     public string StatusFg => ConMon ? "#16A34A" : "#EF4444";
@@ -81,6 +83,7 @@ public class StaffItemModel
 public class InvoiceItemModel
 {
     public string MaHD { get; set; } = string.Empty;
+    public List<OrderDetailItem> BillItems { get; set; } = [];
     public string TenBan { get; set; } = string.Empty;
     public DateTime NgayLap { get; set; } = DateTime.Now;
     public string NhanVienLap { get; set; } = string.Empty;
