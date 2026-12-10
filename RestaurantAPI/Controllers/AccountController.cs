@@ -46,5 +46,41 @@ namespace RestaurantAPI.Controllers
                 errors => this.Problem(errors)
             );
         }
+
+        [HttpPost("change-own-password")]
+        public async Task<IActionResult> ChangeOwnPassword([FromBody] UpdateOwnPasswordRequest request)
+        {
+            string? username = User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(username))
+                return this.Problem([Error.Unauthorized("Account.Unauthorized", "Không xác định được tài khoản đang đăng nhập.")]);
+
+            var result = await accountService.ChangeOwnPasswordAsync(username, request.CurrentPassword, request.NewPassword);
+            return result.Match(
+                _ => Ok(new ApiResponse(true, "Đổi mật khẩu thành công!")),
+                errors => this.Problem(errors)
+            );
+        }
+
+        [HttpGet("profile")]
+        public async Task<IActionResult> GetProfile()
+        {
+            string? maNV = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await accountService.GetProfileAsync(maNV ?? string.Empty);
+            return result.Match(
+                staff => Ok(new ProfileResponse(true, "Tải hồ sơ thành công!", staff)),
+                errors => this.Problem(errors)
+            );
+        }
+
+        [HttpPut("profile")]
+        public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request)
+        {
+            string? maNV = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await accountService.UpdateProfileAsync(maNV ?? string.Empty, request);
+            return result.Match(
+                staff => Ok(new ProfileResponse(true, "Cập nhật hồ sơ thành công!", staff)),
+                errors => this.Problem(errors)
+            );
+        }
     }
 }

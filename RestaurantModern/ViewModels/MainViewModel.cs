@@ -78,6 +78,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.TableStatusChanged += OnTableStatusChanged;
         _api.BillOrderUpdated += OnBillOrderUpdated;
         _api.NewAccountCreated += OnNewAccountCreated;
+        _api.CurrentStaffUpdated += OnCurrentStaffUpdated;
 
         InitNavigation();
 
@@ -123,6 +124,17 @@ public class MainViewModel : ViewModelBase, IDisposable
         });
     }
 
+    private void OnCurrentStaffUpdated()
+    {
+        Application.Current?.Dispatcher.InvokeAsync(() =>
+        {
+            OnPropertyChanged(nameof(CurrentStaffName));
+            OnPropertyChanged(nameof(CurrentStaffRole));
+            OnPropertyChanged(nameof(CurrentStaffCode));
+            OnPropertyChanged(nameof(IsManager));
+        });
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -130,6 +142,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.TableStatusChanged -= OnTableStatusChanged;
         _api.BillOrderUpdated -= OnBillOrderUpdated;
         _api.NewAccountCreated -= OnNewAccountCreated;
+        _api.CurrentStaffUpdated -= OnCurrentStaffUpdated;
         GC.SuppressFinalize(this);
     }
 

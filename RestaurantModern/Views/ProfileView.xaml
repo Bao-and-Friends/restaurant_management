@@ -4,60 +4,81 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="420"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="18"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- Left: Profile Info -->
-        <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,16,0">
-            <StackPanel>
-                <StackPanel HorizontalAlignment="Center" Margin="0,16,0,24">
-                    <Border Background="{StaticResource Brush.Auth.LogoBg}" CornerRadius="35" Width="70" Height="70" HorizontalAlignment="Center">
-                        <TextBlock Text="👤" FontSize="36" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <TextBlock Text="{Binding HoTen}" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,12,0,4"/>
-                    <Border Background="{StaticResource Brush.Accent.SecondaryLight}" CornerRadius="6" Padding="10,3" HorizontalAlignment="Center">
-                        <TextBlock Text="{Binding VaiTro}" Foreground="{StaticResource Brush.Accent.Secondary}" FontWeight="Bold" FontSize="12"/>
-                    </Border>
+        <!-- Left: Thông tin tài khoản (Khớp Figma 7:493) -->
+        <Border Grid.Column="0" Style="{StaticResource Card}" Padding="24">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,18">
+                        <Border DockPanel.Dock="Right" Background="{StaticResource Brush.Accent.SecondaryLight}" CornerRadius="6" Padding="10,4" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding MaNV, StringFormat='Mã NV: {0}'}" Foreground="{StaticResource Brush.Accent.Secondary}" FontWeight="Bold" FontSize="12"/>
+                        </Border>
+                        <TextBlock Text="Thông tin tài khoản" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <TextBlock Text="Tên hiển thị *" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding HoTen, UpdateSourceTrigger=PropertyChanged}" Height="44" Margin="0,0,0,14"/>
+
+                    <Grid Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Vai trò" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                            <TextBox Text="{Binding VaiTro, Mode=OneWay}" IsReadOnly="True" Background="{StaticResource Brush.Surface.Subtle}" Height="44"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Giới tính" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                            <ComboBox SelectedValue="{Binding GioiTinh, Mode=TwoWay}" SelectedValuePath="Content" Height="44">
+                                <ComboBoxItem Content="Nam"/>
+                                <ComboBoxItem Content="Nữ"/>
+                                <ComboBoxItem Content="Khác"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Số điện thoại" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding SoDienThoai, UpdateSourceTrigger=PropertyChanged}" Height="44" Margin="0,0,0,14" ToolTip="09xxxxxxxx"/>
+
+                    <TextBlock Text="Email liên hệ" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" Height="44" Margin="0,0,0,14" ToolTip="email@nhau.vn"/>
+
+                    <TextBlock Text="Địa chỉ làm việc / Thường trú" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding DiaChi, UpdateSourceTrigger=PropertyChanged}" Height="44" Margin="0,0,0,16"/>
+
+                    <TextBlock Text="{Binding ProfileMessage}" Foreground="{Binding ProfileMessageColor}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14"
+                               Visibility="{Binding HasProfileMessage, Converter={StaticResource BoolToVis}}"/>
+
+                    <Button Content="Cập nhật hồ sơ" Command="{Binding SaveProfileCommand}" Style="{StaticResource PrimaryButton}" Height="44" Width="190" HorizontalAlignment="Left"/>
                 </StackPanel>
-
-                <Separator Background="{StaticResource Brush.Divider}" Margin="0,0,0,18"/>
-
-                <DockPanel Margin="0,8">
-                    <TextBlock Text="Mã nhân viên:" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13.5"/>
-                    <TextBlock Text="{Binding MaNV}" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Right"/>
-                </DockPanel>
-
-                <DockPanel Margin="0,8">
-                    <TextBlock Text="Số điện thoại:" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13.5"/>
-                    <TextBlock Text="{Binding SoDienThoai}" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Right"/>
-                </DockPanel>
-
-                <DockPanel Margin="0,8">
-                    <TextBlock Text="Địa chỉ làm việc:" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13.5"/>
-                    <TextBlock Text="{Binding DiaChi}" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Right"/>
-                </DockPanel>
-            </StackPanel>
+            </ScrollViewer>
         </Border>
 
-        <!-- Right: Change Password Form -->
-        <Border Grid.Column="1" Style="{StaticResource Card}">
-            <StackPanel MaxWidth="500" HorizontalAlignment="Left">
-                <TextBlock Text="Đổi mật khẩu tài khoản" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
-                <TextBlock Text="Cập nhật mật khẩu định kỳ để bảo vệ tài khoản nội bộ" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="0,0,0,20"/>
+        <!-- Right: Thay đổi mật khẩu (Khớp Figma 7:509) -->
+        <Border Grid.Column="2" Style="{StaticResource Card}" Padding="24">
+            <StackPanel>
+                <TextBlock Text="Thay đổi mật khẩu" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                <TextBlock Text="Cập nhật mật khẩu định kỳ để bảo vệ tài khoản nội bộ." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="0,0,0,20"/>
 
-                <TextBlock Text="Mật khẩu hiện tại:" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="0,0,0,4"/>
-                <PasswordBox Height="44" Margin="0,0,0,14"/>
+                <TextBlock Text="Mật khẩu hiện tại" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                <PasswordBox x:Name="TxtCurrentPassword" PasswordChanged="CurrentPassword_Changed" Height="44" Margin="0,0,0,14"/>
 
-                <TextBlock Text="Mật khẩu mới:" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="0,0,0,4"/>
-                <TextBox Text="{Binding NewPassword, UpdateSourceTrigger=PropertyChanged}" Height="44" Margin="0,0,0,14"/>
+                <TextBlock Text="Mật khẩu mới" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                <PasswordBox x:Name="TxtNewPassword" PasswordChanged="NewPassword_Changed" Height="44" Margin="0,0,0,14"/>
 
-                <TextBlock Text="Xác nhận mật khẩu mới:" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="0,0,0,4"/>
-                <TextBox Text="{Binding ConfirmPassword, UpdateSourceTrigger=PropertyChanged}" Height="44" Margin="0,0,0,18"/>
+                <TextBlock Text="Xác nhận mật khẩu" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                <PasswordBox x:Name="TxtConfirmPassword" PasswordChanged="ConfirmPassword_Changed" Height="44" Margin="0,0,0,18"/>
 
-                <TextBlock Text="{Binding Message}" Foreground="{StaticResource Brush.Accent.Primary}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,14"/>
+                <TextBlock Text="{Binding Message}" Foreground="{Binding PasswordMessageColor}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14"
+                           Visibility="{Binding HasPasswordMessage, Converter={StaticResource BoolToVis}}"/>
 
-                <Button Content="Lưu mật khẩu mới" Command="{Binding ChangePasswordCommand}" Style="{StaticResource PrimaryButton}" Height="46" Width="200" HorizontalAlignment="Left"/>
+                <Button Content="Đổi mật khẩu" Command="{Binding ChangePasswordCommand}" Style="{StaticResource PrimaryButton}" Height="44" Width="180" HorizontalAlignment="Left"/>
             </StackPanel>
         </Border>
     </Grid>

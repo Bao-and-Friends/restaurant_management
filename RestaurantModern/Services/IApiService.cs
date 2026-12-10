@@ -15,6 +15,7 @@ public interface IApiService
     event Action<BillOrderUpdatedNotification>? BillOrderUpdated;
     event Action<NewAccountNotification>? NewAccountCreated;
     event Action<bool>? RealtimeConnectionChanged;
+    event Action? CurrentStaffUpdated;
 
     Task StartRealtimeAsync();
     Task StopRealtimeAsync();
@@ -29,6 +30,9 @@ public interface IApiService
     Task<ApiResponse> VerifyOtpAsync(string username, string otp);
     Task<ApiResponse> ResetPasswordAsync(string username, string newPassword);
     Task<ApiResponse> ChangePasswordAsync(string username, string newPassword);
+    Task<ApiResponse> ChangeOwnPasswordAsync(string currentPassword, string newPassword);
+    Task<ProfileResponse> GetProfileAsync();
+    Task<ProfileResponse> UpdateProfileAsync(UpdateProfileRequest request);
     Task<ApiResponse> RegisterStaffAsync(RegisterAccountRequest request);
     Task<InsertTablesResponse> InsertTableAsync(AddTableRequest request);
     Task<InsertTablesResponse> InsertTablesAsync(List<AddTableRequest> requests);

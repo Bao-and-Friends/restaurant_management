@@ -164,5 +164,99 @@ namespace RestaurantAPI.Services.Implement
 
             return Result.Success;
         }
+
+        public async Task<ErrorOr<Success>> ChangeOwnPasswordAsync(string username, string currentPassword, string newPassword)
+        {
+            if (string.IsNullOrWhiteSpace(currentPassword))
+                return Error.Validation("Account.EmptyCurrentPassword", "Vui lòng nhập mật khẩu hiện tại!");
+
+            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+                return Error.Validation("Account.ShortPassword", "Mật khẩu mới phải có ít nhất 6 ký tự!");
+
+            var account = await AccRepo.GetByUsernameAsync(username);
+            if (account == null)
+                return Error.NotFound("Account.NotFound", "Không tìm thấy thông tin tài khoản!");
+
+            string hashPwd = account.MatKhau?.Trim() ?? string.Empty;
+            if (!BCrypt.Net.BCrypt.Verify(currentPassword, hashPwd))
+                return Error.Unauthorized("Account.InvalidCurrentPassword", "Mật khẩu hiện tại không chính xác!");
+
+            string newHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            bool updated = await AccRepo.UpdatePasswordHashAsync(username, newHash);
+            if (!updated)
+                return Error.Failure("Account.UpdateFailed", "Không thể cập nhật mật khẩu!");
+
+            return Result.Success;
+        }
+
+        public async Task<ErrorOr<StaffDATA>> GetProfileAsync(string maNV)
+        {
+            if (string.IsNullOrWhiteSpace(maNV))
+                return Error.Unauthorized("Account.Unauthorized", "Không xác định được mã nhân viên hiện tại.");
+
+            var staff = await StaffRepo.GetByMaNVAsync(maNV);
+            if (staff == null)
+                return Error.NotFound("Staff.NotFound", "Không tìm thấy thông tin hồ sơ nhân viên!");
+
+            return staff;
+        }
+
+        public async Task<ErrorOr<StaffDATA>> UpdateProfileAsync(string maNV, UpdateProfileRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(maNV))
+                return Error.Unauthorized("Account.Unauthorized", "Không xác định được mã nhân viên hiện tại.");
+
+            if (string.IsNullOrWhiteSpace(request.HoTen))
+                return Error.Validation("Account.EmptyHoTen", "Họ tên không được để trống!");
+
+            var staff = await StaffRepo.GetByMaNVAsync(maNV);
+            if (staff == null)
+                return Error.NotFound("Staff.NotFound", "Không tìm thấy hồ sơ nhân viên!");
+
+            if (!string.IsNullOrWhiteSpace(request.GioiTinh))
+            {
+                var gender = request.GioiTinh.Trim();
+                if (gender is not ("Nam" or "Nữ" or "Khác"))
+                    return Error.Validation("Account.InvalidGender", "Giới tính phải là Nam, Nữ hoặc Khác.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.SoDienThoai)
+                && await StaffRepo.IsPhoneUsedByOtherAsync(request.SoDienThoai, staff.NhanVienID))
+            {
+                return Error.Conflict("Account.DuplicatePhone", "Số điện thoại đã được nhân viên khác sử dụng!");
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Email)
+                && await AccRepo.IsEmailUsedByOtherAsync(request.Email, staff.NhanVienID))
+            {
+                return Error.Conflict("Account.DuplicateEmail", "Email này đã được tài khoản khác sử dụng!");
+            }
+
+            await uow.BeginTransactionAsync();
+            try
+            {
+                await StaffRepo.UpdateProfileAsync(
+                    staff.NhanVienID,
+                    request.HoTen,
+                    request.GioiTinh,
+                    request.SoDienThoai,
+                    request.DiaChi);
+
+                if (request.Email != null)
+                {
+                    await AccRepo.UpdateEmailAsync(staff.NhanVienID, request.Email);
+                }
+
+                await uow.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await uow.RollbackAsync();
+                return Error.Failure("Account.UpdateProfileFailed", $"Không thể cập nhật hồ sơ: {ex.Message}");
+            }
+
+            var updated = await StaffRepo.GetByMaNVAsync(maNV);
+            return updated ?? staff;
+        }
     }
 }

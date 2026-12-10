@@ -11,6 +11,8 @@ namespace RestaurantAPI.DAO.Interface
         Task<AccountDATA?> GetByUsernameAsync(string username);
         Task<string?> GetEmailByUsernameAsync(string username);
         Task<bool> UpdatePasswordHashAsync(string username, string passwordHash);
+        Task<bool> IsEmailUsedByOtherAsync(string email, int excludeNhanVienId);
+        Task<bool> UpdateEmailAsync(int nhanVienId, string? email);
         Task<bool> InsertAccountAsync(int nvId, string username, string passwordHash, string? email);
     }
 }

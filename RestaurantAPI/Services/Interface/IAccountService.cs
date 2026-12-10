@@ -9,5 +9,8 @@ namespace RestaurantAPI.Services.Interface
         Task<ErrorOr<StaffDATA>> RegisterStaffAccountAsync(RegisterAccountRequest request);
         Task<ErrorOr<List<StaffDATA>>> RegisterStaffAccountsAsync(IReadOnlyList<RegisterAccountRequest> requests);
         Task<ErrorOr<Success>> ChangePasswordAsync(string username, string newPassword);
+        Task<ErrorOr<Success>> ChangeOwnPasswordAsync(string username, string currentPassword, string newPassword);
+        Task<ErrorOr<StaffDATA>> GetProfileAsync(string maNV);
+        Task<ErrorOr<StaffDATA>> UpdateProfileAsync(string maNV, UpdateProfileRequest request);
     }
 }

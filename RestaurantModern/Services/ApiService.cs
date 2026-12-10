@@ -45,6 +45,8 @@ public class ApiService : IApiService
         remove => _signalR.ConnectionStateChanged -= value;
     }
 
+    public event Action? CurrentStaffUpdated;
+
     public ApiService()
     {
         var handler = new HttpClientHandler
@@ -304,6 +306,92 @@ public class ApiService : IApiService
         catch (Exception ex)
         {
             return new ApiResponse(false, ex.Message);
+        }
+    }
+
+    public async Task<ApiResponse> ChangeOwnPasswordAsync(string currentPassword, string newPassword)
+    {
+        try
+        {
+            var res = await _http.PostAsJsonAsync("api/account/change-own-password", new UpdateOwnPasswordRequest(currentPassword, newPassword));
+            if (!res.IsSuccessStatusCode)
+            {
+                var errMsg = await ExtractServerErrorMessage(res);
+                return new ApiResponse(false, errMsg ?? $"Đổi mật khẩu thất bại (Mã: {(int)res.StatusCode}).");
+            }
+            return await HandleResponse<ApiResponse>(res);
+        }
+        catch (HttpRequestException ex)
+        {
+            return new ApiResponse(false, $"Không thể kết nối đến máy chủ: {ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            return new ApiResponse(false, ex.Message);
+        }
+    }
+
+    public async Task<ProfileResponse> GetProfileAsync()
+    {
+        try
+        {
+            var res = await _http.GetAsync("api/account/profile");
+            if (!res.IsSuccessStatusCode)
+            {
+                var errMsg = await ExtractServerErrorMessage(res);
+                return new ProfileResponse(false, errMsg ?? $"Không thể tải hồ sơ (Mã: {(int)res.StatusCode}).", CurrentStaff);
+            }
+
+            var result = await res.Content.ReadFromJsonAsync<ProfileResponse>(JsonOptions);
+            IsServerConnected = true;
+            if (result?.IsSuccess == true && result.Staff != null)
+            {
+                CurrentStaff = result.Staff;
+                CurrentStaffUpdated?.Invoke();
+                return result;
+            }
+            return result ?? new ProfileResponse(false, "Phản hồi hồ sơ rỗng.", CurrentStaff);
+        }
+        catch (HttpRequestException ex)
+        {
+            IsServerConnected = false;
+            return new ProfileResponse(false, $"Không thể kết nối đến máy chủ: {ex.Message}", CurrentStaff);
+        }
+        catch (Exception ex)
+        {
+            return new ProfileResponse(false, ex.Message, CurrentStaff);
+        }
+    }
+
+    public async Task<ProfileResponse> UpdateProfileAsync(UpdateProfileRequest request)
+    {
+        try
+        {
+            var res = await _http.PutAsJsonAsync("api/account/profile", request);
+            if (!res.IsSuccessStatusCode)
+            {
+                var errMsg = await ExtractServerErrorMessage(res);
+                return new ProfileResponse(false, errMsg ?? $"Cập nhật hồ sơ thất bại (Mã: {(int)res.StatusCode}).");
+            }
+
+            var result = await res.Content.ReadFromJsonAsync<ProfileResponse>(JsonOptions);
+            IsServerConnected = true;
+            if (result?.IsSuccess == true && result.Staff != null)
+            {
+                CurrentStaff = result.Staff;
+                CurrentStaffUpdated?.Invoke();
+                return result;
+            }
+            return result ?? new ProfileResponse(false, "Máy chủ không trả về thông tin hồ sơ mới.");
+        }
+        catch (HttpRequestException ex)
+        {
+            IsServerConnected = false;
+            return new ProfileResponse(false, $"Không thể kết nối đến máy chủ: {ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            return new ProfileResponse(false, ex.Message);
         }
     }
 

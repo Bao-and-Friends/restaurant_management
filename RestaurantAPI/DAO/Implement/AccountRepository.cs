@@ -56,6 +56,25 @@ namespace RestaurantAPI.DAO.Implement
             return rows > 0;
         }
 
+        public async Task<bool> IsEmailUsedByOtherAsync(string email, int excludeNhanVienId)
+        {
+            string query = "SELECT COUNT(1) FROM TAIKHOAN WHERE Email = @Email AND NhanVienID <> @ExcludeId";
+            int count = await session.Connect.ExecuteScalarAsync<int>(
+                query, new { Email = email.Trim(), ExcludeId = excludeNhanVienId }, session.Transaction);
+            return count > 0;
+        }
+
+        public async Task<bool> UpdateEmailAsync(int nhanVienId, string? email)
+        {
+            string query = "UPDATE TAIKHOAN SET Email = @Email WHERE NhanVienID = @NhanVienID";
+            int rows = await session.Connect.ExecuteAsync(query, new
+            {
+                NhanVienID = nhanVienId,
+                Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim()
+            }, session.Transaction);
+            return rows > 0;
+        }
+
         public async Task<bool> InsertAccountAsync(int nvId, string username, string passwordHash, string? email)
         {
             string query = @"

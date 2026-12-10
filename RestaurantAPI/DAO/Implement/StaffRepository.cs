@@ -78,6 +78,36 @@ namespace RestaurantAPI.DAO.Implement
             return existing.ToList();
         }
 
+        public async Task<bool> IsPhoneUsedByOtherAsync(string phone, int excludeNhanVienId)
+        {
+            string query = "SELECT COUNT(1) FROM NHANVIEN WHERE SoDienThoai = @Phone AND NhanVienID <> @ExcludeId";
+            int count = await session.Connect.ExecuteScalarAsync<int>(
+                query, new { Phone = phone.Trim(), ExcludeId = excludeNhanVienId }, session.Transaction);
+            return count > 0;
+        }
+
+        public async Task<bool> UpdateProfileAsync(int nhanVienId, string hoTen, string? gioiTinh, string? sdt, string? diaChi)
+        {
+            string query = @"
+                UPDATE NHANVIEN
+                SET HoTen = @HoTen,
+                    GioiTinh = COALESCE(@GioiTinh, GioiTinh),
+                    SoDienThoai = @SoDienThoai,
+                    DiaChi = @DiaChi
+                WHERE NhanVienID = @NhanVienID";
+
+            int rows = await session.Connect.ExecuteAsync(query, new
+            {
+                NhanVienID = nhanVienId,
+                HoTen = hoTen.Trim(),
+                GioiTinh = string.IsNullOrWhiteSpace(gioiTinh) ? null : gioiTinh.Trim(),
+                SoDienThoai = string.IsNullOrWhiteSpace(sdt) ? null : sdt.Trim(),
+                DiaChi = string.IsNullOrWhiteSpace(diaChi) ? null : diaChi.Trim()
+            }, session.Transaction);
+
+            return rows > 0;
+        }
+
         public async Task<(int Id, string MaNV)> InsertAsync(string hoTen, string gioiTinh, string vaiTro,
             DateTimeOffset? ngaySinh, string? sdt, string? diaChi)
         {
