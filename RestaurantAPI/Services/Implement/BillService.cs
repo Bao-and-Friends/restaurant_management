@@ -78,19 +78,24 @@ namespace RestaurantAPI.Services.Implement
             await uow.BeginTransactionAsync();
             try
             {
+                if (!await tableRepo.TryUpdateTableStatusAsync(banId, status, "Có Khách"))
+                    return Error.Conflict("Table.StatusChanged", "Trạng thái bàn vừa thay đổi. Vui lòng tải lại.");
+
                 // Nếu bàn đang đặt trước thì tự động chuyển phiếu đặt bàn sang Đã nhận bàn
                 if (status.Equals("Đã Đặt", StringComparison.OrdinalIgnoreCase))
                     await reservationRepo.MarkPendingReservationAsArrivedAsync(banId);
 
-                await tableRepo.UpdateTableStatusAsync(banId, "Có Khách");
                 newBillId = await billRepo.CreateEmptyBillAsync(banId, nhanVienId, normalizedNote);
 
                 await uow.CommitAsync();
             }
             catch (Exception ex)
             {
-                await uow.RollbackAsync();
                 return Error.Failure("Bill.OpenTableFailed", $"Lỗi khi mở bàn: {ex.Message}");
+            }
+            finally
+            {
+                await uow.RollbackAsync();
             }
 
             var createdBill = await billRepo.GetBillByIdAsync(newBillId);
@@ -122,15 +127,19 @@ namespace RestaurantAPI.Services.Implement
             if (bill is null)
                 return Error.NotFound("Bill.NotOpen", $"Bàn '{table.TenBan}' hiện không có hóa đơn nào đang mở!");
 
-            var items = await billDetailRepo.GetBillDetailsAsync(bill.HoaDonID);
-            if (items.Count > 0)
-                return Error.Conflict("Bill.HasItems", "Không thể hủy mở bàn khi hóa đơn vẫn còn món! Vui lòng xóa hết món trước.");
-
             string? normalizedReason = string.IsNullOrWhiteSpace(lyDo) ? null : lyDo.Trim();
 
             await uow.BeginTransactionAsync();
             try
             {
+                var lockedBill = await billRepo.GetBillByIdAsync(bill.HoaDonID, lockForUpdate: true);
+                if (lockedBill is null || !IsOpenBill(lockedBill))
+                    return Error.Conflict("Bill.AlreadyClosed", "Hóa đơn đang mở đã thay đổi. Vui lòng tải lại.");
+
+                var items = await billDetailRepo.GetBillDetailsAsync(bill.HoaDonID);
+                if (items.Count > 0)
+                    return Error.Conflict("Bill.HasItems", "Không thể hủy mở bàn khi hóa đơn vẫn còn món! Vui lòng xóa hết món trước.");
+
                 await billRepo.CancelBillAsync(bill.HoaDonID, normalizedReason);
                 await tableRepo.UpdateTableStatusAsync(banId, "Trống");
                 await adjustmentLogRepo.InsertAdjustmentLogAsync(
@@ -145,8 +154,11 @@ namespace RestaurantAPI.Services.Implement
             }
             catch (Exception ex)
             {
-                await uow.RollbackAsync();
                 return Error.Failure("Bill.CancelOpenTableFailed", $"Lỗi khi hủy mở bàn: {ex.Message}");
+            }
+            finally
+            {
+                await uow.RollbackAsync();
             }
 
             await billNotifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
@@ -178,7 +190,8 @@ namespace RestaurantAPI.Services.Implement
                     $"Bàn '{table.TenBan}' đang ở trạng thái '{table.TrangThai}', không ở trạng thái Chờ Dọn!");
             }
 
-            await tableRepo.UpdateTableStatusAsync(banId, "Trống");
+            if (!await tableRepo.TryUpdateTableStatusAsync(banId, status, "Trống"))
+                return Error.Conflict("Table.StatusChanged", "Trạng thái bàn vừa thay đổi. Vui lòng tải lại.");
 
             await billNotifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
                 table.BanID,
@@ -209,29 +222,30 @@ namespace RestaurantAPI.Services.Implement
                     return Error.Validation("Bill.InvalidQuantity", $"Món thứ {i + 1}: Số lượng phải lớn hơn 0!");
             }
 
-            var bill = await billRepo.GetBillByIdAsync(hoaDonId);
-            if (bill is null)
-                return Error.NotFound("Bill.NotFound", $"Không tìm thấy hóa đơn có ID = {hoaDonId}!");
-
-            if (!string.Equals(bill.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase))
-                return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể gọi thêm món!");
-
-            var distinctMonIds = items.Select(x => x.MonID).Distinct().ToList();
-            var dishes = await dishRepo.GetDishesByIdsAsync(distinctMonIds);
-            var dishMap = dishes.ToDictionary(d => d.MonID);
-
-            foreach (var monId in distinctMonIds)
-            {
-                if (!dishMap.TryGetValue(monId, out var dish))
-                    return Error.NotFound("Dish.NotFound", $"Không tìm thấy món có ID = {monId}!");
-
-                if (!string.Equals(dish.TrangThai?.Trim(), "Đang bán", StringComparison.OrdinalIgnoreCase))
-                    return Error.Validation("Dish.Unavailable", $"Món '{dish.TenMon}' hiện đang '{dish.TrangThai}', không thể gọi!");
-            }
-
+            BillDATA? bill;
             await uow.BeginTransactionAsync();
             try
             {
+                bill = await billRepo.GetBillByIdAsync(hoaDonId, lockForUpdate: true);
+                if (bill is null)
+                    return Error.NotFound("Bill.NotFound", $"Không tìm thấy hóa đơn có ID = {hoaDonId}!");
+
+                if (!IsOpenBill(bill))
+                    return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể gọi thêm món!");
+
+                var distinctMonIds = items.Select(x => x.MonID).Distinct().ToList();
+                var dishes = await dishRepo.GetDishesByIdsAsync(distinctMonIds);
+                var dishMap = dishes.ToDictionary(d => d.MonID);
+
+                foreach (var monId in distinctMonIds)
+                {
+                    if (!dishMap.TryGetValue(monId, out var dish))
+                        return Error.NotFound("Dish.NotFound", $"Không tìm thấy món có ID = {monId}!");
+
+                    if (!string.Equals(dish.TrangThai?.Trim(), "Đang bán", StringComparison.OrdinalIgnoreCase))
+                        return Error.Validation("Dish.Unavailable", $"Món '{dish.TenMon}' hiện đang '{dish.TrangThai}', không thể gọi!");
+                }
+
                 foreach (var item in items)
                 {
                     var dish = dishMap[item.MonID];
@@ -263,8 +277,11 @@ namespace RestaurantAPI.Services.Implement
             }
             catch (Exception ex)
             {
-                await uow.RollbackAsync();
                 return Error.Failure("Bill.AddOrderItemsFailed", $"Lỗi khi gọi món: {ex.Message}");
+            }
+            finally
+            {
+                await uow.RollbackAsync();
             }
 
             return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "AddItems");
@@ -283,21 +300,26 @@ namespace RestaurantAPI.Services.Implement
             if (existing is null)
                 return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
 
-            var bill = await billRepo.GetBillByIdAsync(existing.HoaDonID);
-            if (bill is null)
-                return Error.NotFound("Bill.NotFound", "Không tìm thấy hóa đơn chứa món này!");
-
-            if (!string.Equals(bill.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase))
-                return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể điều chỉnh món!");
-
-            string? normalizedNote = request.GhiChu is null
-                ? existing.GhiChu
-                : (string.IsNullOrWhiteSpace(request.GhiChu) ? null : request.GhiChu.Trim());
+            int hoaDonId = existing.HoaDonID;
+            BillDATA? bill;
             string? normalizedReason = string.IsNullOrWhiteSpace(request.LyDo) ? null : request.LyDo.Trim();
 
             await uow.BeginTransactionAsync();
             try
             {
+                bill = await billRepo.GetBillByIdAsync(hoaDonId, lockForUpdate: true);
+                if (bill is null)
+                    return Error.NotFound("Bill.NotFound", "Không tìm thấy hóa đơn chứa món này!");
+                if (!IsOpenBill(bill))
+                    return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể điều chỉnh món!");
+
+                existing = await billDetailRepo.GetOrderItemByIdAsync(chiTietId);
+                if (existing is null)
+                    return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
+
+                string? normalizedNote = request.GhiChu is null
+                    ? existing.GhiChu
+                    : (string.IsNullOrWhiteSpace(request.GhiChu) ? null : request.GhiChu.Trim());
                 if (request.SoLuong == 0)
                 {
                     await billDetailRepo.DeleteOrderItemAsync(chiTietId);
@@ -331,8 +353,11 @@ namespace RestaurantAPI.Services.Implement
             }
             catch (Exception ex)
             {
-                await uow.RollbackAsync();
                 return Error.Failure("Bill.UpdateOrderItemFailed", $"Lỗi khi cập nhật món: {ex.Message}");
+            }
+            finally
+            {
+                await uow.RollbackAsync();
             }
 
             return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "UpdateItem");
@@ -348,18 +373,23 @@ namespace RestaurantAPI.Services.Implement
             if (existing is null)
                 return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
 
-            var bill = await billRepo.GetBillByIdAsync(existing.HoaDonID);
-            if (bill is null)
-                return Error.NotFound("Bill.NotFound", "Không tìm thấy hóa đơn chứa món này!");
-
-            if (!string.Equals(bill.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase))
-                return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể xóa món!");
-
+            int hoaDonId = existing.HoaDonID;
+            BillDATA? bill;
             string? normalizedReason = string.IsNullOrWhiteSpace(lyDo) ? null : lyDo.Trim();
 
             await uow.BeginTransactionAsync();
             try
             {
+                bill = await billRepo.GetBillByIdAsync(hoaDonId, lockForUpdate: true);
+                if (bill is null)
+                    return Error.NotFound("Bill.NotFound", "Không tìm thấy hóa đơn chứa món này!");
+                if (!IsOpenBill(bill))
+                    return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể điều chỉnh món!");
+
+                existing = await billDetailRepo.GetOrderItemByIdAsync(chiTietId);
+                if (existing is null)
+                    return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
+
                 await billDetailRepo.DeleteOrderItemAsync(chiTietId);
                 await adjustmentLogRepo.InsertAdjustmentLogAsync(
                     bill.HoaDonID,
@@ -374,8 +404,11 @@ namespace RestaurantAPI.Services.Implement
             }
             catch (Exception ex)
             {
-                await uow.RollbackAsync();
                 return Error.Failure("Bill.RemoveOrderItemFailed", $"Lỗi khi xóa món: {ex.Message}");
+            }
+            finally
+            {
+                await uow.RollbackAsync();
             }
 
             return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "RemoveItem");
@@ -389,42 +422,45 @@ namespace RestaurantAPI.Services.Implement
             if (request.PhuThu < 0 || request.GiamGia < 0 || request.VatRate < 0)
                 return Error.Validation("Payment.InvalidAmounts", "Phụ thu, giảm giá và VAT không được nhỏ hơn 0!");
 
-            var bill = await billRepo.GetBillByIdAsync(hoaDonId);
-            if (bill is null)
-                return Error.NotFound("Bill.NotFound", $"Không tìm thấy hóa đơn có ID = {hoaDonId}!");
-
-            if (!string.Equals(bill.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase))
-                return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể thanh toán lại!");
-
-            var items = await billDetailRepo.GetBillDetailsAsync(hoaDonId);
-            if (items.Count == 0)
-                return Error.Validation("Bill.EmptyForCheckout", $"Hóa đơn '{bill.MaHoaDon}' chưa có món ăn nào để thanh toán!");
-
-            decimal tongTienHang = items.Sum(x => x.SoLuong * x.DonGia);
-            decimal thueVat = Math.Round(tongTienHang * request.VatRate, 0, MidpointRounding.AwayFromZero);
-            decimal tongThanhToan = Math.Max(0, tongTienHang + request.PhuThu + thueVat - request.GiamGia);
-            if (tongThanhToan <= 0)
-                return Error.Validation("Payment.ZeroTotal", "Tổng thanh toán phải lớn hơn 0!");
-
-            string method = string.IsNullOrWhiteSpace(request.PhuongThucThanhToan) ? "Tiền mặt" : request.PhuongThucThanhToan.Trim();
-            bool isCash = method.Contains("Tiền mặt", StringComparison.OrdinalIgnoreCase);
-
-            decimal tienKhachDua = isCash
-                ? request.TienKhachDua
-                : (request.TienKhachDua > 0 ? request.TienKhachDua : tongThanhToan);
-
-            if (isCash && tienKhachDua < tongThanhToan)
-                return Error.Validation("Payment.InsufficientCash", $"Tiền khách đưa ({tienKhachDua:N0} đ) chưa đủ cho tổng hóa đơn ({tongThanhToan:N0} đ)!");
-
-            decimal tienThua = Math.Max(0, tienKhachDua - tongThanhToan);
-            string? normalizedNote = string.IsNullOrWhiteSpace(request.GhiChu) ? null : request.GhiChu.Trim();
-            string? normalizedTx = string.IsNullOrWhiteSpace(request.MaGiaoDich) ? null : request.MaGiaoDich.Trim();
-
-            TableDATA? table = bill.BanID > 0 ? await tableRepo.GetTableByIdAsync(bill.BanID) : null;
-
+            List<BillDetailDATA> items;
+            decimal tienThua;
+            TableDATA? table;
             await uow.BeginTransactionAsync();
             try
             {
+                var bill = await billRepo.GetBillByIdAsync(hoaDonId, lockForUpdate: true);
+                if (bill is null)
+                    return Error.NotFound("Bill.NotFound", $"Không tìm thấy hóa đơn có ID = {hoaDonId}!");
+
+                if (!IsOpenBill(bill))
+                    return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể thanh toán lại!");
+
+                items = await billDetailRepo.GetBillDetailsAsync(hoaDonId);
+                if (items.Count == 0)
+                    return Error.Validation("Bill.EmptyForCheckout", $"Hóa đơn '{bill.MaHoaDon}' chưa có món ăn nào để thanh toán!");
+
+                decimal tongTienHang = items.Sum(x => x.SoLuong * x.DonGia);
+                decimal thueVat = Math.Round(tongTienHang * request.VatRate, 0, MidpointRounding.AwayFromZero);
+                decimal tongThanhToan = Math.Max(0, tongTienHang + request.PhuThu + thueVat - request.GiamGia);
+                if (tongThanhToan <= 0)
+                    return Error.Validation("Payment.ZeroTotal", "Tổng thanh toán phải lớn hơn 0!");
+
+                string method = string.IsNullOrWhiteSpace(request.PhuongThucThanhToan) ? "Tiền mặt" : request.PhuongThucThanhToan.Trim();
+                bool isCash = method.Contains("Tiền mặt", StringComparison.OrdinalIgnoreCase);
+
+                decimal tienKhachDua = isCash
+                    ? request.TienKhachDua
+                    : (request.TienKhachDua > 0 ? request.TienKhachDua : tongThanhToan);
+
+                if (isCash && tienKhachDua < tongThanhToan)
+                    return Error.Validation("Payment.InsufficientCash", $"Tiền khách đưa ({tienKhachDua:N0} đ) chưa đủ cho tổng hóa đơn ({tongThanhToan:N0} đ)!");
+
+                tienThua = Math.Max(0, tienKhachDua - tongThanhToan);
+                string? normalizedNote = string.IsNullOrWhiteSpace(request.GhiChu) ? null : request.GhiChu.Trim();
+                string? normalizedTx = string.IsNullOrWhiteSpace(request.MaGiaoDich) ? null : request.MaGiaoDich.Trim();
+
+                table = bill.BanID > 0 ? await tableRepo.GetTableByIdAsync(bill.BanID) : null;
+
                 int phuongThucId = await billRepo.ResolvePaymentMethodIdAsync(method);
                 int? phanCongId = await billRepo.GetLatestShiftAssignmentIdAsync(nhanVienId);
 
@@ -455,8 +491,11 @@ namespace RestaurantAPI.Services.Implement
             }
             catch (Exception ex)
             {
-                await uow.RollbackAsync();
                 return Error.Failure("Payment.CheckoutFailed", $"Lỗi khi xử lý thanh toán: {ex.Message}");
+            }
+            finally
+            {
+                await uow.RollbackAsync();
             }
 
             var updatedBill = await billRepo.GetBillByIdAsync(hoaDonId);
@@ -492,6 +531,9 @@ namespace RestaurantAPI.Services.Implement
                 table?.BanID,
                 table is not null ? "Chờ Dọn" : null);
         }
+
+        private static bool IsOpenBill(BillDATA bill) =>
+            string.Equals(bill.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase);
 
         private async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> ReloadAndNotifyOrderUpdatedAsync(
             int hoaDonId, int banId, string action)

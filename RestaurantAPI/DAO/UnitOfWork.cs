@@ -17,18 +17,29 @@ namespace RestaurantAPI.DAO
         // 2. XÁC NHẬN TRANSACTION
         public async Task CommitAsync()
         {
-            if (_session.Transaction != null)
+            if (_session.Transaction is { } transaction)
             {
-                await _session.Transaction.CommitAsync();
+                await transaction.CommitAsync();
+                _session.Transaction = null;
+                await transaction.DisposeAsync();
             }
         }
 
         // 3. HỦY BỎ TRANSACTION
         public async Task RollbackAsync()
         {
-            if (_session.Transaction != null)
+            if (_session.Transaction is { } transaction)
             {
-                await _session.Transaction.RollbackAsync();
+                try
+                {
+                    if (transaction.Connection != null)
+                        await transaction.RollbackAsync();
+                }
+                finally
+                {
+                    _session.Transaction = null;
+                    await transaction.DisposeAsync();
+                }
             }
         }
 

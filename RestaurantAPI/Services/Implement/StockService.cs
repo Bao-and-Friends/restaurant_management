@@ -46,6 +46,10 @@ namespace RestaurantAPI.Services.Implement
             if (request.DonGiaNhap < 0)
                 return Error.Validation("Stock.InvalidPrice", "Đơn giá nhập không được âm!");
 
+            if (decimal.Round(request.SoLuongNhap, 2) != request.SoLuongNhap
+                || decimal.Round(request.DonGiaNhap, 2) != request.DonGiaNhap)
+                return Error.Validation("Stock.ImportScale", "Số lượng và đơn giá nhập tối đa hai chữ số thập phân.");
+
             var existing = await stockRepo.GetIngredientByIdAsync(request.NguyenLieuID);
             if (existing is null)
                 return Error.NotFound("Stock.NotFound", "Không tìm thấy nguyên liệu đã chọn!");

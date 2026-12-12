@@ -11,6 +11,8 @@ namespace RestaurantAPI.DAO.Implement
                 hd.HoaDonID,
                 hd.MaHoaDon,
                 ISNULL(hd.BanID, 0) AS BanID,
+                hd.LoaiDon,
+                hd.KhachHangID,
                 b.MaBan,
                 b.TenBan,
                 hd.NhanVienID,
@@ -52,9 +54,12 @@ namespace RestaurantAPI.DAO.Implement
                 query, new { BanID = banId }, session.Transaction);
         }
 
-        public async Task<BillDATA?> GetBillByIdAsync(int hoaDonId)
+        public async Task<BillDATA?> GetBillByIdAsync(int hoaDonId, bool lockForUpdate = false)
         {
-            string query = $"{BillSelectSql} WHERE hd.HoaDonID = @HoaDonID";
+            string projection = lockForUpdate
+                ? BillSelectSql.Replace("FROM HOADON hd", "FROM HOADON hd WITH (UPDLOCK, HOLDLOCK)", StringComparison.Ordinal)
+                : BillSelectSql;
+            string query = $"{projection} WHERE hd.HoaDonID = @HoaDonID";
             return await session.Connect.QueryFirstOrDefaultAsync<BillDATA>(
                 query, new { HoaDonID = hoaDonId }, session.Transaction);
         }

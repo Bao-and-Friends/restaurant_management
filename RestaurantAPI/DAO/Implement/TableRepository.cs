@@ -45,6 +45,13 @@ namespace RestaurantAPI.DAO.Implement
                 query, new { BanID = banId, TrangThai = trangThai }, session.Transaction);
         }
 
+        public async Task<bool> TryUpdateTableStatusAsync(int banId, string expectedStatus, string newStatus)
+        {
+            const string query = "UPDATE BAN SET TrangThai = @NewStatus WHERE BanID = @BanID AND TrangThai = @ExpectedStatus";
+            return await session.Connect.ExecuteAsync(
+                query, new { BanID = banId, ExpectedStatus = expectedStatus, NewStatus = newStatus }, session.Transaction) == 1;
+        }
+
 
         public async Task<(List<string> ExistingTenBans, List<string> ExistingMaBans)> GetExistingConflictsAsync(IReadOnlyList<string> tenBans,IReadOnlyList<string> maBans)
         {
@@ -166,6 +173,20 @@ namespace RestaurantAPI.DAO.Implement
         public async Task<bool> HasTableHistoryAsync(int banId)
         {
             string query = @"
+                IF OBJECT_ID(N'dbo.PHIENPHUCVU', N'U') IS NOT NULL
+                BEGIN
+                    DECLARE @HasLegacy bit = 0;
+                    EXEC sys.sp_executesql N'
+                        SELECT @HasLegacy = CASE WHEN EXISTS
+                            (SELECT 1 FROM dbo.PHIENPHUCVU WHERE BanID = @BanID)
+                            THEN 1 ELSE 0 END;',
+                        N'@BanID int, @HasLegacy bit OUTPUT', @BanID, @HasLegacy OUTPUT;
+                    IF @HasLegacy = 1
+                    BEGIN
+                        SELECT 1;
+                        RETURN;
+                    END;
+                END;
                 SELECT CASE
                     WHEN EXISTS (SELECT 1 FROM HOADON WHERE BanID = @BanID)
                       OR EXISTS (SELECT 1 FROM DATBAN WHERE BanID = @BanID)
