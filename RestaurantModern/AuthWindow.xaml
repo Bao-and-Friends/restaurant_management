@@ -34,13 +34,11 @@
                             <TextBlock Text="🍽" FontSize="56" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
 
-                        <!-- Brand Title (Khớp Figma 5:16) -->
+                       
                         <TextBlock Text="Quản Lý" FontSize="42" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}" HorizontalAlignment="Center"/>
                         <TextBlock Text="Nhà Hàng" FontSize="42" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}" HorizontalAlignment="Center" Margin="0,-6,0,16"/>
 
-                        <TextBlock Text="Hệ thống hỗ trợ quản lý bàn, gọi món và thanh toán thông minh" 
-                                   Foreground="{StaticResource Brush.Text.Secondary}" 
-                                   FontSize="13.5" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="320"/>
+                       
                     </StackPanel>
                 </Border>
 
@@ -79,19 +77,32 @@
                                 <TextBlock Text="Tên đăng nhập" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
                                 <TextBox Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" Height="46" Margin="0,0,0,14" ToolTip="Ví dụ: QL01, TN01, NV01"/>
 
-                                <DockPanel Margin="0,0,0,6">
-                                    <TextBlock Text="Mật khẩu" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}"/>
-                                    <Button Content="Quên mật khẩu?" Click="GoForgot_Click" 
-                                            Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.Accent.Secondary}" 
-                                            FontWeight="Bold" FontSize="12.5" Cursor="Hand" HorizontalAlignment="Right"/>
-                                </DockPanel>
-                                <PasswordBox x:Name="TxtPassword" Height="46" Margin="0,0,0,20"/>
+                                <TextBlock Text="Mật khẩu"
+                                   FontWeight="Bold"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource Brush.Text.Dark}"
+                                   Margin="0,0,0,6"/>
+
+                                <PasswordBox x:Name="TxtPassword"
+                                     Height="46"
+                                       Margin="0,0,0,6"/>
+
+                                <Button Content="Quên mật khẩu?"
+                                    Click="GoForgot_Click"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Foreground="{StaticResource Brush.Accent.Secondary}"
+                                    FontWeight="Bold"
+                                    FontSize="12.5"
+                                    Cursor="Hand"
+                                    HorizontalAlignment="Right"
+                                    Padding="0"
+                                    Margin="0,0,0,20"
+                                 />
 
                                 <Button Content="Đăng nhập" Click="LoginButton_Click" Style="{StaticResource PrimaryButton}" Height="48" Margin="0,0,0,12"/>
 
-                                <TextBlock Text="* Tài khoản nhân viên được tạo và phân quyền bởi Quản lý nhà hàng." 
-                                           Foreground="{StaticResource Brush.Text.Muted}" FontSize="11.5" FontStyle="Italic" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"/>
-                            </StackPanel>
+                                </StackPanel>
 
                             <!-- 2. FORGOT PASSWORD STEP (Figma 5:64) -->
                             <StackPanel x:Name="ForgotPanel" Visibility="Collapsed">
