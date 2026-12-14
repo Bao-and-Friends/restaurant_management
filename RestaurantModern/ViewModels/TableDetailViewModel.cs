@@ -118,7 +118,7 @@ public class TableDetailViewModel : ViewModelBase
 
         IncreaseDishCommand = new RelayCommand(async p =>
         {
-            if (p is OrderDetailItem item)
+            if (p is OrderDetailItem { CanIncreaseQuantity: true } item)
                 await UpdateItemQuantityAsync(item, item.SoLuong + 1);
         });
 
@@ -139,7 +139,13 @@ public class TableDetailViewModel : ViewModelBase
         _ = LoadSessionAsync();
     }
 
-    public Task<IEnumerable<DishDATA>> GetAvailableDishesAsync() => _api.GetDishesAsync();
+    public event Action? DishCatalogChanged
+    {
+        add => _api.DishCatalogChanged += value;
+        remove => _api.DishCatalogChanged -= value;
+    }
+
+    public Task<DishCatalogResult> GetDishCatalogAsync() => _api.GetDishesAsync();
 
     public async Task LoadSessionAsync()
     {
@@ -432,6 +438,7 @@ public class TableDetailViewModel : ViewModelBase
                     SoLuong = d.SoLuong,
                     DonGia = d.DonGia,
                     GhiChu = d.GhiChu ?? string.Empty,
+                    CanIncreaseQuantity = DishDATA.IsAvailableForOrdering(d.TrangThaiMon),
                     TrangThai = "Đang phục vụ"
                 });
             }

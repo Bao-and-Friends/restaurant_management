@@ -9,6 +9,7 @@ namespace RestaurantShared.Models.SQLData
         public int MonID { get; set; }
         public string MaMon { get; set; } = string.Empty;
         public string TenMon { get; set; } = string.Empty;
+        public string? TrangThaiMon { get; set; }
         public string DonViTinh { get; set; } = string.Empty;
         public int SoLuong { get; set; }
         public decimal DonGia { get; set; }

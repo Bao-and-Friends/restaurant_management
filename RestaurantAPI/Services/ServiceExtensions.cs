@@ -50,6 +50,7 @@ namespace RestaurantAPI.Services
             // SignalR Notifiers
             services.AddScoped<IAccountNotifier, AccountNotifier>();
             services.AddScoped<IBillNotifier, BillNotifier>();
+            services.AddScoped<IDishNotifier, DishNotifier>();
 
             return services;
         }

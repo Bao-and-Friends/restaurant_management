@@ -89,6 +89,7 @@ public class MainViewModel : ViewModelBase, IDisposable
 
         _api.TableStatusChanged += OnTableStatusChanged;
         _api.BillOrderUpdated += OnBillOrderUpdated;
+        _api.DishCatalogChanged += OnDishCatalogChanged;
         _api.NewAccountCreated += OnNewAccountCreated;
         _api.ChatMessageReceived += OnChatMessageReceived;
         _api.CurrentStaffUpdated += OnCurrentStaffUpdated;
@@ -132,6 +133,17 @@ public class MainViewModel : ViewModelBase, IDisposable
                 await invoices.LoadInvoicesAsync();
             else if (CurrentViewModel is RevenueStatsViewModel stats)
                 await stats.LoadStatsAsync();
+        });
+    }
+
+    private void OnDishCatalogChanged()
+    {
+        Application.Current?.Dispatcher.InvokeAsync(async () =>
+        {
+            if (CurrentViewModel is MenuViewModel menu)
+                await menu.LoadMenuAsync();
+            else if (CurrentViewModel is TableDetailViewModel detail)
+                await detail.LoadSessionAsync();
         });
     }
 
@@ -182,6 +194,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _disposed = true;
         _api.TableStatusChanged -= OnTableStatusChanged;
         _api.BillOrderUpdated -= OnBillOrderUpdated;
+        _api.DishCatalogChanged -= OnDishCatalogChanged;
         _api.NewAccountCreated -= OnNewAccountCreated;
         _api.ChatMessageReceived -= OnChatMessageReceived;
         _api.CurrentStaffUpdated -= OnCurrentStaffUpdated;

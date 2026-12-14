@@ -14,6 +14,7 @@ public class MenuViewModel : ViewModelBase
     private string _selectedCategory = "Tất cả";
     private string _searchText = string.Empty;
     private bool _isLoading;
+    private int _menuLoadVersion;
 
     public bool IsLoading
     {
@@ -48,30 +49,18 @@ public class MenuViewModel : ViewModelBase
         RefreshCommand = new RelayCommand(async () => await LoadMenuAsync());
         ToggleAvailabilityCommand = new RelayCommand(async p =>
         {
-            if (!IsManager || p is not MenuItemModel item) return;
+            if (!IsManager || IsLoading || p is not MenuItemModel { MonID: > 0 } item) return;
 
-            bool targetAvailable = !item.ConMon;
-            if (item.MonID > 0 && _api.IsServerConnected)
-            {
-                string nextStatus = targetAvailable ? "Đang bán" : "Hết món";
-                var res = await _api.UpdateDishAsync(item.MonID, new UpdateDishRequest(
-                    item.TenMon,
-                    item.DonGia,
-                    item.DanhMucID > 0 ? item.DanhMucID : 1,
-                    item.DonViTinh,
-                    item.MoTa,
-                    nextStatus));
+            var res = await UpdateDishAsync(item.MonID, new UpdateDishRequest(
+                item.TenMon,
+                item.DonGia,
+                item.DanhMucID,
+                item.DonViTinh,
+                item.MoTa,
+                item.ConMon ? "Hết món" : "Đang bán"));
 
-                if (!res.IsSuccess)
-                {
-                    System.Windows.MessageBox.Show(res.Message ?? "Không thể cập nhật trạng thái món.", "Lỗi", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
-                    return;
-                }
-            }
-
-            item.ConMon = targetAvailable;
-            OnPropertyChanged(nameof(FilteredDishes));
-            ApplyFilter();
+            if (!res.IsSuccess)
+                System.Windows.MessageBox.Show(res.Message ?? "Không thể cập nhật trạng thái món.", "Lỗi", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         });
 
         _ = LoadMenuAsync();
@@ -118,12 +107,15 @@ public class MenuViewModel : ViewModelBase
         try
         {
             var res = await _api.UpdateDishAsync(monId, request);
-            if (res.IsSuccess && res.Dish != null)
+            if (res.IsSuccess)
             {
-                var updatedModel = MapToMenuItemModel(res.Dish);
                 int idx = _allDishes.FindIndex(x => x.MonID == monId);
-                if (idx >= 0) _allDishes[idx] = updatedModel;
-                ApplyFilter();
+                if (idx >= 0 && res.Dish != null)
+                {
+                    _allDishes[idx] = MapToMenuItemModel(res.Dish);
+                    ApplyFilter();
+                }
+                await LoadMenuAsync();
             }
             return res;
         }
@@ -135,6 +127,7 @@ public class MenuViewModel : ViewModelBase
 
     public async Task LoadMenuAsync()
     {
+        var version = ++_menuLoadVersion;
         IsLoading = true;
         try
         {
@@ -142,19 +135,21 @@ public class MenuViewModel : ViewModelBase
             var categoriesTask = _api.GetDishCategoriesAsync();
             await Task.WhenAll(dishesTask, categoriesTask);
 
-            Categories = (await categoriesTask).ToList();
-            var dishes = await dishesTask;
+            if (version != _menuLoadVersion) return;
 
-            _allDishes.Clear();
-            foreach (var d in dishes)
+            var categories = await categoriesTask;
+            if (categories.Any()) Categories = categories.ToList();
+            var catalog = await dishesTask;
+            if (catalog.IsSuccess)
             {
-                _allDishes.Add(MapToMenuItemModel(d));
+                _allDishes.Clear();
+                _allDishes.AddRange(catalog.Dishes.Select(MapToMenuItemModel));
+                ApplyFilter();
             }
-            ApplyFilter();
         }
         finally
         {
-            IsLoading = false;
+            if (version == _menuLoadVersion) IsLoading = false;
         }
     }
 
@@ -170,7 +165,7 @@ public class MenuViewModel : ViewModelBase
             DonGia = d.DonGia,
             DonViTinh = string.IsNullOrWhiteSpace(d.DonViTinh) ? "Đĩa" : d.DonViTinh,
             MoTa = d.MoTa ?? string.Empty,
-            ConMon = !string.Equals(d.TrangThai, "Hết món", StringComparison.OrdinalIgnoreCase) && !string.Equals(d.TrangThai, "Ngừng bán", StringComparison.OrdinalIgnoreCase) && d.TrangThai != "0",
+            ConMon = DishDATA.IsAvailableForOrdering(d.TrangThai),
             Icon = ResolveCategoryIcon(d.TenDanhMuc)
         };
     }
@@ -186,8 +181,6 @@ public class MenuViewModel : ViewModelBase
         if (cat.Contains("bò") || cat.Contains("thịt") || cat.Contains("heo") || cat.Contains("gà")) return "🥩";
         return "🍽";
     }
-
-    public void RefreshDishes() => ApplyFilter();
 
     private void ApplyFilter()
     {

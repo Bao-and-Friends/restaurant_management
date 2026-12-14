@@ -138,14 +138,15 @@ namespace RestaurantAPI.DAO.Implement
             return inserted.ToList();
         }
 
-        public async Task<List<DishDATA>> GetDishesByIdsAsync(IReadOnlyList<int> monIds)
+        public async Task<List<DishDATA>> GetDishesForOrderingAsync(IReadOnlyList<int> monIds)
         {
             if (monIds.Count == 0)
                 return [];
 
+            // Keep shared locks until the bill transaction commits so a status update cannot overtake the check.
             string query = @"
                 SELECT MonID, MaMon, TenMon, DonGia, ISNULL(DonViTinh, N'') AS DonViTinh, DanhMucID, ISNULL(MoTa, N'') AS MoTa, TrangThai
-                FROM MONAN
+                FROM MONAN WITH (HOLDLOCK)
                 WHERE MonID IN @MonIds";
             var rows = await session.Connect.QueryAsync<DishDATA>(
                 query, new { MonIds = monIds }, session.Transaction);

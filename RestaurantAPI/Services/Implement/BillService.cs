@@ -234,7 +234,7 @@ namespace RestaurantAPI.Services.Implement
                     return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể gọi thêm món!");
 
                 var distinctMonIds = items.Select(x => x.MonID).Distinct().ToList();
-                var dishes = await dishRepo.GetDishesByIdsAsync(distinctMonIds);
+                var dishes = await dishRepo.GetDishesForOrderingAsync(distinctMonIds);
                 var dishMap = dishes.ToDictionary(d => d.MonID);
 
                 foreach (var monId in distinctMonIds)
@@ -242,8 +242,8 @@ namespace RestaurantAPI.Services.Implement
                     if (!dishMap.TryGetValue(monId, out var dish))
                         return Error.NotFound("Dish.NotFound", $"Không tìm thấy món có ID = {monId}!");
 
-                    if (!string.Equals(dish.TrangThai?.Trim(), "Đang bán", StringComparison.OrdinalIgnoreCase))
-                        return Error.Validation("Dish.Unavailable", $"Món '{dish.TenMon}' hiện đang '{dish.TrangThai}', không thể gọi!");
+                    if (!DishDATA.IsAvailableForOrdering(dish.TrangThai))
+                        return DishUnavailable(dish);
                 }
 
                 foreach (var item in items)
@@ -316,6 +316,15 @@ namespace RestaurantAPI.Services.Implement
                 existing = await billDetailRepo.GetOrderItemByIdAsync(chiTietId);
                 if (existing is null)
                     return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
+
+                if (request.SoLuong > existing.SoLuong)
+                {
+                    var dish = (await dishRepo.GetDishesForOrderingAsync([existing.MonID])).SingleOrDefault();
+                    if (dish is null)
+                        return Error.NotFound("Dish.NotFound", $"Không tìm thấy món '{existing.TenMon}'!");
+                    if (!DishDATA.IsAvailableForOrdering(dish.TrangThai))
+                        return DishUnavailable(dish);
+                }
 
                 string? normalizedNote = request.GhiChu is null
                     ? existing.GhiChu
@@ -412,6 +421,12 @@ namespace RestaurantAPI.Services.Implement
             }
 
             return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "RemoveItem");
+        }
+
+        private static Error DishUnavailable(DishDATA dish)
+        {
+            var status = string.IsNullOrWhiteSpace(dish.TrangThai) ? "Không phục vụ" : dish.TrangThai.Trim();
+            return Error.Conflict("Dish.Unavailable", $"Món '{dish.TenMon}' ({dish.MaMon}) hiện ở trạng thái '{status}', không thể gọi thêm.");
         }
 
         public async Task<ErrorOr<CheckoutResponse>> CheckoutAsync(int hoaDonId, int nhanVienId, CheckoutRequest request)

@@ -54,6 +54,7 @@ public class OrderDetailItem
     public decimal DonGia { get; set; }
     public decimal ThanhTien => SoLuong * DonGia;
     public string TrangThai { get; set; } = "Đang phục vụ";
+    public bool CanIncreaseQuantity { get; set; } = true;
     public string GhiChu { get; set; } = string.Empty;
 }
 

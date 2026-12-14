@@ -1,5 +1,12 @@
 -- Dữ liệu minh họa cho schema vừa được khởi tạo. Chạy trong database test/demo.
 -- SESSION_CONTEXT(N'DemoPasswordHash') phải chứa hash BCrypt được tạo riêng cho demo.
+USE RestaurantManagement;
+GO
+
+--Password: Admin
+EXEC sys.sp_set_session_context
+    @key = N'DemoPasswordHash',
+    @value = N'$2b$12$YHdw.of1K39O95qnaUEQFetSYWkjdMy8X.KUa1yxKzdcexmCVLjdu';
 SET XACT_ABORT ON;
 SET NOCOUNT ON;
 SET ANSI_NULLS ON;
@@ -155,3 +162,6 @@ BEGIN CATCH
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
     THROW;
 END CATCH;
+
+SELECT TenDangNhap, TrangThai
+FROM dbo.TAIKHOAN;

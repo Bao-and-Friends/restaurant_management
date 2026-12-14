@@ -18,17 +18,24 @@ public partial class TableDetailView : UserControl
         if (DataContext is not TableDetailViewModel vm)
             return;
 
-        var dishes = await vm.GetAvailableDishesAsync();
-
-        var dlg = new OrderModal(vm.Table.TenBan, dishes)
+        var dlg = new OrderModal(vm.Table.TenBan, vm.GetDishCatalogAsync)
         {
             Owner = Window.GetWindow(this)
         };
 
-        if (dlg.ShowDialog() == true && dlg.SelectedItems.Count > 0)
+        bool confirmed;
+        vm.DishCatalogChanged += dlg.OnDishCatalogChanged;
+        try
         {
-            await vm.AddOrderItemsAsync(dlg.SelectedItems);
+            confirmed = dlg.ShowDialog() == true;
         }
+        finally
+        {
+            vm.DishCatalogChanged -= dlg.OnDishCatalogChanged;
+        }
+
+        if (confirmed)
+            await vm.AddOrderItemsAsync(dlg.SelectedItems);
     }
 
     private void OpenTransferModal_Click(object sender, RoutedEventArgs e)

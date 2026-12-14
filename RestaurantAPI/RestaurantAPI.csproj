@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <DockerDefaultTargetOS>Windows</DockerDefaultTargetOS>
     <DockerfileContext>..\RestaurantManagement</DockerfileContext>
+    <UserSecretsId>11956bd4-0e1e-424e-b16e-124b9e7cb7bd</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

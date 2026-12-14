@@ -3,6 +3,8 @@ using RestaurantShared.Models.SQLData;
 
 namespace RestaurantModern.Services;
 
+public record DishCatalogResult(bool IsSuccess, string? Message, IReadOnlyList<DishDATA> Dishes);
+
 public interface IApiService
 {
     StaffDATA? CurrentStaff { get; }
@@ -13,6 +15,7 @@ public interface IApiService
 
     event Action<TableStatusNotification>? TableStatusChanged;
     event Action<BillOrderUpdatedNotification>? BillOrderUpdated;
+    event Action? DishCatalogChanged;
     event Action<NewAccountNotification>? NewAccountCreated;
     event Action<ChatMessageNotification>? ChatMessageReceived;
     event Action<bool>? RealtimeConnectionChanged;
@@ -30,7 +33,7 @@ public interface IApiService
     Task<IEnumerable<TableDATA>> GetTablesAsync();
     Task<IEnumerable<StaffDATA>> GetStaffAsync();
     Task<IEnumerable<BillDATA>> GetBillsAsync();
-    Task<IEnumerable<DishDATA>> GetDishesAsync();
+    Task<DishCatalogResult> GetDishesAsync();
     Task<ApiResponse> ForgotPasswordAsync(string username);
     Task<ApiResponse> VerifyOtpAsync(string username, string otp);
     Task<ApiResponse> ResetPasswordAsync(string username, string newPassword);

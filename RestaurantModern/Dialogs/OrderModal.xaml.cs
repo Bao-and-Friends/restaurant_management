@@ -2,80 +2,108 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using RestaurantModern.Models;
+using RestaurantModern.Services;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantModern.Dialogs;
 
 public partial class OrderModal : Window
 {
-    private readonly List<MenuItemModel> _availableDishes = [];
+    private readonly Func<Task<DishCatalogResult>> _loadDishes;
+    private readonly Dictionary<int, MenuItemModel> _dishes = [];
     private string _currentCategory = "Tất cả";
+    private int _catalogLoadVersion;
+    private bool _catalogReady;
+    private bool _isConfirming;
+    private bool _closed;
 
     public ObservableCollection<OrderDetailItem> SelectedItems { get; } = [];
 
-    public OrderModal(string tableName, IEnumerable<DishDATA>? serverDishes = null)
+    public OrderModal(string tableName, Func<Task<DishCatalogResult>> loadDishes)
     {
+        _loadDishes = loadDishes;
         InitializeComponent();
         TxtModalTitle.Text = $"Gọi món · {tableName}";
 
         LstSelectedItems.ItemsSource = SelectedItems;
         SelectedItems.CollectionChanged += (_, _) => UpdateSummary();
 
-        InitAvailableDishes(serverDishes);
-        ApplyFilter();
+        Loaded += async (_, _) => await RefreshDishesAsync();
+        Closed += (_, _) => _closed = true;
     }
 
-    private void InitAvailableDishes(IEnumerable<DishDATA>? serverDishes)
+    public void OnDishCatalogChanged()
     {
-        _availableDishes.Clear();
-
-        var dishList = serverDishes?
-            .Where(d => string.IsNullOrWhiteSpace(d.TrangThai)
-                        || string.Equals(d.TrangThai.Trim(), "Đang bán", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        if (dishList is { Count: > 0 })
+        _ = Dispatcher.InvokeAsync(async () =>
         {
-            foreach (var d in dishList)
-            {
-                _availableDishes.Add(new MenuItemModel
-                {
-                    MonID = d.MonID,
-                    DanhMucID = d.DanhMucID,
-                    MaMon = d.MaMon,
-                    TenMon = d.TenMon,
-                    DanhMuc = string.IsNullOrWhiteSpace(d.TenDanhMuc) ? "Món chính" : d.TenDanhMuc,
-                    DonGia = d.DonGia,
-                    DonViTinh = d.DonViTinh,
-                    Icon = ResolveIcon(d.TenDanhMuc)
-                });
-            }
+            if (IsLoaded && !_closed)
+                await RefreshDishesAsync();
+        });
+    }
+
+    private async Task<bool> RefreshDishesAsync()
+    {
+        int version = ++_catalogLoadVersion;
+        _catalogReady = false;
+        ShowCatalogStatus("Đang tải thực đơn…");
+        UpdateSummary();
+
+        var result = await _loadDishes();
+        if (_closed || version != _catalogLoadVersion) return false;
+
+        if (!result.IsSuccess)
+        {
+            ShowCatalogStatus(result.Message ?? "Không thể tải thực đơn.", canRetry: true);
+            return false;
         }
-        else
+
+        _dishes.Clear();
+        foreach (var dish in result.Dishes)
         {
-            _availableDishes.AddRange([
-                new() { MonID = 1, MaMon = "M001", TenMon = "Lẩu Thái Hải Sản Thập Cẩm", DanhMuc = "Lẩu & Nướng", DonGia = 350000, Icon = "🍲" },
-                new() { MonID = 2, MaMon = "M002", TenMon = "Lẩu Bò Nhúng Giấm", DanhMuc = "Lẩu & Nướng", DonGia = 320000, Icon = "🍲" },
-                new() { MonID = 3, MaMon = "M003", TenMon = "Bò Nướng Tảng Sốt Tiêu", DanhMuc = "Món chính", DonGia = 189000, Icon = "🥩" },
-                new() { MonID = 4, MaMon = "M004", TenMon = "Sườn Heo Nướng BBQ", DanhMuc = "Món chính", DonGia = 175000, Icon = "🍖" },
-                new() { MonID = 5, MaMon = "M005", TenMon = "Gà Hấp Lá Chanh", DanhMuc = "Món chính", DonGia = 160000, Icon = "🍗" },
-                new() { MonID = 6, MaMon = "M006", TenMon = "Mực Chiên Bơ Tỏi", DanhMuc = "Món chính", DonGia = 145000, Icon = "🦑" },
-                new() { MonID = 7, MaMon = "M007", TenMon = "Tôm Sú Hấp Bia", DanhMuc = "Món chính", DonGia = 195000, Icon = "🦐" },
-                new() { MonID = 8, MaMon = "M011", TenMon = "Bia Tiger Crystal (Lon)", DanhMuc = "Đồ uống", DonGia = 28000, Icon = "🍺" },
-                new() { MonID = 9, MaMon = "M012", TenMon = "Bia Heineken Silver (Lon)", DanhMuc = "Đồ uống", DonGia = 32000, Icon = "🍺" },
-                new() { MonID = 10, MaMon = "M013", TenMon = "Nước Ngọt Coca Cola", DanhMuc = "Đồ uống", DonGia = 18000, Icon = "🥤" },
-                new() { MonID = 11, MaMon = "M014", TenMon = "Nước Suối Lavie", DanhMuc = "Đồ uống", DonGia = 12000, Icon = "💧" },
-            ]);
+            bool isAvailable = DishDATA.IsAvailableForOrdering(dish.TrangThai);
+            if (!isAvailable && !string.Equals(dish.TrangThai?.Trim(), "Hết món", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            _dishes[dish.MonID] = new MenuItemModel
+            {
+                MonID = dish.MonID,
+                MaMon = dish.MaMon,
+                TenMon = dish.TenMon,
+                DanhMuc = string.IsNullOrWhiteSpace(dish.TenDanhMuc) ? "Món chính" : dish.TenDanhMuc,
+                DonGia = dish.DonGia,
+                DonViTinh = dish.DonViTinh,
+                ConMon = isAvailable,
+                Icon = ResolveIcon(dish.TenDanhMuc)
+            };
         }
 
         var categories = new List<string> { "Tất cả" };
-        categories.AddRange(_availableDishes
-            .Select(d => d.DanhMuc)
-            .Where(c => !string.IsNullOrWhiteSpace(c))
+        categories.AddRange(_dishes.Values
+            .Select(dish => dish.DanhMuc)
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(c => c));
+            .OrderBy(category => category));
+        if (!categories.Contains(_currentCategory, StringComparer.OrdinalIgnoreCase))
+            _currentCategory = "Tất cả";
         LstCategories.ItemsSource = categories;
+
+        _catalogReady = true;
+        ShowCatalogStatus(_dishes.Count == 0 ? "Thực đơn chưa có món." : null);
+        ApplyFilter();
+        UpdateSummary();
+        return true;
     }
+
+    private void ShowCatalogStatus(string? message, bool canRetry = false)
+    {
+        TxtCatalogStatus.Text = message;
+        CatalogStatus.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+        BtnRetryCatalog.Visibility = canRetry ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private bool CanOrder(int monId) =>
+        _catalogReady && _dishes.TryGetValue(monId, out var dish) && dish.ConMon;
+
+    private async void RetryCatalog_Click(object sender, RoutedEventArgs e) => await RefreshDishesAsync();
 
     private static string ResolveIcon(string? category)
     {
@@ -91,7 +119,7 @@ public partial class OrderModal : Window
 
     private void ApplyFilter()
     {
-        var q = _availableDishes.AsEnumerable();
+        var q = _dishes.Values.AsEnumerable();
         if (_currentCategory != "Tất cả")
             q = q.Where(x => string.Equals(x.DanhMuc, _currentCategory, StringComparison.OrdinalIgnoreCase));
 
@@ -116,15 +144,14 @@ public partial class OrderModal : Window
 
     private void SearchDish_TextChanged(object sender, TextChangedEventArgs e)
     {
-        ApplyFilter();
+        if (IsLoaded) ApplyFilter();
     }
 
     private void PickDish_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is MenuItemModel dish)
+        if (!_isConfirming && sender is Button { Tag: MenuItemModel dish } && CanOrder(dish.MonID))
         {
-            var existing = SelectedItems.FirstOrDefault(x =>
-                (dish.MonID > 0 && x.MonID == dish.MonID) || x.MaMon == dish.MaMon);
+            var existing = SelectedItems.FirstOrDefault(x => x.MonID == dish.MonID);
             if (existing != null)
             {
                 existing.SoLuong++;
@@ -146,7 +173,7 @@ public partial class OrderModal : Window
 
     private void IncreaseQty_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is OrderDetailItem item)
+        if (!_isConfirming && sender is Button { Tag: OrderDetailItem item } && CanOrder(item.MonID))
         {
             item.SoLuong++;
             UpdateSummary();
@@ -179,6 +206,13 @@ public partial class OrderModal : Window
 
     private void UpdateSummary()
     {
+        foreach (var item in SelectedItems)
+            item.CanIncreaseQuantity = !_isConfirming && CanOrder(item.MonID);
+
+        bool hasUnavailableSelection = _catalogReady && SelectedItems.Any(item => !CanOrder(item.MonID));
+        TxtOrderStatus.Visibility = hasUnavailableSelection ? Visibility.Visible : Visibility.Collapsed;
+        LstDishes.IsEnabled = _catalogReady && !_isConfirming;
+        BtnConfirm.IsEnabled = _catalogReady && !_isConfirming && SelectedItems.Count > 0 && !hasUnavailableSelection;
         var totalQty = SelectedItems.Sum(x => x.SoLuong);
         var totalMoney = SelectedItems.Sum(x => x.ThanhTien);
         TxtTotalItems.Text = $"{totalQty} món";
@@ -192,25 +226,29 @@ public partial class OrderModal : Window
         Close();
     }
 
-    private void Confirm_Click(object sender, RoutedEventArgs e)
+    private async void Confirm_Click(object sender, RoutedEventArgs e)
     {
-        if (SelectedItems.Count == 0)
-        {
-            MessageBox.Show("Vui lòng chọn ít nhất 1 món ăn.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
+        if (_isConfirming || !_catalogReady || SelectedItems.Count == 0) return;
 
-        var note = TxtOrderNotes.Text?.Trim() ?? string.Empty;
-        if (!string.IsNullOrEmpty(note))
+        _isConfirming = true;
+        try
         {
+            if (!await RefreshDishesAsync() || SelectedItems.Count == 0 ||
+                SelectedItems.Any(item => !CanOrder(item.MonID))) return;
+
+            var note = TxtOrderNotes.Text.Trim();
             foreach (var item in SelectedItems)
             {
                 if (string.IsNullOrWhiteSpace(item.GhiChu))
                     item.GhiChu = note;
             }
-        }
 
-        DialogResult = true;
-        Close();
+            DialogResult = true;
+        }
+        finally
+        {
+            _isConfirming = false;
+            if (!_closed) UpdateSummary();
+        }
     }
 }

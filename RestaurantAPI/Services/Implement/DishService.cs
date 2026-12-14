@@ -1,12 +1,13 @@
 using ErrorOr;
 using RestaurantAPI.DAO.Interface;
 using RestaurantAPI.Services.Interface;
+using RestaurantAPI.Services.Interface.IHubs;
 using RestaurantShared.DTOs;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantAPI.Services.Implement
 {
-    public class DishService(IDishRepository dishRepo) : IDishService
+    public class DishService(IDishRepository dishRepo, IDishNotifier dishNotifier) : IDishService
     {
         public async Task<IEnumerable<DishDATA>> GetAllDishesAsync()
         {
@@ -123,6 +124,7 @@ namespace RestaurantAPI.Services.Implement
             if (updated is null)
                 return Error.Failure("Dish.UpdateFail", "Không thể cập nhật thông tin món ăn!");
 
+            await dishNotifier.NotifyDishCatalogChangedAsync();
             return updated;
         }
 

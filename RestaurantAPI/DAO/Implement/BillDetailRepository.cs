@@ -15,6 +15,7 @@ namespace RestaurantAPI.DAO.Implement
                     ct.MonID,
                     m.MaMon,
                     m.TenMon,
+                    m.TrangThai AS TrangThaiMon,
                     ISNULL(m.DonViTinh, N'') AS DonViTinh,
                     ct.SoLuong,
                     ct.DonGia,

@@ -38,6 +38,12 @@ public class ApiService : IApiService
         remove => _signalR.BillOrderUpdated -= value;
     }
 
+    public event Action? DishCatalogChanged
+    {
+        add => _signalR.DishCatalogChanged += value;
+        remove => _signalR.DishCatalogChanged -= value;
+    }
+
     public event Action<NewAccountNotification>? NewAccountCreated
     {
         add => _signalR.NewAccountCreated += value;
@@ -272,19 +278,28 @@ public class ApiService : IApiService
         }
     }
 
-    public async Task<IEnumerable<DishDATA>> GetDishesAsync()
+    public async Task<DishCatalogResult> GetDishesAsync()
     {
+        if (Token == OfflineToken)
+            return new(false, "Đang ở chế độ ngoại tuyến. Không thể tải thực đơn từ máy chủ.", []);
+
         try
         {
-            var res = await _http.GetAsync("api/dish");
-            var dishes = await HandleResponse<List<DishDATA>>(res);
+            using var request = new HttpRequestMessage(HttpMethod.Get, "api/dish");
+            request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+            using var res = await _http.SendAsync(request);
             IsServerConnected = true;
-            return dishes;
+            var dishes = await HandleResponse<List<DishDATA>>(res);
+            return new(true, null, dishes);
         }
-        catch
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             IsServerConnected = false;
-            return [];
+            return new(false, "Không thể kết nối máy chủ để tải thực đơn. Vui lòng thử lại.", []);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JsonException)
+        {
+            return new(false, $"Không thể tải thực đơn. {ex.Message}", []);
         }
     }
 

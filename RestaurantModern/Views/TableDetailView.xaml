@@ -111,6 +111,7 @@
                                                         CommandParameter="{Binding}"/>
                                                 <TextBlock Text="{Binding SoLuong}" FontWeight="Bold" FontSize="14" Width="36" TextAlignment="Center" VerticalAlignment="Center"/>
                                                 <Button Content="+" Width="26" Height="26" Padding="0" Style="{StaticResource SecondaryButton}"
+                                                        IsEnabled="{Binding CanIncreaseQuantity}"
                                                         Command="{Binding DataContext.IncreaseDishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}"/>
                                             </StackPanel>
