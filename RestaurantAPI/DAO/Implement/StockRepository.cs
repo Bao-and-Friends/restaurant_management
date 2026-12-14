@@ -71,7 +71,7 @@ namespace RestaurantAPI.DAO.Implement
                 VALUES (@TempCode, @NhanVienID, GETDATE(), @TongTien, @GhiChu);
 
                 DECLARE @PhieuId int = CAST(SCOPE_IDENTITY() AS int);
-                DECLARE @MaPhieu varchar(20) = 'PN' + RIGHT('0000' + CAST(@PhieuId AS varchar(16)), 4);
+                DECLARE @MaPhieu varchar(20) = 'PN' + FORMAT(@PhieuId, '0000', 'en-US');
                 UPDATE PHIEUNHAP_KHO SET MaPhieu = @MaPhieu WHERE PhieuNhapID = @PhieuId;
 
                 INSERT INTO CHITIET_NHAPKHO (PhieuNhapID, NguyenLieuID, SoLuong, DonGiaNhap)

@@ -6,7 +6,7 @@ namespace RestaurantAPI.DAO.Interface
     {
         Task<IEnumerable<BillDATA>> GetAllBillAsync();
         Task<BillDATA?> GetActiveBillByTableIdAsync(int banId);
-        Task<BillDATA?> GetBillByIdAsync(int hoaDonId);
+        Task<BillDATA?> GetBillByIdAsync(int hoaDonId, bool lockForUpdate = false);
         Task<int> CreateEmptyBillAsync(int banId, int nhanVienId, string? ghiChu);
         Task CancelBillAsync(int hoaDonId, string? ghiChu);
         Task RecalculateBillTotalsAsync(int hoaDonId);

@@ -1,2 +1,4 @@
-# Nhau_managenment
-Đồ án môn học lập trình mạng căn bản
+# Nhau_management
+
+Ứng dụng quản lý nhà hàng gồm WPF (`RestaurantModern`), ASP.NET Core Web API
+(`RestaurantAPI`) và thư viện model/DTO dùng chung (`RestaurantShared`).

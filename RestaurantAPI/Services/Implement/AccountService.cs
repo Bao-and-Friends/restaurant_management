@@ -1,4 +1,6 @@
 using ErrorOr;
+using Microsoft.Data.SqlClient;
+using System.Text;
 using RestaurantAPI.DAO.Interface;
 using RestaurantAPI.Services.Interface;
 using RestaurantAPI.Services.Interface.IHubs;
@@ -52,6 +54,14 @@ namespace RestaurantAPI.Services.Implement
 
                 if (string.IsNullOrWhiteSpace(item.HoTen))
                     return Error.Validation("Account.EmptyHoTen", $"Nhân viên '{item.Username.Trim()}': Họ tên không được để trống!");
+
+                if (Encoding.UTF8.GetByteCount(item.Password) > 72)
+                    return Error.Validation("Account.InvalidPassword", $"Nhân viên thứ {stt}: Mật khẩu BCrypt tối đa 72 byte UTF-8.");
+
+                if (item.Username.Trim().Length > 50 || item.HoTen.Trim().Length > 100
+                    || item.Email?.Trim().Length > 255 || item.SoDienThoai?.Trim().Length > 15
+                    || item.DiaChi?.Trim().Length > 200)
+                    return Error.Validation("Account.FieldTooLong", $"Nhân viên thứ {stt}: Tên đăng nhập, họ tên, email, điện thoại và địa chỉ lần lượt tối đa 50, 100, 255, 15 và 200 ký tự.");
 
                 var vaiTro = item.VaiTro?.Trim() ?? string.Empty;
                 if (!ValidRoles.Contains(vaiTro))
@@ -113,20 +123,23 @@ namespace RestaurantAPI.Services.Implement
                     string username = item.Username.Trim();
 
                     var (nvId, maNV) = await StaffRepo.InsertAsync(hoTen, gioiTinh, vaiTro, item.NgaySinh, sdt, diaChi);
-                    await AccRepo.InsertAccountAsync(nvId, username, passwordHash, email);
+                    if (!await AccRepo.InsertAccountAsync(nvId, username, passwordHash, email))
+                        return Error.Failure("Account.RegisterFailed", "Không thể lưu tài khoản cho nhân viên mới.");
 
                     createdStaffs.Add(new StaffDATA
                     {
                         NhanVienID = nvId,
                         MaNV = maNV,
                         HoTen = hoTen,
-                        NgaySinh = item.NgaySinh ?? DateTimeOffset.MinValue,
+                        NgaySinh = item.NgaySinh is { } ngaySinh
+                            ? new DateTimeOffset(ngaySinh.Date, TimeSpan.Zero)
+                            : DateTimeOffset.MinValue,
                         GioiTinh = gioiTinh,
                         SoDienThoai = sdt ?? string.Empty,
                         DiaChi = diaChi ?? string.Empty,
                         VaiTro = vaiTro,
                         Email = email,
-                        TrangThai = "Hoạt động"
+                        TrangThai = "Đang làm"
                     });
 
                     notifications.Add(new NewAccountNotification(maNV, username, hoTen, vaiTro, sdt, email));
@@ -134,10 +147,20 @@ namespace RestaurantAPI.Services.Implement
 
                 await uow.CommitAsync();
             }
+            catch (SqlException ex) when (ex.Number is 2601 or 2627 &&
+                (ex.Message.Contains("UQ_TAIKHOAN_TENDANGNHAP", StringComparison.OrdinalIgnoreCase)
+                    || ex.Message.Contains("UQ_TAIKHOAN_EMAIL", StringComparison.OrdinalIgnoreCase)
+                    || ex.Message.Contains("UQ_NHANVIEN_SODIENTHOAI", StringComparison.OrdinalIgnoreCase)))
+            {
+                return Error.Conflict("Account.DuplicateStaffAccount", "Tên đăng nhập, email hoặc số điện thoại vừa được sử dụng.");
+            }
             catch (Exception ex)
             {
-                await uow.RollbackAsync();
                 return Error.Failure("Account.RegisterFailed", $"Lỗi khi lưu dữ liệu nhân viên: {ex.Message}");
+            }
+            finally
+            {
+                await uow.RollbackAsync();
             }
 
             // 4. Gửi thông báo realtime qua SignalR tới nhóm Quản lý (sau khi transaction đã commit)

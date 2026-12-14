@@ -8,6 +8,7 @@ namespace RestaurantAPI.DAO.Interface
         Task<IEnumerable<TableDATA>> GetAllTablesAsync();
         Task<TableDATA?> GetTableByIdAsync(int banId);
         Task UpdateTableStatusAsync(int banId, string trangThai);
+        Task<bool> TryUpdateTableStatusAsync(int banId, string expectedStatus, string newStatus);
         Task<(List<string> ExistingTenBans, List<string> ExistingMaBans)> GetExistingConflictsAsync(
             IReadOnlyList<string> tenBans,
             IReadOnlyList<string> maBans);

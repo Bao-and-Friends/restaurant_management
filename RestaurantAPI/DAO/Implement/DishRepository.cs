@@ -16,10 +16,10 @@ namespace RestaurantAPI.DAO.Implement
                     m.MaMon, 
                     m.TenMon, 
                     m.DonGia, 
-                    m.DonViTinh, 
+                    ISNULL(m.DonViTinh, N'') AS DonViTinh,
                     m.DanhMucID,
                     d.TenDanhMuc, 
-                    m.MoTa,
+                    ISNULL(m.MoTa, N'') AS MoTa,
                     m.TrangThai
                 FROM MONAN m
                 JOIN DANHMUCMON d ON m.DanhMucID = d.DanhMucID";
@@ -121,10 +121,10 @@ namespace RestaurantAPI.DAO.Implement
                     m.MaMon,
                     m.TenMon,
                     m.DonGia,
-                    m.DonViTinh,
+                    ISNULL(m.DonViTinh, N'') AS DonViTinh,
                     m.DanhMucID,
                     d.TenDanhMuc,
-                    m.MoTa,
+                    ISNULL(m.MoTa, N'') AS MoTa,
                     m.TrangThai
                 FROM MONAN m
                 JOIN DANHMUCMON d ON m.DanhMucID = d.DanhMucID

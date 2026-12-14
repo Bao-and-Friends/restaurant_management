@@ -50,6 +50,9 @@ namespace RestaurantAPI.Services.Implement
                 if (item.DanhMucID <= 0)
                     return Error.Validation("Dish.InvalidCategory", $"Món '{item.TenMon.Trim()}': Vui lòng chọn danh mục hợp lệ!");
 
+                if (!string.IsNullOrWhiteSpace(item.TrangThai) && !IsDishStatus(item.TrangThai.Trim()))
+                    return Error.Validation("Dish.InvalidStatus", "Trạng thái món phải là 'Đang bán', 'Hết món' hoặc 'Ngừng bán'!");
+
                 danhMucIds.Add(item.DanhMucID);
 
                 var ten = item.TenMon.Trim();
@@ -111,9 +114,7 @@ namespace RestaurantAPI.Services.Implement
                 return Error.Conflict("Dish.DuplicateName", $"Tên món '{request.TenMon.Trim()}' đã tồn tại!");
 
             string? status = string.IsNullOrWhiteSpace(request.TrangThai) ? existing.TrangThai : request.TrangThai.Trim();
-            if (!string.Equals(status, "Đang bán", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(status, "Hết món", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(status, "Ngừng bán", StringComparison.OrdinalIgnoreCase))
+            if (!IsDishStatus(status))
             {
                 return Error.Validation("Dish.InvalidStatus", "Trạng thái món phải là 'Đang bán', 'Hết món' hoặc 'Ngừng bán'!");
             }
@@ -124,5 +125,10 @@ namespace RestaurantAPI.Services.Implement
 
             return updated;
         }
+
+        private static bool IsDishStatus(string? status) =>
+            string.Equals(status, "Đang bán", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(status, "Hết món", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(status, "Ngừng bán", StringComparison.OrdinalIgnoreCase);
     }
 }

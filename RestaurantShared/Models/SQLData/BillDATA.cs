@@ -7,14 +7,17 @@ namespace RestaurantShared.Models.SQLData
         public BillDATA() { }
         public int HoaDonID { get; set; }
         public string MaHoaDon { get; set; } = string.Empty;
+        // Bill API trả 0 cho hóa đơn mang về có BanID NULL trong SQL.
         public int BanID { get; set; }
+        public string LoaiDon { get; set; } = "Tại bàn";
+        public int? KhachHangID { get; set; }
         public string? MaBan { get; set; }
         public string? TenBan { get; set; }
         public int? NhanVienID { get; set; }
         public string? TenNhanVien { get; set; }
         public int? KhuyenMaiID { get; set; }
         public string? TenKM { get; set; }
-        public DateTime ThoiGianVao { get; set; } = DateTime.Now;
+        public DateTime ThoiGianVao { get; set; }
         public DateTime? ThoiGianRa { get; set; }
         public decimal TongTienHang { get; set; }
         public decimal PhuThu { get; set; }

@@ -16,11 +16,11 @@ namespace RestaurantAPI.DAO.Implement
                     NV.HoTen, 
                     NV.GioiTinh, 
                     NV.VaiTro, 
-                    NV.NgaySinh, 
+                    CAST(NV.NgaySinh AS datetimeoffset) AS NgaySinh,
                     NV.SoDienThoai, 
                     NV.DiaChi,
                     TK.Email,
-                    TK.TrangThai
+                    NV.TrangThai
                 FROM NHANVIEN NV
                 LEFT JOIN TAIKHOAN TK ON TK.NhanVienID = NV.NhanVienID";
             return await session.Connect.QueryAsync<StaffDATA>(query, transaction: session.Transaction);
@@ -35,7 +35,7 @@ namespace RestaurantAPI.DAO.Implement
                     NV.HoTen, 
                     NV.GioiTinh, 
                     NV.VaiTro, 
-                    NV.NgaySinh, 
+                    CAST(NV.NgaySinh AS datetimeoffset) AS NgaySinh,
                     NV.SoDienThoai, 
                     NV.DiaChi,
                     TK.Email,
@@ -55,7 +55,7 @@ namespace RestaurantAPI.DAO.Implement
                     NV.HoTen, 
                     NV.GioiTinh, 
                     NV.VaiTro, 
-                    NV.NgaySinh, 
+                    CAST(NV.NgaySinh AS datetimeoffset) AS NgaySinh,
                     NV.SoDienThoai, 
                     NV.DiaChi,
                     TK.Email,
@@ -121,9 +121,9 @@ namespace RestaurantAPI.DAO.Implement
             var param = new
             {
                 HoTen = hoTen.Trim(),
-                GioiTinh = gioiTinh?.Trim(),
+                GioiTinh = string.IsNullOrWhiteSpace(gioiTinh) ? null : gioiTinh.Trim(),
                 VaiTro = vaiTro?.Trim(),
-                NgaySinh = ngaySinh?.DateTime, 
+                NgaySinh = ngaySinh?.Date,
                 SoDienThoai = sdt?.Trim(),
                 DiaChi = diaChi?.Trim()
             };
