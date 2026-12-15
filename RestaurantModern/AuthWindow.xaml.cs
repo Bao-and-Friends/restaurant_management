@@ -60,36 +60,20 @@ public partial class AuthWindow : Window
         });
     }
 
-    private void LoginButton_Click(object sender, RoutedEventArgs e)
-    {
-        _vm.Password = TxtPassword.Password;
-        _vm.LoginCommand.Execute(null);
-    }
-
     private void GoForgot_Click(object sender, RoutedEventArgs e)
     {
+        if (_vm.IsLoading) return;
+
         _vm.CurrentStep = "Forgot";
         _vm.ErrorMessage = string.Empty;
     }
 
     private void GoLogin_Click(object sender, RoutedEventArgs e)
     {
+        if (_vm.IsLoading) return;
+
         _vm.CurrentStep = "Login";
         _vm.ErrorMessage = string.Empty;
     }
 
-    private void SendOtp_Click(object sender, RoutedEventArgs e)
-    {
-        _vm.SendOtpCommand.Execute(null);
-    }
-
-    private void VerifyOtp_Click(object sender, RoutedEventArgs e)
-    {
-        _vm.VerifyOtpCommand.Execute(null);
-    }
-
-    private void ResetPassword_Click(object sender, RoutedEventArgs e)
-    {
-        _vm.ResetPasswordCommand.Execute(null);
-    }
 }

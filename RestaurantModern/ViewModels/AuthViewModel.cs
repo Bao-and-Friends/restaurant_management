@@ -103,16 +103,18 @@ public class AuthViewModel : ViewModelBase
     public string AlertForeground => IsSuccessMessage ? "#15803D" : "#B91C1C";
     public string AlertIcon => IsSuccessMessage ? "✓" : "⚠";
 
+    public bool CanEditForm => !IsLoading;
+
     public bool IsLoading
     {
         get => _isLoading;
         set
         {
-            if (SetProperty(ref _isLoading, value))
+            if (SetBusy(ref _isLoading, value))
             {
+                OnPropertyChanged(nameof(CanEditForm));
                 OnPropertyChanged(nameof(CanResendOtp));
                 OnPropertyChanged(nameof(ResendOtpColor));
-                ResendOtpCommand?.RaiseCanExecuteChanged();
             }
         }
     }
@@ -164,7 +166,7 @@ public class AuthViewModel : ViewModelBase
             }
         });
 
-        LoginCommand = new AsyncRelayCommand(async () =>
+        LoginCommand = new AsyncRelayCommand(async _ =>
         {
             var inputError = (string.IsNullOrWhiteSpace(Username), string.IsNullOrWhiteSpace(Password)) switch
             {
@@ -196,16 +198,21 @@ public class AuthViewModel : ViewModelBase
                     ErrorMessage = res.Message ?? "Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản hoặc mật khẩu.";
                 }
             }
+            catch (Exception ex)
+            {
+                IsSuccessMessage = false;
+                ErrorMessage = GetRequestError(ex);
+            }
             finally
             {
                 IsLoading = false;
             }
-        });
+        }, _ => !IsLoading && CurrentStep == "Login");
 
-        SendOtpCommand = new AsyncRelayCommand(() => SendOtpCoreAsync(isResend: false));
-        ResendOtpCommand = new AsyncRelayCommand(_ => SendOtpCoreAsync(isResend: true), _ => CanResendOtp);
+        SendOtpCommand = new AsyncRelayCommand(_ => SendOtpCoreAsync(isResend: false), _ => !IsLoading && CurrentStep == "Forgot");
+        ResendOtpCommand = new AsyncRelayCommand(_ => SendOtpCoreAsync(isResend: true), _ => CurrentStep == "Otp" && CanResendOtp);
 
-        VerifyOtpCommand = new AsyncRelayCommand(async () =>
+        VerifyOtpCommand = new AsyncRelayCommand(async _ =>
         {
             if (string.IsNullOrWhiteSpace(OtpCode) || OtpCode.Trim().Length < 6)
             {
@@ -232,13 +239,18 @@ public class AuthViewModel : ViewModelBase
                     ErrorMessage = res.Message ?? "Mã OTP không hợp lệ hoặc đã hết hạn.";
                 }
             }
+            catch (Exception ex)
+            {
+                IsSuccessMessage = false;
+                ErrorMessage = GetRequestError(ex);
+            }
             finally
             {
                 IsLoading = false;
             }
-        });
+        }, _ => !IsLoading && CurrentStep == "Otp");
 
-        ResetPasswordCommand = new AsyncRelayCommand(async () =>
+        ResetPasswordCommand = new AsyncRelayCommand(async _ =>
         {
             if (string.IsNullOrWhiteSpace(NewPassword))
             {
@@ -279,15 +291,22 @@ public class AuthViewModel : ViewModelBase
                     ErrorMessage = res.Message ?? "Đổi mật khẩu thất bại. Vui lòng thử lại.";
                 }
             }
+            catch (Exception ex)
+            {
+                IsSuccessMessage = false;
+                ErrorMessage = GetRequestError(ex);
+            }
             finally
             {
                 IsLoading = false;
             }
-        });
+        }, _ => !IsLoading && CurrentStep == "Reset");
     }
 
     private async Task SendOtpCoreAsync(bool isResend)
     {
+        if (IsLoading || (isResend && !CanResendOtp)) return;
+
         if (string.IsNullOrWhiteSpace(Username))
         {
             IsSuccessMessage = false;
@@ -315,6 +334,11 @@ public class AuthViewModel : ViewModelBase
                 IsSuccessMessage = false;
                 ErrorMessage = res.Message ?? "Không thể gửi mã OTP. Vui lòng kiểm tra lại tài khoản.";
             }
+        }
+        catch (Exception ex)
+        {
+            IsSuccessMessage = false;
+            ErrorMessage = GetRequestError(ex);
         }
         finally
         {

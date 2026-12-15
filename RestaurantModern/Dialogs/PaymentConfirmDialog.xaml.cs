@@ -1,13 +1,26 @@
 using System.Windows;
 using RestaurantModern.Models;
+using RestaurantModern.ViewModels.Common;
 
 namespace RestaurantModern.Dialogs;
 
 public partial class PaymentConfirmDialog : Window
 {
-    public PaymentConfirmDialog(InvoiceItemModel invoice, string method, decimal cash, decimal change, bool isDemoOffline = false)
+    public AsyncRelayCommand ConfirmCommand { get; }
+
+    public PaymentConfirmDialog(InvoiceItemModel invoice, string method, decimal cash, decimal change, bool isDemoOffline,
+                                Func<Task> savePayment)
     {
         InitializeComponent();
+        bool confirmed = false;
+        ConfirmCommand = new AsyncRelayCommand(async () =>
+        {
+            await savePayment();
+            confirmed = true;
+            DialogResult = true;
+        });
+        DataContext = this;
+        Closing += (_, args) => args.Cancel = ConfirmCommand.IsExecuting && !confirmed;
         InvoiceText.Text = $"{invoice.MaHD} • {invoice.TenBan}";
         MethodText.Text = $"Phương thức: {method}";
         AmountText.Text = $"{invoice.TongTien:N0} đ";
@@ -17,6 +30,4 @@ public partial class PaymentConfirmDialog : Window
         if (isDemoOffline)
             NoteText.Text = "Đang ở chế độ ngoại tuyến; thao tác chưa đồng bộ lên máy chủ.";
     }
-
-    private void Confirm_Click(object sender, RoutedEventArgs e) => DialogResult = true;
 }

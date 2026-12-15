@@ -19,7 +19,7 @@ public class InvoiceViewModel : ViewModelBase
     public bool IsLoading
     {
         get => _isLoading;
-        set => SetProperty(ref _isLoading, value);
+        set => SetBusy(ref _isLoading, value);
     }
 
     public ObservableCollection<InvoiceItemModel> FilteredInvoices { get; } = [];
@@ -43,9 +43,9 @@ public class InvoiceViewModel : ViewModelBase
     }
 
     public RelayCommand FilterCommand { get; }
-    public RelayCommand RefreshCommand { get; }
+    public AsyncRelayCommand RefreshCommand { get; }
     public RelayCommand OpenTablesCommand { get; }
-    public RelayCommand ViewDetailCommand { get; }
+    public AsyncRelayCommand ViewDetailCommand { get; }
 
     public InvoiceViewModel(IApiService api, Action<string, object?> navigate)
     {
@@ -53,9 +53,9 @@ public class InvoiceViewModel : ViewModelBase
         _navigate = navigate;
 
         FilterCommand = new RelayCommand(p => { if (p is string f) SelectedFilter = f; });
-        RefreshCommand = new RelayCommand(async () => await LoadInvoicesAsync());
+        RefreshCommand = new AsyncRelayCommand(async () => await LoadInvoicesAsync(), () => !IsLoading);
         OpenTablesCommand = new RelayCommand(() => _navigate("tables", null));
-        ViewDetailCommand = new RelayCommand(async p =>
+        ViewDetailCommand = new AsyncRelayCommand(async p =>
         {
             if (p is InvoiceItemModel inv)
             {
@@ -82,13 +82,15 @@ public class InvoiceViewModel : ViewModelBase
                 if (owner != null && owner.IsVisible) dialog.Owner = owner;
                 dialog.ShowDialog();
             }
-        });
+        }, _ => !IsLoading);
 
         _ = LoadInvoicesAsync();
     }
 
     public async Task LoadInvoicesAsync()
     {
+        if (IsLoading) return;
+
         IsLoading = true;
         try
         {
@@ -123,6 +125,10 @@ public class InvoiceViewModel : ViewModelBase
             }
 
             ApplyFilters();
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(GetRequestError(ex), "Hóa đơn");
         }
         finally
         {

@@ -14,12 +14,12 @@ public class MenuViewModel : ViewModelBase
     private string _selectedCategory = "Tất cả";
     private string _searchText = string.Empty;
     private bool _isLoading;
-    private int _menuLoadVersion;
+    private bool _reloadRequested;
 
     public bool IsLoading
     {
         get => _isLoading;
-        set => SetProperty(ref _isLoading, value);
+        set => SetBusy(ref _isLoading, value);
     }
 
     public ObservableCollection<MenuItemModel> FilteredDishes { get; } = [];
@@ -39,15 +39,15 @@ public class MenuViewModel : ViewModelBase
     }
 
     public RelayCommand FilterCommand { get; }
-    public RelayCommand RefreshCommand { get; }
-    public RelayCommand ToggleAvailabilityCommand { get; }
+    public AsyncRelayCommand RefreshCommand { get; }
+    public AsyncRelayCommand ToggleAvailabilityCommand { get; }
 
     public MenuViewModel(IApiService api)
     {
         _api = api;
         FilterCommand = new RelayCommand(p => { if (p is string cat) SelectedCategory = cat; });
-        RefreshCommand = new RelayCommand(async () => await LoadMenuAsync());
-        ToggleAvailabilityCommand = new RelayCommand(async p =>
+        RefreshCommand = new AsyncRelayCommand(async () => await LoadMenuAsync(), () => !IsLoading);
+        ToggleAvailabilityCommand = new AsyncRelayCommand(async p =>
         {
             if (!IsManager || IsLoading || p is not MenuItemModel { MonID: > 0 } item) return;
 
@@ -61,7 +61,7 @@ public class MenuViewModel : ViewModelBase
 
             if (!res.IsSuccess)
                 System.Windows.MessageBox.Show(res.Message ?? "Không thể cập nhật trạng thái món.", "Lỗi", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
-        });
+        }, _ => !IsLoading);
 
         _ = LoadMenuAsync();
     }
@@ -74,6 +74,8 @@ public class MenuViewModel : ViewModelBase
 
     public async Task<InsertDishesResponse> AddDishAsync(AddDishRequest request)
     {
+        if (IsLoading) return new(false, "Đang xử lý thao tác thực đơn.");
+
         IsLoading = true;
         try
         {
@@ -90,19 +92,26 @@ public class MenuViewModel : ViewModelBase
                 }
                 else
                 {
-                    await LoadMenuAsync();
+                    await LoadMenuCoreAsync();
                 }
             }
             return res;
         }
+        catch (Exception ex)
+        {
+            return new(false, GetRequestError(ex));
+        }
         finally
         {
             IsLoading = false;
+            if (_reloadRequested) await LoadMenuAsync();
         }
     }
 
     public async Task<DishActionResponse> UpdateDishAsync(int monId, UpdateDishRequest request)
     {
+        if (IsLoading) return new(false, "Đang xử lý thao tác thực đơn.");
+
         IsLoading = true;
         try
         {
@@ -115,9 +124,33 @@ public class MenuViewModel : ViewModelBase
                     _allDishes[idx] = MapToMenuItemModel(res.Dish);
                     ApplyFilter();
                 }
-                await LoadMenuAsync();
+                await LoadMenuCoreAsync();
             }
             return res;
+        }
+        catch (Exception ex)
+        {
+            return new(false, GetRequestError(ex));
+        }
+        finally
+        {
+            IsLoading = false;
+            if (_reloadRequested) await LoadMenuAsync();
+        }
+    }
+
+    public async Task LoadMenuAsync()
+    {
+        if (IsLoading)
+        {
+            _reloadRequested = true;
+            return;
+        }
+
+        IsLoading = true;
+        try
+        {
+            await LoadMenuCoreAsync();
         }
         finally
         {
@@ -125,32 +158,32 @@ public class MenuViewModel : ViewModelBase
         }
     }
 
-    public async Task LoadMenuAsync()
+    private async Task LoadMenuCoreAsync()
     {
-        var version = ++_menuLoadVersion;
-        IsLoading = true;
-        try
+        do
         {
-            var dishesTask = _api.GetDishesAsync();
-            var categoriesTask = _api.GetDishCategoriesAsync();
-            await Task.WhenAll(dishesTask, categoriesTask);
-
-            if (version != _menuLoadVersion) return;
-
-            var categories = await categoriesTask;
-            if (categories.Any()) Categories = categories.ToList();
-            var catalog = await dishesTask;
-            if (catalog.IsSuccess)
+            _reloadRequested = false;
+            try
             {
+                var dishesTask = _api.GetDishesAsync();
+                var categoriesTask = _api.GetDishCategoriesAsync();
+                await Task.WhenAll(dishesTask, categoriesTask);
+
+                var categories = await categoriesTask;
+                if (categories.Any()) Categories = categories.ToList();
+                var catalog = await dishesTask;
+                if (!catalog.IsSuccess) return;
+
                 _allDishes.Clear();
                 _allDishes.AddRange(catalog.Dishes.Select(MapToMenuItemModel));
                 ApplyFilter();
             }
-        }
-        finally
-        {
-            if (version == _menuLoadVersion) IsLoading = false;
-        }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(GetRequestError(ex));
+                return;
+            }
+        } while (_reloadRequested);
     }
 
     private static MenuItemModel MapToMenuItemModel(DishDATA d)

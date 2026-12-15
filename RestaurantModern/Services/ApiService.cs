@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -11,6 +12,7 @@ namespace RestaurantModern.Services;
 public class ApiService : IApiService
 {
     private const string OfflineToken = "demo-offline-token";
+    private const string UnconfirmedWrite = "Chưa xác định được kết quả trên máy chủ. Hãy kiểm tra dữ liệu trước khi thao tác lại.";
     private readonly HttpClient _http;
     private readonly SignalRService _signalR;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -70,9 +72,47 @@ public class ApiService : IApiService
     private sealed class SessionGuardHandler(ApiService owner, HttpMessageHandler innerHandler)
         : DelegatingHandler(innerHandler)
     {
+        private readonly ConcurrentDictionary<string, byte> _pendingWrites = new(StringComparer.OrdinalIgnoreCase);
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (request.Method == HttpMethod.Get || request.Method == HttpMethod.Head)
+                return await SendWithSessionCheckAsync(request, path, cancellationToken);
+
+            var key = $"{request.Method} {path}";
+            if (!_pendingWrites.TryAdd(key, 0))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Conflict)
+                {
+                    Content = JsonContent.Create(new ApiResponse(false, "Thao tác này đang được máy chủ xử lý."))
+                };
+            }
+
+            try
+            {
+                var response = await SendWithSessionCheckAsync(request, path, cancellationToken);
+                try
+                {
+                    // Giữ chặn đến khi đã nhận xong nội dung phản hồi, kể cả khi đổi màn hình.
+                    await response.Content.ReadAsByteArrayAsync(cancellationToken);
+                    return response;
+                }
+                catch
+                {
+                    response.Dispose();
+                    throw;
+                }
+            }
+            finally
+            {
+                _pendingWrites.TryRemove(key, out _);
+            }
+        }
+
+        private async Task<HttpResponseMessage> SendWithSessionCheckAsync(
+            HttpRequestMessage request, string path, CancellationToken cancellationToken)
+        {
             bool isAuthEndpoint = path.Contains("/api/auth/", StringComparison.OrdinalIgnoreCase);
 
             if (!isAuthEndpoint && owner.IsSessionExpired)
@@ -633,15 +673,15 @@ public class ApiService : IApiService
         => SendBillRequestAsync(() => _http.GetAsync($"api/bill/{hoaDonId}"));
 
     public Task<BillWithDetailsResponse> AddOrderItemsAsync(int hoaDonId, List<OrderItemRequest> items)
-        => SendBillRequestAsync(() => _http.PostAsJsonAsync($"api/bill/{hoaDonId}/items", new AddOrderItemsRequest(items)));
+        => SendBillRequestAsync(() => _http.PostAsJsonAsync($"api/bill/{hoaDonId}/items", new AddOrderItemsRequest(items)), isWrite: true);
 
     public Task<BillWithDetailsResponse> UpdateOrderItemAsync(int chiTietId, UpdateOrderItemRequest request)
-        => SendBillRequestAsync(() => _http.PutAsJsonAsync($"api/bill/items/{chiTietId}", request));
+        => SendBillRequestAsync(() => _http.PutAsJsonAsync($"api/bill/items/{chiTietId}", request), isWrite: true);
 
     public Task<BillWithDetailsResponse> RemoveOrderItemAsync(int chiTietId, string? lyDo = null)
     {
         var query = string.IsNullOrWhiteSpace(lyDo) ? "" : $"?lyDo={Uri.EscapeDataString(lyDo.Trim())}";
-        return SendBillRequestAsync(() => _http.DeleteAsync($"api/bill/items/{chiTietId}{query}"));
+        return SendBillRequestAsync(() => _http.DeleteAsync($"api/bill/items/{chiTietId}{query}"), isWrite: true);
     }
 
     public async Task<CheckoutResponse> CheckoutAsync(CheckoutRequest request)
@@ -653,10 +693,12 @@ public class ApiService : IApiService
         {
             using var res = await _http.PostAsJsonAsync($"api/bill/{request.HoaDonID}/checkout", request);
             IsServerConnected = true;
+            if ((int)res.StatusCode >= 500)
+                return new CheckoutResponse(false, UnconfirmedWrite);
             if (res.IsSuccessStatusCode)
             {
                 return await res.Content.ReadFromJsonAsync<CheckoutResponse>(JsonOptions)
-                    ?? new CheckoutResponse(false, "Máy chủ trả về phản hồi rỗng.");
+                    ?? new CheckoutResponse(false, UnconfirmedWrite);
             }
 
             if (res.StatusCode == HttpStatusCode.Unauthorized)
@@ -668,11 +710,11 @@ public class ApiService : IApiService
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             IsServerConnected = false;
-            return new CheckoutResponse(false, "Không thể kết nối đến máy chủ API.");
+            return new CheckoutResponse(false, UnconfirmedWrite);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return new CheckoutResponse(false, ex.Message);
+            return new CheckoutResponse(false, UnconfirmedWrite);
         }
     }
 
@@ -791,12 +833,13 @@ public class ApiService : IApiService
         => SendTypedActionAsync(
             () => _http.PostAsJsonAsync("api/stock/import", request),
             msg => new StockActionResponse(false, msg),
-            "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được nhập kho.");
+            "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được nhập kho.",
+            checkWriteOutcome: true);
 
     private async Task<TResponse> SendTypedActionAsync<TResponse>(
         Func<Task<HttpResponseMessage>> call,
         Func<string, TResponse> onError,
-        string forbiddenMessage)
+        string forbiddenMessage, bool checkWriteOutcome = false)
     {
         if (Token == OfflineToken)
             return onError("Đang ở chế độ ngoại tuyến, không thể cập nhật lên máy chủ.");
@@ -805,10 +848,12 @@ public class ApiService : IApiService
         {
             using var res = await call();
             IsServerConnected = true;
+            if (checkWriteOutcome && (int)res.StatusCode >= 500)
+                return onError(UnconfirmedWrite);
             if (res.IsSuccessStatusCode)
             {
                 var ok = await res.Content.ReadFromJsonAsync<TResponse>(JsonOptions);
-                return ok ?? onError("Máy chủ trả về phản hồi rỗng.");
+                return ok ?? onError(checkWriteOutcome ? UnconfirmedWrite : "Máy chủ trả về phản hồi rỗng.");
             }
 
             if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -820,15 +865,15 @@ public class ApiService : IApiService
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             IsServerConnected = false;
-            return onError("Không thể kết nối đến máy chủ API.");
+            return onError(checkWriteOutcome ? UnconfirmedWrite : "Không thể kết nối đến máy chủ API.");
         }
         catch (Exception ex)
         {
-            return onError(ex.Message);
+            return onError(checkWriteOutcome ? UnconfirmedWrite : ex.Message);
         }
     }
 
-    private async Task<BillWithDetailsResponse> SendBillRequestAsync(Func<Task<HttpResponseMessage>> call)
+    private async Task<BillWithDetailsResponse> SendBillRequestAsync(Func<Task<HttpResponseMessage>> call, bool isWrite = false)
     {
         if (Token == OfflineToken)
             return new BillWithDetailsResponse(false, "Đang ở chế độ ngoại tuyến, không thể đồng bộ hóa đơn lên máy chủ.");
@@ -837,10 +882,12 @@ public class ApiService : IApiService
         {
             using var res = await call();
             IsServerConnected = true;
+            if (isWrite && (int)res.StatusCode >= 500)
+                return new BillWithDetailsResponse(false, UnconfirmedWrite);
             if (res.IsSuccessStatusCode)
             {
                 return await res.Content.ReadFromJsonAsync<BillWithDetailsResponse>(JsonOptions)
-                    ?? new BillWithDetailsResponse(false, "Máy chủ trả về phản hồi rỗng.");
+                    ?? new BillWithDetailsResponse(false, isWrite ? UnconfirmedWrite : "Máy chủ trả về phản hồi rỗng.");
             }
 
             if (res.StatusCode == HttpStatusCode.Unauthorized)
@@ -852,11 +899,11 @@ public class ApiService : IApiService
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             IsServerConnected = false;
-            return new BillWithDetailsResponse(false, "Không thể kết nối đến máy chủ API.");
+            return new BillWithDetailsResponse(false, isWrite ? UnconfirmedWrite : "Không thể kết nối đến máy chủ API.");
         }
         catch (Exception ex)
         {
-            return new BillWithDetailsResponse(false, ex.Message);
+            return new BillWithDetailsResponse(false, isWrite ? UnconfirmedWrite : ex.Message);
         }
     }
 

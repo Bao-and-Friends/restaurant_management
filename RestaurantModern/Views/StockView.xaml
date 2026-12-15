@@ -1,6 +1,7 @@
 <UserControl x:Class="RestaurantModern.Views.StockView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:RestaurantModern.Styles">
 
     <Grid>
         <Border Style="{StaticResource Card}">
@@ -12,8 +13,8 @@
 
                 <DockPanel Grid.Row="0" Margin="0,0,0,16">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Content="Làm mới" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" Height="38" Padding="12,0" Margin="0,0,8,0"/>
-                        <Button Content="+ Nhập kho nguyên liệu" Click="ImportStock_Click" Style="{StaticResource PrimaryButton}" Height="38" Padding="16,0"/>
+                        <Button ui:ButtonProgress.BusyText="Đang tải…" Content="Làm mới" Command="{Binding RefreshCommand}" Style="{StaticResource RequestSecondaryButton}" Height="38" Padding="12,0" Margin="0,0,8,0"/>
+                        <Button ui:ButtonProgress.BusyText="Đang xử lý kho…" ui:ButtonProgress.IsBusy="{Binding IsLoading}" Content="+ Nhập kho nguyên liệu" Click="ImportStock_Click" Style="{StaticResource RequestPrimaryButton}" Height="38" Padding="16,0"/>
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Text="Danh mục tồn kho nguyên vật liệu" FontSize="18" FontWeight="Bold"/>

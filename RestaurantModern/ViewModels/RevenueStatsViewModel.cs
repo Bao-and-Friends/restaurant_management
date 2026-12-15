@@ -90,21 +90,21 @@ public class RevenueStatsViewModel : ViewModelBase
     public string BestDishText { get => _bestDishText; set => SetProperty(ref _bestDishText, value); }
     public string YAxisTopLabel { get => _yAxisTopLabel; set => SetProperty(ref _yAxisTopLabel, value); }
     public string YAxisMidLabel { get => _yAxisMidLabel; set => SetProperty(ref _yAxisMidLabel, value); }
-    public bool IsLoading { get => _isLoading; set => SetProperty(ref _isLoading, value); }
+    public bool IsLoading { get => _isLoading; set => SetBusy(ref _isLoading, value); }
     public bool HasDonutData { get => _hasDonutData; set => SetProperty(ref _hasDonutData, value); }
 
     public ObservableCollection<RevenueBarItem> DailyBars { get; } = [];
     public ObservableCollection<DonutSliceModel> DonutSlices { get; } = [];
     public ObservableCollection<TopDishLegendItem> TopDishLegends { get; } = [];
 
-    public RelayCommand RefreshCommand { get; }
-    public RelayCommand SelectRangeCommand { get; }
+    public AsyncRelayCommand RefreshCommand { get; }
+    public AsyncRelayCommand SelectRangeCommand { get; }
 
     public RevenueStatsViewModel(IApiService api)
     {
         _api = api;
-        RefreshCommand = new RelayCommand(async () => await LoadStatsAsync());
-        SelectRangeCommand = new RelayCommand(async p =>
+        RefreshCommand = new AsyncRelayCommand(async () => await LoadStatsAsync(), () => !IsLoading);
+        SelectRangeCommand = new AsyncRelayCommand(async p =>
         {
             if (p is string daysStr && int.TryParse(daysStr, out int days) && days > 0)
             {
@@ -112,7 +112,7 @@ public class RevenueStatsViewModel : ViewModelBase
                 FromDate = DateTime.Today.AddDays(-(days - 1));
                 await LoadStatsAsync();
             }
-        });
+        }, _ => !IsLoading);
 
         _ = LoadStatsAsync();
     }
@@ -136,6 +136,10 @@ public class RevenueStatsViewModel : ViewModelBase
             {
                 StatusSubtitle = report.Message ?? "Không thể tải báo cáo doanh thu.";
             }
+        }
+        catch (Exception ex)
+        {
+            StatusSubtitle = GetRequestError(ex);
         }
         finally
         {

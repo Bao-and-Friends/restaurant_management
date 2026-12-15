@@ -30,7 +30,7 @@ public class StockViewModel : ViewModelBase
     public bool IsLoading
     {
         get => _isLoading;
-        set => SetProperty(ref _isLoading, value);
+        set => SetBusy(ref _isLoading, value);
     }
 
     public string DataSourceNote
@@ -39,12 +39,12 @@ public class StockViewModel : ViewModelBase
         set => SetProperty(ref _dataSourceNote, value);
     }
 
-    public RelayCommand RefreshCommand { get; }
+    public AsyncRelayCommand RefreshCommand { get; }
 
     public StockViewModel(IApiService? api = null)
     {
         _api = api;
-        RefreshCommand = new RelayCommand(async () => await LoadStockAsync());
+        RefreshCommand = new AsyncRelayCommand(async () => await LoadStockAsync(), () => !IsLoading);
         _ = LoadStockAsync();
     }
 
@@ -54,39 +54,11 @@ public class StockViewModel : ViewModelBase
         IsLoading = true;
         try
         {
-            if (_api != null)
-            {
-                var items = await _api.GetStockAsync();
-                if (_api.IsServerConnected)
-                {
-                    StockItems.Clear();
-                    foreach (var item in items)
-                    {
-                        StockItems.Add(new StockItemModel
-                        {
-                            NguyenLieuID = item.NguyenLieuID,
-                            MaNL = item.MaNL,
-                            TenNL = item.TenNL,
-                            SoLuongTon = item.SoLuongTon,
-                            DonViTinh = item.DonViTinh,
-                            DinhMucToiThieu = item.DinhMucToiThieu
-                        });
-                    }
-                    DataSourceNote = $"Đang hiển thị {StockItems.Count} nguyên liệu từ cơ sở dữ liệu.";
-                    return;
-                }
-            }
-
-            if (StockItems.Count == 0)
-            {
-                StockItems.Add(new StockItemModel { MaNL = "NL01", TenNL = "Thịt Bò Mỹ Ba Chỉ", SoLuongTon = 18.5m, DonViTinh = "kg", DinhMucToiThieu = 5.0m });
-                StockItems.Add(new StockItemModel { MaNL = "NL02", TenNL = "Mực Lá Tươi Phú Quốc", SoLuongTon = 3.2m, DonViTinh = "kg", DinhMucToiThieu = 5.0m });
-                StockItems.Add(new StockItemModel { MaNL = "NL03", TenNL = "Tôm Sú Biển Loại 1", SoLuongTon = 12.0m, DonViTinh = "kg", DinhMucToiThieu = 4.0m });
-                StockItems.Add(new StockItemModel { MaNL = "NL04", TenNL = "Bia Tiger Bạc 24 lon/thùng", SoLuongTon = 45, DonViTinh = "Thùng", DinhMucToiThieu = 10 });
-                StockItems.Add(new StockItemModel { MaNL = "NL05", TenNL = "Rau Cần, Nấm, Bắp Cay", SoLuongTon = 25.0m, DonViTinh = "kg", DinhMucToiThieu = 8.0m });
-                StockItems.Add(new StockItemModel { MaNL = "NL06", TenNL = "Nước Cốt Lẩu Thái Đậm Đà", SoLuongTon = 8.0m, DonViTinh = "Lít", DinhMucToiThieu = 10.0m });
-            }
-            DataSourceNote = "Đang hiển thị dữ liệu ngoại tuyến.";
+            await LoadStockCoreAsync();
+        }
+        catch (Exception ex)
+        {
+            DataSourceNote = GetRequestError(ex);
         }
         finally
         {
@@ -94,22 +66,79 @@ public class StockViewModel : ViewModelBase
         }
     }
 
-    public async Task<StockActionResponse> ImportStockAsync(StockReceiptRequest request)
+    private async Task LoadStockCoreAsync()
     {
-        if (_api == null) return new StockActionResponse(false, "Chưa kết nối API.");
-        var res = await _api.ImportStockAsync(request);
-        if (res.IsSuccess)
-            await LoadStockAsync();
-        return res;
+        if (_api != null)
+        {
+            var items = await _api.GetStockAsync();
+            if (_api.IsServerConnected)
+            {
+                StockItems.Clear();
+                foreach (var item in items)
+                {
+                    StockItems.Add(new StockItemModel
+                    {
+                        NguyenLieuID = item.NguyenLieuID,
+                        MaNL = item.MaNL,
+                        TenNL = item.TenNL,
+                        SoLuongTon = item.SoLuongTon,
+                        DonViTinh = item.DonViTinh,
+                        DinhMucToiThieu = item.DinhMucToiThieu
+                    });
+                }
+                DataSourceNote = $"Đang hiển thị {StockItems.Count} nguyên liệu từ cơ sở dữ liệu.";
+                return;
+            }
+        }
+
+        if (StockItems.Count == 0)
+        {
+            StockItems.Add(new StockItemModel { MaNL = "NL01", TenNL = "Thịt Bò Mỹ Ba Chỉ", SoLuongTon = 18.5m, DonViTinh = "kg", DinhMucToiThieu = 5.0m });
+            StockItems.Add(new StockItemModel { MaNL = "NL02", TenNL = "Mực Lá Tươi Phú Quốc", SoLuongTon = 3.2m, DonViTinh = "kg", DinhMucToiThieu = 5.0m });
+            StockItems.Add(new StockItemModel { MaNL = "NL03", TenNL = "Tôm Sú Biển Loại 1", SoLuongTon = 12.0m, DonViTinh = "kg", DinhMucToiThieu = 4.0m });
+            StockItems.Add(new StockItemModel { MaNL = "NL04", TenNL = "Bia Tiger Bạc 24 lon/thùng", SoLuongTon = 45, DonViTinh = "Thùng", DinhMucToiThieu = 10 });
+            StockItems.Add(new StockItemModel { MaNL = "NL05", TenNL = "Rau Cần, Nấm, Bắp Cay", SoLuongTon = 25.0m, DonViTinh = "kg", DinhMucToiThieu = 8.0m });
+            StockItems.Add(new StockItemModel { MaNL = "NL06", TenNL = "Nước Cốt Lẩu Thái Đậm Đà", SoLuongTon = 8.0m, DonViTinh = "Lít", DinhMucToiThieu = 10.0m });
+        }
+        DataSourceNote = "Đang hiển thị dữ liệu ngoại tuyến.";
     }
 
-    public async Task<StockActionResponse> AddIngredientAsync(AddIngredientRequest request)
+    public Task<StockActionResponse> ImportStockAsync(StockReceiptRequest request)
+        => SaveStockAsync(api => api.ImportStockAsync(request));
+
+    public Task<StockActionResponse> AddIngredientAsync(AddIngredientRequest request)
+        => SaveStockAsync(api => api.AddIngredientAsync(request));
+
+    private async Task<StockActionResponse> SaveStockAsync(Func<IApiService, Task<StockActionResponse>> save)
     {
-        if (_api == null) return new StockActionResponse(false, "Chưa kết nối API.");
-        var res = await _api.AddIngredientAsync(request);
-        if (res.IsSuccess)
-            await LoadStockAsync();
-        return res;
+        if (IsLoading) return new(false, "Kho đang xử lý một thao tác.");
+        if (_api is null) return new(false, "Chưa kết nối API.");
+
+        IsLoading = true;
+        try
+        {
+            var result = await save(_api);
+            if (result.IsSuccess)
+            {
+                try
+                {
+                    await LoadStockCoreAsync();
+                }
+                catch (Exception ex)
+                {
+                    DataSourceNote = $"Đã lưu. Chưa tải lại được tồn kho. {GetRequestError(ex)}";
+                }
+            }
+            return result;
+        }
+        catch (Exception)
+        {
+            return new(false, "Chưa xác định được kết quả. Hãy kiểm tra tồn kho trước khi thao tác lại.");
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 }
 

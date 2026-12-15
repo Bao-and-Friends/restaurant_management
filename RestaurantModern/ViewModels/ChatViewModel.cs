@@ -13,6 +13,7 @@ public class ChatViewModel : ViewModelBase
     private ChatContactModel? _selectedContact;
     private string _inputText = string.Empty;
     private bool _isLoading;
+    private bool _isLoadingHistory;
 
     public ObservableCollection<ChatContactModel> Contacts { get; } = [];
     public ObservableCollection<ChatMessageModel> Messages { get; } = [];
@@ -20,8 +21,19 @@ public class ChatViewModel : ViewModelBase
     public bool IsLoading
     {
         get => _isLoading;
-        set => SetProperty(ref _isLoading, value);
+        set => SetBusy(ref _isLoading, value);
     }
+
+    public bool IsLoadingHistory
+    {
+        get => _isLoadingHistory;
+        private set
+        {
+            if (SetBusy(ref _isLoadingHistory, value)) OnPropertyChanged(nameof(CanSelectContact));
+        }
+    }
+
+    public bool CanSelectContact => !IsLoadingHistory;
 
     public ChatContactModel? SelectedContact
     {
@@ -41,19 +53,21 @@ public class ChatViewModel : ViewModelBase
         set => SetProperty(ref _inputText, value);
     }
 
-    public RelayCommand SendMessageCommand { get; }
+    public AsyncRelayCommand SendMessageCommand { get; }
 
     public ChatViewModel(IApiService api)
     {
         _api = api;
 
-        SendMessageCommand = new RelayCommand(async () => await SendCurrentMessageAsync());
+        SendMessageCommand = new AsyncRelayCommand(SendCurrentMessageAsync, () => !IsLoading && !IsLoadingHistory);
 
         _ = LoadContactsAsync();
     }
 
     public async Task LoadContactsAsync()
     {
+        if (IsLoading) return;
+
         IsLoading = true;
         try
         {
@@ -83,6 +97,10 @@ public class ChatViewModel : ViewModelBase
 
             SelectedContact = Contacts.FirstOrDefault();
         }
+        catch (Exception ex)
+        {
+            MessageBox.Show(GetRequestError(ex), "Chat nội bộ", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
         finally
         {
             IsLoading = false;
@@ -91,53 +109,66 @@ public class ChatViewModel : ViewModelBase
 
     private async Task LoadMessagesForContactAsync(ChatContactModel contact)
     {
-        Messages.Clear();
-
-        if (contact.NhanVienID > 0 && _api.IsServerConnected)
+        IsLoadingHistory = true;
+        try
         {
-            var history = await _api.GetChatMessagesAsync(contact.NhanVienID);
-            if (!ReferenceEquals(SelectedContact, contact))
-                return;
+            Messages.Clear();
 
-            int myId = _api.CurrentStaff?.NhanVienID ?? 0;
-            foreach (var msg in history)
+            if (contact.NhanVienID > 0 && _api.IsServerConnected)
             {
-                bool isMe = msg.NguoiGuiID == myId;
-                Messages.Add(new ChatMessageModel
+                var history = await _api.GetChatMessagesAsync(contact.NhanVienID);
+                if (!ReferenceEquals(SelectedContact, contact))
+                    return;
+
+                int myId = _api.CurrentStaff?.NhanVienID ?? 0;
+                foreach (var msg in history)
                 {
-                    TinNhanID = msg.TinNhanID,
-                    NguoiGuiID = msg.NguoiGuiID,
-                    NguoiNhanID = msg.NguoiNhanID,
-                    SenderName = msg.TenNguoiGui,
-                    SenderRole = msg.VaiTroNguoiGui,
-                    Text = $"{msg.VaiTroNguoiGui}: {msg.NoiDung}",
-                    TimeText = msg.ThoiGianGui.ToString("HH:mm"),
-                    IsMe = isMe
-                });
+                    bool isMe = msg.NguoiGuiID == myId;
+                    Messages.Add(new ChatMessageModel
+                    {
+                        TinNhanID = msg.TinNhanID,
+                        NguoiGuiID = msg.NguoiGuiID,
+                        NguoiNhanID = msg.NguoiNhanID,
+                        SenderName = msg.TenNguoiGui,
+                        SenderRole = msg.VaiTroNguoiGui,
+                        Text = $"{msg.VaiTroNguoiGui}: {msg.NoiDung}",
+                        TimeText = msg.ThoiGianGui.ToString("HH:mm"),
+                        IsMe = isMe
+                    });
+                }
+
+                contact.UnreadCount = 0;
+                return;
             }
 
-            contact.UnreadCount = 0;
-            return;
+            if (!_api.IsServerConnected)
+            {
+                Messages.Add(new ChatMessageModel
+                {
+                    SenderName = contact.HoTen,
+                    SenderRole = contact.VaiTro,
+                    Text = $"{contact.VaiTro}: Bàn 02 cần kiểm tra lại món lên nhé!",
+                    TimeText = "18:24",
+                    IsMe = false
+                });
+                Messages.Add(new ChatMessageModel
+                {
+                    SenderName = "Tôi",
+                    SenderRole = _api.CurrentStaff?.VaiTro ?? "Phục vụ",
+                    Text = "Đã cập nhật đơn gọi món ở quầy rồi nhé!",
+                    TimeText = "18:26",
+                    IsMe = true
+                });
+            }
         }
-
-        if (!_api.IsServerConnected)
+        catch (Exception ex)
         {
-            Messages.Add(new ChatMessageModel
-            {
-                SenderName = contact.HoTen,
-                SenderRole = contact.VaiTro,
-                Text = $"{contact.VaiTro}: Bàn 02 cần kiểm tra lại món lên nhé!",
-                TimeText = "18:24",
-                IsMe = false
-            });
-            Messages.Add(new ChatMessageModel
-            {
-                SenderName = "Tôi",
-                SenderRole = _api.CurrentStaff?.VaiTro ?? "Phục vụ",
-                Text = "Đã cập nhật đơn gọi món ở quầy rồi nhé!",
-                TimeText = "18:26",
-                IsMe = true
-            });
+            if (ReferenceEquals(SelectedContact, contact))
+                MessageBox.Show(GetRequestError(ex), "Chat nội bộ", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (ReferenceEquals(SelectedContact, contact)) IsLoadingHistory = false;
         }
     }
 

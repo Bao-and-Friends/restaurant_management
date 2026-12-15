@@ -26,11 +26,11 @@ public class OverviewViewModel : ViewModelBase
     public string DataSourceNote { get => _dataSourceNote; private set => SetProperty(ref _dataSourceNote, value); }
     public int CleaningTables { get => _cleaningTables; set => SetProperty(ref _cleaningTables, value); }
     public decimal TodayRevenue { get => _todayRevenue; set => SetProperty(ref _todayRevenue, value); }
-    public bool IsLoading { get => _isLoading; set => SetProperty(ref _isLoading, value); }
+    public bool IsLoading { get => _isLoading; set => SetBusy(ref _isLoading, value); }
 
     public ObservableCollection<TableItem> ActiveTables { get; } = [];
 
-    public RelayCommand RefreshCommand { get; }
+    public AsyncRelayCommand RefreshCommand { get; }
     public bool CanViewFinance =>
         string.Equals(_api.CurrentStaff?.VaiTro?.Trim(), "Quản lý", StringComparison.OrdinalIgnoreCase)
         || string.Equals(_api.CurrentStaff?.VaiTro?.Trim(), "Thu ngân", StringComparison.OrdinalIgnoreCase);
@@ -52,7 +52,7 @@ public class OverviewViewModel : ViewModelBase
         _api = api;
         _navigate = navigate;
 
-        RefreshCommand = new RelayCommand(async () => await LoadDataAsync());
+        RefreshCommand = new AsyncRelayCommand(async () => await LoadDataAsync(), () => !IsLoading);
         ViewAllTablesCommand = new RelayCommand(() => _navigate("tables", null));
         SelectTableCommand = new RelayCommand(p =>
         {
@@ -117,6 +117,10 @@ public class OverviewViewModel : ViewModelBase
                     TongTienTamTinh = t.TongTienTamTinh > 0 ? t.TongTienTamTinh : (pendingBill?.TongThanhToan ?? 0)
                 });
             }
+        }
+        catch (Exception ex)
+        {
+            DataSourceNote = GetRequestError(ex);
         }
         finally
         {

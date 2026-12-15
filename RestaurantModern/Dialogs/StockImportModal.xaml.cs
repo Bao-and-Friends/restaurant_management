@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Windows;
+using RestaurantModern.Styles;
 using RestaurantModern.ViewModels;
+using RestaurantModern.ViewModels.Common;
 using RestaurantShared.DTOs;
 
 namespace RestaurantModern.Dialogs;
@@ -8,13 +10,28 @@ namespace RestaurantModern.Dialogs;
 public partial class StockImportModal : Window
 {
     private bool _isNewIngredientMode;
+    private bool _allowClose;
+    private readonly Func<StockReceiptRequest, Task<StockActionResponse>> _import;
+    private readonly Func<AddIngredientRequest, Task<StockActionResponse>> _addIngredient;
 
-    public StockReceiptRequest? ReceiptRequest { get; private set; }
-    public AddIngredientRequest? NewIngredientRequest { get; private set; }
+    public AsyncRelayCommand SaveCommand { get; }
 
-    public StockImportModal(IEnumerable<StockItemModel> existingItems)
+    public StockImportModal(IEnumerable<StockItemModel> existingItems,
+                            Func<StockReceiptRequest, Task<StockActionResponse>> import,
+                            Func<AddIngredientRequest, Task<StockActionResponse>> addIngredient)
     {
+        _import = import;
+        _addIngredient = addIngredient;
         InitializeComponent();
+        SaveCommand = new AsyncRelayCommand(SaveAsync);
+        DataContext = this;
+        ButtonProgress.SetBusyText(BtnSave, "Đang nhập kho…");
+        SaveCommand.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != nameof(AsyncRelayCommand.IsExecuting)) return;
+            BtnTabImport.IsEnabled = BtnTabNew.IsEnabled = PanelImport.IsEnabled = PanelNew.IsEnabled = !SaveCommand.IsExecuting;
+        };
+        Closing += (_, args) => args.Cancel = SaveCommand.IsExecuting && !_allowClose;
         var list = existingItems.Where(x => x.NguyenLieuID > 0).ToList();
         CmbIngredient.ItemsSource = list;
         if (list.Count > 0)
@@ -25,15 +42,20 @@ public partial class StockImportModal : Window
 
     private void TabImport_Click(object sender, RoutedEventArgs e)
     {
+        if (SaveCommand.IsExecuting) return;
         _isNewIngredientMode = false;
         BtnTabImport.Style = (Style)FindResource("PrimaryButton");
         BtnTabNew.Style = (Style)FindResource("SecondaryButton");
         PanelImport.Visibility = Visibility.Visible;
         PanelNew.Visibility = Visibility.Collapsed;
         BtnSave.Content = "Xác nhận nhập kho";
+        ButtonProgress.SetBusyText(BtnSave, "Đang nhập kho…");
     }
 
-    private void TabNew_Click(object sender, RoutedEventArgs e) => SetNewMode();
+    private void TabNew_Click(object sender, RoutedEventArgs e)
+    {
+        if (!SaveCommand.IsExecuting) SetNewMode();
+    }
 
     private void SetNewMode()
     {
@@ -43,16 +65,19 @@ public partial class StockImportModal : Window
         PanelImport.Visibility = Visibility.Collapsed;
         PanelNew.Visibility = Visibility.Visible;
         BtnSave.Content = "Lưu nguyên liệu mới";
+        ButtonProgress.SetBusyText(BtnSave, "Đang lưu…");
     }
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
+        if (SaveCommand.IsExecuting) return;
         DialogResult = false;
         Close();
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e)
+    private async Task SaveAsync()
     {
+        StockActionResponse result;
         if (!_isNewIngredientMode)
         {
             if (CmbIngredient.SelectedItem is not StockItemModel selected)
@@ -70,11 +95,12 @@ public partial class StockImportModal : Window
             decimal.TryParse(TxtUnitPrice.Text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var unitPrice);
             if (unitPrice < 0) unitPrice = 0;
 
-            ReceiptRequest = new StockReceiptRequest(
+            var request = new StockReceiptRequest(
                 selected.NguyenLieuID,
                 qty,
                 unitPrice,
                 string.IsNullOrWhiteSpace(TxtImportNote.Text) ? null : TxtImportNote.Text.Trim());
+            result = await _import(request);
         }
         else
         {
@@ -96,15 +122,21 @@ public partial class StockImportModal : Window
                 return;
             }
 
-            NewIngredientRequest = new AddIngredientRequest(
+            var request = new AddIngredientRequest(
                 TxtMaNL.Text.Trim().ToUpperInvariant(),
                 TxtTenNL.Text.Trim(),
                 TxtDonViTinh.Text.Trim(),
                 initQty,
                 minQty);
+            result = await _addIngredient(request);
         }
 
+        var success = _isNewIngredientMode ? "Thêm nguyên liệu thành công!" : "Nhập kho thành công!";
+        var failure = _isNewIngredientMode ? "Không thể thêm nguyên liệu." : "Không thể nhập kho.";
+        MessageBox.Show(this, result.Message ?? (result.IsSuccess ? success : failure),
+            result.IsSuccess ? "Thông báo" : "Lỗi lưu kho", MessageBoxButton.OK,
+            result.IsSuccess ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        _allowClose = true;
         DialogResult = true;
-        Close();
     }
 }

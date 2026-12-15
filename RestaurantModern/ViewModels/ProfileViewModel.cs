@@ -87,8 +87,14 @@ public class ProfileViewModel : ViewModelBase
     public bool IsBusy
     {
         get => _isBusy;
-        set => SetProperty(ref _isBusy, value);
+        private set
+        {
+            if (SetBusy(ref _isBusy, value)) OnPropertyChanged(nameof(CanEditProfile));
+        }
     }
+
+    public bool CanEditProfile => !IsBusy;
+    public bool CanEditPassword => !ChangePasswordCommand.IsExecuting;
 
     public AsyncRelayCommand LoadProfileCommand { get; }
     public AsyncRelayCommand SaveProfileCommand { get; }
@@ -99,9 +105,10 @@ public class ProfileViewModel : ViewModelBase
         _api = api;
         ApplyStaff(_api.CurrentStaff);
 
-        LoadProfileCommand = new AsyncRelayCommand(async () => await LoadProfileAsync());
-        SaveProfileCommand = new AsyncRelayCommand(async () => await SaveProfileAsync());
+        LoadProfileCommand = new AsyncRelayCommand(_ => LoadProfileAsync(), _ => !IsBusy);
+        SaveProfileCommand = new AsyncRelayCommand(_ => SaveProfileAsync(), _ => !IsBusy);
         ChangePasswordCommand = new AsyncRelayCommand(async () => await ChangePasswordAsync());
+        ChangePasswordCommand.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanEditPassword));
 
         _ = LoadProfileAsync();
     }
@@ -120,6 +127,8 @@ public class ProfileViewModel : ViewModelBase
 
     public async Task LoadProfileAsync()
     {
+        if (IsBusy) return;
+
         IsBusy = true;
         try
         {
@@ -129,6 +138,11 @@ public class ProfileViewModel : ViewModelBase
                 ApplyStaff(res.Staff);
             }
         }
+        catch (Exception ex)
+        {
+            IsProfileSuccess = false;
+            ProfileMessage = GetRequestError(ex);
+        }
         finally
         {
             IsBusy = false;
@@ -137,6 +151,8 @@ public class ProfileViewModel : ViewModelBase
 
     private async Task SaveProfileAsync()
     {
+        if (IsBusy) return;
+
         if (string.IsNullOrWhiteSpace(HoTen))
         {
             IsProfileSuccess = false;
@@ -163,6 +179,11 @@ public class ProfileViewModel : ViewModelBase
             {
                 ApplyStaff(res.Staff);
             }
+        }
+        catch (Exception ex)
+        {
+            IsProfileSuccess = false;
+            ProfileMessage = GetRequestError(ex);
         }
         finally
         {
@@ -193,7 +214,6 @@ public class ProfileViewModel : ViewModelBase
             return;
         }
 
-        IsBusy = true;
         Message = string.Empty;
         try
         {
@@ -207,9 +227,10 @@ public class ProfileViewModel : ViewModelBase
                 ConfirmPassword = string.Empty;
             }
         }
-        finally
+        catch (Exception ex)
         {
-            IsBusy = false;
+            IsSuccess = false;
+            Message = GetRequestError(ex);
         }
     }
 }

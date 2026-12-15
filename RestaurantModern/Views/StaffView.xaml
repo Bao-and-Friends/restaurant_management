@@ -1,6 +1,7 @@
 <UserControl x:Class="RestaurantModern.Views.StaffView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:RestaurantModern.Styles"
              Loaded="StaffView_Loaded">
 
     <UserControl.Resources>
@@ -53,8 +54,8 @@
 
         <DockPanel Grid.Row="1" Margin="0,0,0,16"
                    Visibility="{Binding ShowPageStatus, Converter={StaticResource BoolToVis}}">
-            <Button DockPanel.Dock="Right" Content="Tải lại" Command="{Binding LoadStaffCommand}"
-                    Style="{StaticResource SecondaryButton}" Height="34" Margin="12,0,0,0"
+            <Button ui:ButtonProgress.BusyText="Đang tải…" DockPanel.Dock="Right" Content="Tải lại" Command="{Binding LoadStaffCommand}"
+                    Style="{StaticResource RequestSecondaryButton}" Height="34" Margin="12,0,0,0"
                     Visibility="{Binding ShowRetry, Converter={StaticResource BoolToVis}}"/>
             <TextBlock Text="{Binding PageStatusMessage}" Style="{StaticResource StaffStatusText}"/>
         </DockPanel>
@@ -243,9 +244,9 @@
 
                     <!-- Bottom Submit Actions -->
                     <DockPanel Grid.Row="3" Margin="0,12,0,0">
-                        <Button DockPanel.Dock="Right" Content="Lưu vào Database &amp; Cấp tài khoản" 
+                        <Button ui:ButtonProgress.BusyText="Đang lưu…" DockPanel.Dock="Right" Content="Lưu vào Database &amp; Cấp tài khoản"
                                 Command="{Binding SubmitAddStaffCommand}" 
-                                Style="{StaticResource PrimaryButton}" Height="46" Padding="20,0"/>
+                                Style="{StaticResource RequestPrimaryButton}" Height="46" Padding="20,0"/>
                         <Button Content="Hủy bỏ" Command="{Binding CloseAddModalCommand}" 
                                 Style="{StaticResource SecondaryButton}" Height="46" Width="100" HorizontalAlignment="Left"/>
                     </DockPanel>

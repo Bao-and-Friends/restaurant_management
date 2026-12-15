@@ -1,6 +1,7 @@
 <Window x:Class="RestaurantModern.Dialogs.OrderModal"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:RestaurantModern.Styles"
         Title="Gọi món cho bàn"
         Width="1080" Height="720"
         WindowStartupLocation="CenterOwner"
@@ -24,7 +25,7 @@
 
             <!-- 1. Header -->
             <DockPanel Grid.Row="0">
-                <Button DockPanel.Dock="Right" Content="✕" Click="Close_Click" 
+                <Button x:Name="BtnCloseOrder" DockPanel.Dock="Right" Content="✕" Click="Close_Click"
                         Background="Transparent" BorderThickness="0" FontSize="18" FontWeight="Bold" 
                         Foreground="{StaticResource Brush.Text.Muted}" Cursor="Hand" Width="34" Height="34"/>
                 <StackPanel>
@@ -205,9 +206,10 @@
                             </DockPanel>
 
                             <DockPanel LastChildFill="True">
-                                <Button DockPanel.Dock="Left" Content="Đóng" Click="Close_Click" Style="{StaticResource SecondaryButton}" Width="90" Height="42" Margin="0,0,10,0"/>
+                                <Button x:Name="BtnCancelOrder" DockPanel.Dock="Left" Content="Đóng" Click="Close_Click" Style="{StaticResource SecondaryButton}" Width="90" Height="42" Margin="0,0,10,0"/>
                                 <Button x:Name="BtnConfirm" Content="Xác nhận thêm món" Click="Confirm_Click"
-                                        IsEnabled="False" Style="{StaticResource PrimaryButton}" Height="42"/>
+                                        ui:ButtonProgress.BusyText="Đang gọi món…" IsEnabled="False"
+                                        Style="{StaticResource RequestPrimaryButton}" Height="42"/>
                             </DockPanel>
                         </StackPanel>
                     </Grid>

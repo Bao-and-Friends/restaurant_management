@@ -9,6 +9,9 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
+            <ProgressBar Style="{StaticResource RequestProgressBar}" Panel.ZIndex="1" VerticalAlignment="Top"
+                         IsHitTestVisible="False" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+
             <!-- 1. Metric Cards Row (Khớp Figma 6:39) -->
             <UniformGrid Grid.Row="0" Columns="5" Margin="-5,0,-5,16">
                 <Border Style="{StaticResource Card}" Margin="5,0" Padding="12">

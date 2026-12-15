@@ -127,6 +127,7 @@ public class StaffViewModel : ViewModelBase
 
     public async Task LoadStaffAsync()
     {
+        if (IsBusy) return;
         IsBusy = true;
         SetStatus("Đang tải danh sách nhân viên…");
 
@@ -134,6 +135,10 @@ public class StaffViewModel : ViewModelBase
         {
             var error = await RefreshStaffAsync();
             SetStatus(error ?? string.Empty, isError: error != null, canRetry: error != null);
+        }
+        catch (Exception ex)
+        {
+            SetStatus(GetRequestError(ex), isError: true, canRetry: true);
         }
         finally
         {
@@ -143,6 +148,8 @@ public class StaffViewModel : ViewModelBase
 
     private async Task SubmitAddStaffAsync()
     {
+        if (IsBusy) return;
+
         var username = NewUsername.Trim();
         var fullName = NewFullName.Trim();
         var password = NewPassword;
@@ -211,6 +218,10 @@ public class StaffViewModel : ViewModelBase
             }
 
             SetStatus("Đã tạo nhân viên và tài khoản.");
+        }
+        catch (Exception ex)
+        {
+            SetStatus(GetRequestError(ex), isError: true, canRetry: !ShowAddModal);
         }
         finally
         {

@@ -53,8 +53,13 @@ public class TableDetailViewModel : ViewModelBase
     public bool IsLoading
     {
         get => _isLoading;
-        set => SetProperty(ref _isLoading, value);
+        set
+        {
+            if (SetBusy(ref _isLoading, value)) OnPropertyChanged(nameof(CanEditTable));
+        }
     }
+
+    public bool CanEditTable => !IsLoading;
 
     public string StatusMessage
     {
@@ -90,14 +95,14 @@ public class TableDetailViewModel : ViewModelBase
         : (Table.CheckIn.HasValue ? $"Giờ vào: {Table.CheckIn.Value:HH:mm}" : "Chưa mở hóa đơn");
 
     public RelayCommand BackCommand { get; }
-    public RelayCommand RefreshCommand { get; }
-    public RelayCommand OpenTableCommand { get; }
-    public RelayCommand CancelSessionCommand { get; }
-    public RelayCommand FinishCleaningCommand { get; }
+    public AsyncRelayCommand RefreshCommand { get; }
+    public AsyncRelayCommand OpenTableCommand { get; }
+    public AsyncRelayCommand CancelSessionCommand { get; }
+    public AsyncRelayCommand FinishCleaningCommand { get; }
     public RelayCommand PayCommand { get; }
-    public RelayCommand IncreaseDishCommand { get; }
-    public RelayCommand DecreaseDishCommand { get; }
-    public RelayCommand RemoveDishCommand { get; }
+    public AsyncRelayCommand IncreaseDishCommand { get; }
+    public AsyncRelayCommand DecreaseDishCommand { get; }
+    public AsyncRelayCommand RemoveDishCommand { get; }
 
     public TableDetailViewModel(TableItem table, IApiService api, Action<string, object?> navigate)
     {
@@ -106,33 +111,33 @@ public class TableDetailViewModel : ViewModelBase
         _table = table;
 
         BackCommand = new RelayCommand(() => _navigate("tables", null));
-        RefreshCommand = new RelayCommand(async () => await LoadSessionAsync());
-        OpenTableCommand = new RelayCommand(async () => await OpenTableAsync());
-        CancelSessionCommand = new RelayCommand(async () => await CancelSessionAsync());
-        FinishCleaningCommand = new RelayCommand(async () => await FinishCleaningAsync());
-        PayCommand = new RelayCommand(() =>
+        RefreshCommand = new AsyncRelayCommand(async () => await LoadSessionAsync(), () => !IsLoading);
+        OpenTableCommand = new AsyncRelayCommand(async () => await OpenTableAsync(), () => !IsLoading);
+        CancelSessionCommand = new AsyncRelayCommand(async () => await CancelSessionAsync(), () => !IsLoading);
+        FinishCleaningCommand = new AsyncRelayCommand(async () => await FinishCleaningAsync(), () => !IsLoading);
+        PayCommand = new RelayCommand(_ =>
         {
             if (!CanRequestPayment) return;
             _navigate("payment", Table);
-        });
+        }, _ => !IsLoading);
 
-        IncreaseDishCommand = new RelayCommand(async p =>
+        IncreaseDishCommand = new AsyncRelayCommand(async p =>
         {
             if (p is OrderDetailItem { CanIncreaseQuantity: true } item)
                 await UpdateItemQuantityAsync(item, item.SoLuong + 1);
-        });
+        }, _ => !IsLoading);
 
-        DecreaseDishCommand = new RelayCommand(async p =>
+        DecreaseDishCommand = new AsyncRelayCommand(async p =>
         {
             if (p is OrderDetailItem item)
                 await UpdateItemQuantityAsync(item, item.SoLuong - 1);
-        });
+        }, _ => !IsLoading);
 
-        RemoveDishCommand = new RelayCommand(async p =>
+        RemoveDishCommand = new AsyncRelayCommand(async p =>
         {
             if (p is OrderDetailItem item)
                 await RemoveOrderItemAsync(item);
-        });
+        }, _ => !IsLoading);
 
         OrderItems.CollectionChanged += (_, _) => NotifyStateProperties();
 
@@ -192,6 +197,11 @@ public class TableDetailViewModel : ViewModelBase
                     : "Bàn sẵn sàng — nhấn 'Mở bàn phục vụ' hoặc '+ Thêm món ngay' để bắt đầu.";
             }
         }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusMessage = GetRequestError(ex);
+        }
         finally
         {
             IsLoading = false;
@@ -200,6 +210,8 @@ public class TableDetailViewModel : ViewModelBase
 
     public async Task<bool> OpenTableAsync()
     {
+        if (IsLoading) return false;
+
         if (Table.BanID <= 0)
         {
             IsError = true;
@@ -225,6 +237,12 @@ public class TableDetailViewModel : ViewModelBase
             MessageBox.Show(StatusMessage, "Không thể mở bàn", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusMessage = GetRequestError(ex);
+            return false;
+        }
         finally
         {
             IsLoading = false;
@@ -233,6 +251,8 @@ public class TableDetailViewModel : ViewModelBase
 
     public async Task CancelSessionAsync()
     {
+        if (IsLoading) return;
+
         if (Table.BanID <= 0) return;
 
         var confirm = MessageBox.Show(
@@ -264,6 +284,11 @@ public class TableDetailViewModel : ViewModelBase
                 MessageBox.Show(StatusMessage, "Không thể hủy phiên", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusMessage = GetRequestError(ex);
+        }
         finally
         {
             IsLoading = false;
@@ -272,6 +297,8 @@ public class TableDetailViewModel : ViewModelBase
 
     public async Task FinishCleaningAsync()
     {
+        if (IsLoading) return;
+
         if (Table.BanID <= 0) return;
 
         IsLoading = true;
@@ -294,6 +321,11 @@ public class TableDetailViewModel : ViewModelBase
                 MessageBox.Show(StatusMessage, "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusMessage = GetRequestError(ex);
+        }
         finally
         {
             IsLoading = false;
@@ -302,8 +334,24 @@ public class TableDetailViewModel : ViewModelBase
 
     public async Task AddOrderItemsAsync(IEnumerable<OrderDetailItem> items)
     {
+        if (IsLoading) return;
+
         var itemList = items.ToList();
         if (itemList.Count == 0) return;
+
+        if (itemList.Any(item => item.MonID <= 0 || item.SoLuong <= 0))
+        {
+            IsError = true;
+            StatusMessage = "Danh sách có món chưa đồng bộ từ máy chủ hoặc có số lượng không hợp lệ.";
+            return;
+        }
+
+        var validRequests = itemList
+            .Select(i => new OrderItemRequest(
+                i.MonID,
+                i.SoLuong,
+                string.IsNullOrWhiteSpace(i.GhiChu) ? null : i.GhiChu.Trim()))
+            .ToList();
 
         if (CurrentBill == null && CanOpenTable)
         {
@@ -319,21 +367,6 @@ public class TableDetailViewModel : ViewModelBase
             IsError = true;
             StatusMessage = msg;
             MessageBox.Show(msg, "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
-        var validRequests = itemList
-            .Where(i => i.MonID > 0 && i.SoLuong > 0)
-            .Select(i => new OrderItemRequest(
-                i.MonID,
-                i.SoLuong,
-                string.IsNullOrWhiteSpace(i.GhiChu) ? null : i.GhiChu.Trim()))
-            .ToList();
-
-        if (validRequests.Count == 0)
-        {
-            IsError = true;
-            StatusMessage = "Danh sách món chọn chưa đồng bộ MonID từ thực đơn máy chủ.";
             return;
         }
 
@@ -354,6 +387,11 @@ public class TableDetailViewModel : ViewModelBase
                 MessageBox.Show(StatusMessage, "Lỗi gọi món", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusMessage = GetRequestError(ex);
+        }
         finally
         {
             IsLoading = false;
@@ -362,6 +400,8 @@ public class TableDetailViewModel : ViewModelBase
 
     private async Task UpdateItemQuantityAsync(OrderDetailItem item, int newQty)
     {
+        if (IsLoading) return;
+
         if (item.ChiTietID <= 0) return;
 
         IsLoading = true;
@@ -387,6 +427,11 @@ public class TableDetailViewModel : ViewModelBase
                 MessageBox.Show(StatusMessage, "Lỗi cập nhật món", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusMessage = GetRequestError(ex);
+        }
         finally
         {
             IsLoading = false;
@@ -395,6 +440,8 @@ public class TableDetailViewModel : ViewModelBase
 
     private async Task RemoveOrderItemAsync(OrderDetailItem item)
     {
+        if (IsLoading) return;
+
         if (item.ChiTietID <= 0) return;
 
         IsLoading = true;
@@ -413,6 +460,11 @@ public class TableDetailViewModel : ViewModelBase
                 StatusMessage = res.Message ?? "Không thể xóa món.";
                 MessageBox.Show(StatusMessage, "Lỗi xóa món", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
+        }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusMessage = GetRequestError(ex);
         }
         finally
         {

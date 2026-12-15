@@ -1,6 +1,7 @@
 <UserControl x:Class="RestaurantModern.Views.ChatView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:RestaurantModern.Styles">
 
     <Grid>
         <Grid.RowDefinitions>
@@ -37,7 +38,7 @@
 
                     <TextBlock Grid.Row="0" Text="Nhân viên trực tuyến" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,14"/>
 
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Contacts}" SelectedItem="{Binding SelectedContact, Mode=TwoWay}"
+                    <ListBox IsEnabled="{Binding CanSelectContact}" Grid.Row="1" ItemsSource="{Binding Contacts}" SelectedItem="{Binding SelectedContact, Mode=TwoWay}"
                              BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
@@ -124,8 +125,8 @@
 
                     <!-- Bottom Input Box (Figma 7:366 - 7:370) -->
                     <DockPanel Grid.Row="3" LastChildFill="True">
-                        <Button DockPanel.Dock="Right" Content="Gửi" Command="{Binding SendMessageCommand}" 
-                                Style="{StaticResource PrimaryButton}" Width="90" Height="44" Margin="10,0,0,0"/>
+                        <Button ui:ButtonProgress.BusyText="Đang gửi…" DockPanel.Dock="Right" Content="Gửi" Command="{Binding SendMessageCommand}"
+                                Style="{StaticResource RequestPrimaryButton}" Width="90" Height="44" Margin="10,0,0,0"/>
                         <TextBox Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}" 
                                  Height="44" VerticalContentAlignment="Center"
                                  ToolTip="Nhập nội dung tin nhắn và nhấn Gửi..."/>

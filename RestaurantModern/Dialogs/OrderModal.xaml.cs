@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using RestaurantModern.Models;
 using RestaurantModern.Services;
+using RestaurantModern.Styles;
+using RestaurantModern.ViewModels.Common;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantModern.Dialogs;
@@ -10,18 +12,22 @@ namespace RestaurantModern.Dialogs;
 public partial class OrderModal : Window
 {
     private readonly Func<Task<DishCatalogResult>> _loadDishes;
+    private readonly Func<IEnumerable<OrderDetailItem>, Task<bool>> _submitOrder;
     private readonly Dictionary<int, MenuItemModel> _dishes = [];
     private string _currentCategory = "Tất cả";
-    private int _catalogLoadVersion;
+    private Task<bool>? _catalogRefresh;
+    private bool _refreshAgain;
     private bool _catalogReady;
     private bool _isConfirming;
     private bool _closed;
 
     public ObservableCollection<OrderDetailItem> SelectedItems { get; } = [];
 
-    public OrderModal(string tableName, Func<Task<DishCatalogResult>> loadDishes)
+    public OrderModal(string tableName, Func<Task<DishCatalogResult>> loadDishes,
+                      Func<IEnumerable<OrderDetailItem>, Task<bool>> submitOrder)
     {
         _loadDishes = loadDishes;
+        _submitOrder = submitOrder;
         InitializeComponent();
         TxtModalTitle.Text = $"Gọi món · {tableName}";
 
@@ -29,6 +35,7 @@ public partial class OrderModal : Window
         SelectedItems.CollectionChanged += (_, _) => UpdateSummary();
 
         Loaded += async (_, _) => await RefreshDishesAsync();
+        Closing += (_, args) => args.Cancel = _isConfirming;
         Closed += (_, _) => _closed = true;
     }
 
@@ -37,19 +44,48 @@ public partial class OrderModal : Window
         _ = Dispatcher.InvokeAsync(async () =>
         {
             if (IsLoaded && !_closed)
-                await RefreshDishesAsync();
+                await RefreshDishesAsync(fromNotification: true);
         });
     }
 
-    private async Task<bool> RefreshDishesAsync()
+    private Task<bool> RefreshDishesAsync(bool fromNotification = false)
     {
-        int version = ++_catalogLoadVersion;
+        if (_catalogRefresh is { IsCompleted: false })
+        {
+            _refreshAgain |= fromNotification;
+            return _catalogRefresh;
+        }
+
+        return _catalogRefresh = RefreshCatalogAsync();
+    }
+
+    private async Task<bool> RefreshCatalogAsync()
+    {
+        bool loaded;
+        do
+        {
+            _refreshAgain = false;
+            loaded = await LoadCatalogAsync();
+        } while (_refreshAgain && !_closed);
+        return loaded;
+    }
+
+    private async Task<bool> LoadCatalogAsync()
+    {
         _catalogReady = false;
         ShowCatalogStatus("Đang tải thực đơn…");
         UpdateSummary();
 
-        var result = await _loadDishes();
-        if (_closed || version != _catalogLoadVersion) return false;
+        DishCatalogResult result;
+        try
+        {
+            result = await _loadDishes();
+        }
+        catch (Exception ex)
+        {
+            result = new(false, ViewModelBase.GetRequestError(ex), []);
+        }
+        if (_closed || _refreshAgain) return false;
 
         if (!result.IsSuccess)
         {
@@ -182,6 +218,8 @@ public partial class OrderModal : Window
 
     private void DecreaseQty_Click(object sender, RoutedEventArgs e)
     {
+        if (_isConfirming) return;
+
         if (sender is Button btn && btn.Tag is OrderDetailItem item)
         {
             if (item.SoLuong > 1)
@@ -198,6 +236,8 @@ public partial class OrderModal : Window
 
     private void RemoveItem_Click(object sender, RoutedEventArgs e)
     {
+        if (_isConfirming) return;
+
         if (sender is Button btn && btn.Tag is OrderDetailItem item)
         {
             SelectedItems.Remove(item);
@@ -206,6 +246,11 @@ public partial class OrderModal : Window
 
     private void UpdateSummary()
     {
+        ButtonProgress.SetIsBusy(BtnConfirm, _isConfirming);
+        TxtOrderNotes.IsEnabled = !_isConfirming;
+        LstSelectedItems.IsEnabled = !_isConfirming;
+        BtnCloseOrder.IsEnabled = !_isConfirming;
+        BtnCancelOrder.IsEnabled = !_isConfirming;
         foreach (var item in SelectedItems)
             item.CanIncreaseQuantity = !_isConfirming && CanOrder(item.MonID);
 
@@ -222,6 +267,7 @@ public partial class OrderModal : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
+        if (_isConfirming) return;
         DialogResult = false;
         Close();
     }
@@ -243,7 +289,17 @@ public partial class OrderModal : Window
                     item.GhiChu = note;
             }
 
+            if (!await _submitOrder(SelectedItems))
+            {
+                ShowCatalogStatus("Thông tin bàn đang được cập nhật. Vui lòng xác nhận lại sau khi tải xong.");
+                return;
+            }
+            _isConfirming = false;
             DialogResult = true;
+        }
+        catch (Exception ex)
+        {
+            ShowCatalogStatus(ViewModelBase.GetRequestError(ex), canRetry: true);
         }
         finally
         {

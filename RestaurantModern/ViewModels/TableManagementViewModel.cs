@@ -75,13 +75,13 @@ public class TableManagementViewModel : ViewModelBase
         }
     }
 
-    public bool IsLoading { get => _isLoading; set => SetProperty(ref _isLoading, value); }
+    public bool IsLoading { get => _isLoading; set => SetBusy(ref _isLoading, value); }
 
     public RelayCommand FilterCommand { get; }
     public RelayCommand AreaCommand { get; }
-    public RelayCommand RefreshCommand { get; }
+    public AsyncRelayCommand RefreshCommand { get; }
     public RelayCommand SelectTableCommand { get; }
-    public RelayCommand DeleteTableCommand { get; }
+    public AsyncRelayCommand DeleteTableCommand { get; }
 
     public TableManagementViewModel(IApiService api, Action<string, object?> navigate)
     {
@@ -90,16 +90,16 @@ public class TableManagementViewModel : ViewModelBase
 
         FilterCommand = new RelayCommand(p => { if (p is string s) SelectedFilter = s; });
         AreaCommand = new RelayCommand(p => { if (p is string s) SelectedArea = s; });
-        RefreshCommand = new RelayCommand(async () => await LoadTablesAsync());
+        RefreshCommand = new AsyncRelayCommand(async () => await LoadTablesAsync(), () => !IsLoading);
         SelectTableCommand = new RelayCommand(p =>
         {
             if (p is TableItem item) _navigate("table-detail", item);
         });
-        DeleteTableCommand = new RelayCommand(async p =>
+        DeleteTableCommand = new AsyncRelayCommand(async p =>
         {
             if (IsManager && p is TableItem item)
                 await DeleteTableAsync(item);
-        });
+        }, _ => !IsLoading);
 
         _ = LoadTablesAsync();
     }
@@ -114,6 +114,7 @@ public class TableManagementViewModel : ViewModelBase
 
     public async Task<InsertTablesResponse> AddTableAsync(TableItem table)
     {
+        if (IsLoading) return new(false, "Đang xử lý thao tác bàn.");
         IsLoading = true;
         try
         {
@@ -137,10 +138,14 @@ public class TableManagementViewModel : ViewModelBase
                 }
                 else
                 {
-                    await LoadTablesAsync();
+                    await LoadTablesCoreAsync();
                 }
             }
             return res;
+        }
+        catch (Exception ex)
+        {
+            return new(false, GetRequestError(ex));
         }
         finally
         {
@@ -150,6 +155,7 @@ public class TableManagementViewModel : ViewModelBase
 
     public async Task<TableActionResponse> UpdateTableAsync(int banId, TableItem table)
     {
+        if (IsLoading) return new(false, "Đang xử lý thao tác bàn.");
         IsLoading = true;
         try
         {
@@ -169,6 +175,10 @@ public class TableManagementViewModel : ViewModelBase
             }
             return res;
         }
+        catch (Exception ex)
+        {
+            return new(false, GetRequestError(ex));
+        }
         finally
         {
             IsLoading = false;
@@ -177,6 +187,7 @@ public class TableManagementViewModel : ViewModelBase
 
     public async Task DeleteTableAsync(TableItem table)
     {
+        if (IsLoading) return;
         if (table.BanID <= 0) return;
 
         var confirm = System.Windows.MessageBox.Show(
@@ -204,6 +215,10 @@ public class TableManagementViewModel : ViewModelBase
                 System.Windows.MessageBox.Show(res.Message ?? "Không thể xóa bàn.", "Lỗi", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
             }
         }
+        catch (Exception ex)
+        {
+            DataSourceNote = GetRequestError(ex);
+        }
         finally
         {
             IsLoading = false;
@@ -216,21 +231,30 @@ public class TableManagementViewModel : ViewModelBase
         IsLoading = true;
         try
         {
-            var raw = await _api.GetTablesAsync();
-            DataSourceNote = _api.IsServerConnected ? "Dữ liệu từ API." : "Đang hiển thị dữ liệu demo (mất kết nối API).";
-            _allTables.Clear();
-            foreach (var t in raw)
-            {
-                _allTables.Add(MapToTableItem(t));
-            }
-
-            NotifyMetricsChanged();
-            ApplyFilters();
+            await LoadTablesCoreAsync();
+        }
+        catch (Exception ex)
+        {
+            DataSourceNote = GetRequestError(ex);
         }
         finally
         {
             IsLoading = false;
         }
+    }
+
+    private async Task LoadTablesCoreAsync()
+    {
+        var raw = await _api.GetTablesAsync();
+        DataSourceNote = _api.IsServerConnected ? "Dữ liệu từ API." : "Đang hiển thị dữ liệu demo (mất kết nối API).";
+        _allTables.Clear();
+        foreach (var t in raw)
+        {
+            _allTables.Add(MapToTableItem(t));
+        }
+
+        NotifyMetricsChanged();
+        ApplyFilters();
     }
 
     private static TableItem MapToTableItem(TableDATA t)

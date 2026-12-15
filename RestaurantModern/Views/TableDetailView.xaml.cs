@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using RestaurantModern.Dialogs;
-using RestaurantModern.Services;
 using RestaurantModern.ViewModels;
 
 namespace RestaurantModern.Views;
@@ -13,34 +12,35 @@ public partial class TableDetailView : UserControl
         InitializeComponent();
     }
 
-    private async void OpenOrderModal_Click(object sender, RoutedEventArgs e)
+    private void OpenOrderModal_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is not TableDetailViewModel vm)
+        if (DataContext is not TableDetailViewModel vm || vm.IsLoading)
             return;
 
-        var dlg = new OrderModal(vm.Table.TenBan, vm.GetDishCatalogAsync)
+        var dlg = new OrderModal(vm.Table.TenBan, vm.GetDishCatalogAsync, async items =>
+        {
+            if (vm.IsLoading) return false;
+            await vm.AddOrderItemsAsync(items);
+            return true;
+        })
         {
             Owner = Window.GetWindow(this)
         };
 
-        bool confirmed;
         vm.DishCatalogChanged += dlg.OnDishCatalogChanged;
         try
         {
-            confirmed = dlg.ShowDialog() == true;
+            dlg.ShowDialog();
         }
         finally
         {
             vm.DishCatalogChanged -= dlg.OnDishCatalogChanged;
         }
-
-        if (confirmed)
-            await vm.AddOrderItemsAsync(dlg.SelectedItems);
     }
 
     private void OpenTransferModal_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is TableDetailViewModel vm)
+        if (DataContext is TableDetailViewModel { IsLoading: false } vm)
         {
             var dlg = new TableActionModal(vm.Table.TenBan, vm.Table.SucChua, startInMergeMode: false)
             {
@@ -56,7 +56,7 @@ public partial class TableDetailView : UserControl
 
     private void OpenMergeModal_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is TableDetailViewModel vm)
+        if (DataContext is TableDetailViewModel { IsLoading: false } vm)
         {
             var dlg = new TableActionModal(vm.Table.TenBan, vm.Table.SucChua, startInMergeMode: true)
             {

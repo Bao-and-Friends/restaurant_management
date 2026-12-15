@@ -14,7 +14,7 @@ public partial class TableManagementView : UserControl
 
     private async void AddTable_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is TableManagementViewModel vm)
+        if (DataContext is TableManagementViewModel { IsLoading: false } vm)
         {
             var dlg = new AddTableModal
             {
@@ -38,7 +38,7 @@ public partial class TableManagementView : UserControl
 
     private async void EditTable_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is RestaurantModern.Models.TableItem table && DataContext is TableManagementViewModel vm)
+        if (sender is Button btn && btn.Tag is RestaurantModern.Models.TableItem table && DataContext is TableManagementViewModel { IsLoading: false } vm)
         {
             var dlg = new AddTableModal(table)
             {
