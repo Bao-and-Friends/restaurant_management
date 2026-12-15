@@ -166,10 +166,18 @@ public class AuthViewModel : ViewModelBase
 
         LoginCommand = new AsyncRelayCommand(async () =>
         {
-            if (string.IsNullOrWhiteSpace(Username))
+            var inputError = (string.IsNullOrWhiteSpace(Username), string.IsNullOrWhiteSpace(Password)) switch
+            {
+                (true, true) => "Vui lòng nhập tên đăng nhập và mật khẩu!",
+                (true, false) => "Vui lòng nhập tên đăng nhập!",
+                (false, true) => "Vui lòng nhập mật khẩu!",
+                _ => null
+            };
+
+            if (inputError is not null)
             {
                 IsSuccessMessage = false;
-                ErrorMessage = "Vui lòng nhập tên đăng nhập.";
+                ErrorMessage = inputError;
                 return;
             }
 

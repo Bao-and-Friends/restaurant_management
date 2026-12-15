@@ -8,7 +8,9 @@ using RestaurantShared.DTOs;
 using RestaurantShared.Models.SQLData;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace RestaurantAPI.Services.Implement
 {
@@ -20,47 +22,52 @@ namespace RestaurantAPI.Services.Implement
         OTPService otpService,
         MailService mailService) : IAuthService
     {
+        private static readonly Error InvalidCredentials = Error.Unauthorized(
+            "Auth.InvalidCredentials", "Tên đăng nhập hoặc mật khẩu không chính xác!");
+
+        private static readonly string DummyPasswordHash = BCrypt.Net.BCrypt.HashPassword(
+            Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+
         // 1. NGHIỆP VỤ ĐĂNG NHẬP
         public async Task<ErrorOr<LoginResponse>> LoginAsync(string username, string password)
         {
-            // 1.1 Kiểm tra tài khoản trong database
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+                return Error.Validation("Auth.MissingCredentials", "Vui lòng nhập tên đăng nhập và mật khẩu!");
+
             var account = await AccRepo.GetByUsernameAsync(username);
-            if (account == null)
-                return Error.NotFound("Account.NotFound", "Tài khoản không tồn tại!");
+            bool isPasswordValid = VerifyPassword(password, account?.MatKhau?.Trim());
+            string? trangThai = account?.TrangThai?.Trim();
+            if (account is null || !isPasswordValid || trangThai == "0"
+                || string.Equals(trangThai, "Bị khóa", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trangThai, "Khóa", StringComparison.OrdinalIgnoreCase))
+                return InvalidCredentials;
 
-            // 1.2 Kiểm tra trạng thái tài khoản
-            string trangThai = account.TrangThai?.Trim() ?? string.Empty;
-            if (trangThai.Equals("Bị khóa", StringComparison.OrdinalIgnoreCase)
-                || trangThai.Equals("Khóa", StringComparison.OrdinalIgnoreCase)
-                || trangThai == "0")
-                return Error.Unauthorized("Account.Locked", "Tài khoản đã bị khóa!");
+            var staff = await StaffRepo.GetByIdAsync(account.NhanVienID);
+            if (staff is null)
+                return InvalidCredentials;
 
-            // 1.3 Kiểm tra mật khẩu (Bắt buộc mã hóa BCrypt)
-            string hashPwd = account.MatKhau?.Trim() ?? string.Empty;
-            bool isPasswordValid = false;
-            if (hashPwd.StartsWith("$2a$") || hashPwd.StartsWith("$2b$") || hashPwd.StartsWith("$2y$"))
+            string token = GenerateToken(staff, username);
+            return new LoginResponse(true, token, staff, "Đăng nhập thành công!");
+        }
+
+        private static bool VerifyPassword(string password, string? storedHash)
+        {
+            if (storedHash is { Length: 60 }
+                && Regex.IsMatch(storedHash, @"^\$2[aby]\$(?:0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}$"))
             {
                 try
                 {
-                    isPasswordValid = BCrypt.Net.BCrypt.Verify(password, hashPwd);
+                    return BCrypt.Net.BCrypt.Verify(password, storedHash);
                 }
-                catch
+                catch (Exception ex) when (ex is BCrypt.Net.SaltParseException or ArgumentException or FormatException)
                 {
-                    isPasswordValid = false;
+                    // Một hash cũ bị lỗi vẫn cần thực hiện bước BCrypt bên dưới.
                 }
             }
 
-            if (!isPasswordValid)
-                return Error.Unauthorized("Account.InvalidPassword", "Mật khẩu không chính xác!");
-
-            // 1.4 Lấy thông tin nhân viên
-            var staff = await StaffRepo.GetByIdAsync(account.NhanVienID);
-            if (staff == null)
-                return Error.NotFound("Staff.NotFound", "Tài  khoản chưa được gán cho bất kỳ nhân viên nào!");
-
-            // 1.5 Sinh JWT Token
-            string token = GenerateToken(staff, username);
-            return new LoginResponse(true, token, staff, "Đăng nhập thành công!");
+            // Dùng cùng work factor mặc định với BCrypt.HashPassword khi tạo tài khoản.
+            _ = BCrypt.Net.BCrypt.Verify(password, DummyPasswordHash);
+            return false;
         }
 
         // 2. NGHIỆP VỤ GỬI OTP QUÊN MẬT KHẨU

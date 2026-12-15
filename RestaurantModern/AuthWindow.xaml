@@ -100,7 +100,7 @@
                                     Margin="0,0,0,20"
                                  />
 
-                                <Button Content="Đăng nhập" Click="LoginButton_Click" Style="{StaticResource PrimaryButton}" Height="48" Margin="0,0,0,12"/>
+                                <Button Content="Đăng nhập" Click="LoginButton_Click" IsDefault="True" Style="{StaticResource PrimaryButton}" Height="48" Margin="0,0,0,12"/>
 
                                 </StackPanel>
 
