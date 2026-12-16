@@ -97,7 +97,7 @@
                                             <TextBlock Grid.Column="0" Text="{Binding MaHD}" FontWeight="Bold" FontSize="13.5" Margin="14,0" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="1" Text="{Binding TenBan}" FontWeight="SemiBold" FontSize="13.5" Margin="14,0" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="2" Text="{Binding NgayLap, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="14,0" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="3" Text="{Binding NhanVienLap}" Foreground="{StaticResource Brush.Text.Dark}" FontSize="13" Margin="14,0" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding ThuNganHienThi}" Foreground="{StaticResource Brush.Text.Dark}" FontSize="13" Margin="14,0" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="4" Text="{Binding TongTien, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" Foreground="{StaticResource Brush.Accent.Primary}" FontSize="14" Margin="14,0" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="5" Text="{Binding PhuongThuc}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="14,0" VerticalAlignment="Center"/>
 

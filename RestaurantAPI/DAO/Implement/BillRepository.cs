@@ -17,6 +17,8 @@ namespace RestaurantAPI.DAO.Implement
                 b.TenBan,
                 hd.NhanVienID,
                 nv.HoTen AS TenNhanVien,
+                pt.NhanVienID AS ThuNganID,
+                tn.HoTen AS TenThuNgan,
                 hd.KhuyenMaiID,
                 km.TenKM,
                 hd.ThoiGianVao,
@@ -34,12 +36,14 @@ namespace RestaurantAPI.DAO.Implement
             LEFT JOIN NHANVIEN nv ON hd.NhanVienID = nv.NhanVienID
             LEFT JOIN KHUYENMAI km ON hd.KhuyenMaiID = km.KhuyenMaiID
             OUTER APPLY (
-                SELECT TOP 1 p.TenPTTT
+                SELECT TOP 1 p.TenPTTT, tt.NhanVienID
                 FROM THANHTOAN tt
                 JOIN PHUONGTHUCTHANHTOAN p ON tt.PhuongThucID = p.PhuongThucID
-                WHERE tt.HoaDonID = hd.HoaDonID AND tt.TrangThai = N'Thành công'
+                WHERE hd.TrangThai = N'Đã thanh toán'
+                  AND tt.HoaDonID = hd.HoaDonID AND tt.TrangThai = N'Thành công'
                 ORDER BY tt.ThoiGianThanhToan DESC, tt.ThanhToanID DESC
-            ) pt";
+            ) pt
+            LEFT JOIN NHANVIEN tn ON pt.NhanVienID = tn.NhanVienID";
 
         public async Task<IEnumerable<BillDATA>> GetAllBillAsync()
         {

@@ -95,6 +95,10 @@ public class InvoiceItemModel
     public string TenBan { get; set; } = string.Empty;
     public DateTime NgayLap { get; set; } = DateTime.Now;
     public string NhanVienLap { get; set; } = string.Empty;
+    public string? TenThuNgan { get; set; }
+    public string ThuNganHienThi =>
+        string.Equals(TrangThai?.Trim(), "Đã thanh toán", StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrWhiteSpace(TenThuNgan) ? TenThuNgan.Trim() : "—";
     public decimal TongTienHang { get; set; }
     public decimal ThueVAT { get; set; }
     public decimal GiamGia { get; set; }

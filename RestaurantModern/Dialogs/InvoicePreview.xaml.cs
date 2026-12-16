@@ -7,17 +7,42 @@ namespace RestaurantModern.Dialogs;
 
 public partial class InvoicePreview : Window
 {
-    private readonly InvoiceItemModel _invoice;
-    public InvoicePreview(InvoiceItemModel invoice)
+    private readonly Func<int, Task<InvoiceItemModel?>> _loadDetail;
+    private Task<InvoiceItemModel?>? _pendingDetail;
+    internal InvoiceItemModel Invoice { get; private set; }
+
+    public InvoicePreview(InvoiceItemModel invoice, Func<int, Task<InvoiceItemModel?>> loadDetail)
     {
         InitializeComponent();
-        _invoice = invoice;
+        _loadDetail = loadDetail;
+        Invoice = invoice;
         ReceiptViewer.Document = CreateReceipt();
+    }
+
+    internal async Task<bool> RefreshAsync()
+    {
+        // Xem trước và in dùng chung lần tải nếu SignalR vừa báo thanh toán.
+        var request = _pendingDetail ??= _loadDetail(Invoice.HoaDonID);
+        try
+        {
+            var updated = await request;
+            if (updated == null || !IsVisible) return false;
+            if (updated != Invoice)
+            {
+                Invoice = updated;
+                ReceiptViewer.Document = CreateReceipt();
+            }
+            return true;
+        }
+        finally
+        {
+            if (_pendingDetail == request) _pendingDetail = null;
+        }
     }
 
     private FlowDocument CreateReceipt()
     {
-        bool isRealBill = _invoice.HoaDonID > 0;
+        bool isRealBill = Invoice.HoaDonID > 0;
         var doc = new FlowDocument { PagePadding = new Thickness(24), FontSize = 13, ColumnWidth = 1000 };
         void Line(string text, bool bold = false, bool center = false)
         {
@@ -29,19 +54,20 @@ public partial class InvoicePreview : Window
         Line("QUẢN LÝ NHÀ HÀNG", true, true);
         Line(isRealBill ? "HÓA ĐƠN THANH TOÁN" : "PHIẾU HÓA ĐƠN – DEMO", true, true);
         Line("----------------------------------------", false, true);
-        Line($"Mã hóa đơn: {_invoice.MaHD}");
-        Line($"Bàn: {_invoice.TenBan}");
-        Line($"Ngày lập: {_invoice.NgayLap:dd/MM/yyyy HH:mm}");
-        Line($"Nhân viên: {_invoice.NhanVienLap}");
-        Line($"Phương thức: {_invoice.PhuongThuc}");
-        Line($"Trạng thái: {_invoice.TrangThai}");
+        Line($"Mã hóa đơn: {Invoice.MaHD}");
+        Line($"Bàn: {Invoice.TenBan}");
+        Line($"Ngày lập: {Invoice.NgayLap:dd/MM/yyyy HH:mm}");
+        Line($"Người lập: {Invoice.NhanVienLap}");
+        Line($"Thu ngân: {Invoice.ThuNganHienThi}");
+        Line($"Phương thức: {Invoice.PhuongThuc}");
+        Line($"Trạng thái: {Invoice.TrangThai}");
         Line("----------------------------------------", false, true);
-        if (_invoice.BillItems.Count == 0)
+        if (Invoice.BillItems.Count == 0)
             Line("Chưa có dữ liệu chi tiết món.");
         else
         {
             Line("MÓN / SỐ LƯỢNG / THÀNH TIỀN", true);
-            foreach (var item in _invoice.BillItems)
+            foreach (var item in Invoice.BillItems)
             {
                 Line(item.TenMon, true);
                 Line($"{item.SoLuong} × {item.DonGia:N0} đ = {item.ThanhTien:N0} đ");
@@ -50,29 +76,36 @@ public partial class InvoicePreview : Window
         }
         if (isRealBill)
         {
-            Line($"Tiền hàng: {_invoice.TongTienHang:N0} đ");
-            if (_invoice.PhuThu > 0) Line($"Phụ thu: {_invoice.PhuThu:N0} đ");
-            if (_invoice.ThueVAT > 0) Line($"Thuế VAT: {_invoice.ThueVAT:N0} đ");
-            if (_invoice.GiamGia > 0) Line($"Giảm giá: -{_invoice.GiamGia:N0} đ");
+            Line($"Tiền hàng: {Invoice.TongTienHang:N0} đ");
+            if (Invoice.PhuThu > 0) Line($"Phụ thu: {Invoice.PhuThu:N0} đ");
+            if (Invoice.ThueVAT > 0) Line($"Thuế VAT: {Invoice.ThueVAT:N0} đ");
+            if (Invoice.GiamGia > 0) Line($"Giảm giá: -{Invoice.GiamGia:N0} đ");
         }
-        Line($"TỔNG THANH TOÁN: {_invoice.TongTien:N0} đ", true);
+        Line($"TỔNG THANH TOÁN: {Invoice.TongTien:N0} đ", true);
         Line(isRealBill ? "Cảm ơn quý khách và hẹn gặp lại!" : "Dữ liệu minh họa kiểm thử giao diện.", false, true);
         return doc;
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
-    private void Print_Click(object sender, RoutedEventArgs e)
+    private async void Print_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new PrintDialog();
-        if (dialog.ShowDialog() != true) return;
+        if (sender is not Button button || !button.IsEnabled) return;
+        button.IsEnabled = false;
         try
         {
+            var dialog = new PrintDialog();
+            if (dialog.ShowDialog() != true) return;
+            // Có thể một máy khác đã thu tiền khi phiếu đang mở.
+            if (Invoice.HoaDonID > 0 && Invoice.TrangThai != "Đã thanh toán" && !await RefreshAsync())
+                return;
+
             var document = CreateReceipt();
             document.PageWidth = dialog.PrintableAreaWidth;
             document.PageHeight = dialog.PrintableAreaHeight;
-            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, "Hoa don " + _invoice.MaHD);
+            dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, "Hoa don " + Invoice.MaHD);
         }
         catch (Exception) { MessageBox.Show(this, "Không thể in. Kiểm tra máy in và thử lại.", "Thông báo"); }
+        finally { button.IsEnabled = true; }
     }
 }

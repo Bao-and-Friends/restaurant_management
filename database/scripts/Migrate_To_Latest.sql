@@ -464,9 +464,12 @@ EXEC sys.sp_executesql N'
 
     UPDATE ct SET ThoiGianGoi=hd.ThoiGianVao
     FROM dbo.CHITIET_HOADON ct JOIN dbo.HOADON hd ON hd.HoaDonID=ct.HoaDonID WHERE ct.ThoiGianGoi IS NULL;
-    UPDATE tt SET NhanVienID=COALESCE(pc.NhanVienID,hd.NhanVienID)
-    FROM dbo.THANHTOAN tt LEFT JOIN dbo.PHANCONG_CA pc ON pc.PhanCongID=tt.PhanCongID
-    JOIN dbo.HOADON hd ON hd.HoaDonID=tt.HoaDonID WHERE tt.NhanVienID IS NULL;
+    -- Không suy ra thu ngân từ ca làm hoặc người lập hóa đơn.
+    -- Chỉ siết NOT NULL khi tất cả giao dịch cũ đều có người thu tiền.
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id=OBJECT_ID(N''dbo.THANHTOAN'')
+               AND name=N''NhanVienID'' AND is_nullable=1)
+       AND NOT EXISTS (SELECT 1 FROM dbo.THANHTOAN WHERE NhanVienID IS NULL)
+        ALTER TABLE dbo.THANHTOAN ALTER COLUMN NhanVienID int NOT NULL;
     IF EXISTS (SELECT 1 FROM dbo.LICHSU_DIEUCHINH WHERE HoaDonID IS NULL)
         THROW 51107, N''Lịch sử điều chỉnh cũ thiếu hóa đơn tương ứng. Cần xác minh quan hệ nguồn.'', 1;
 ';
@@ -494,7 +497,6 @@ INSERT INTO @RequiredColumns VALUES
     (N'CHITIET_HOADON',N'ThoiGianGoi',N'datetime',N'GETDATE()',NULL),
     (N'LICHSU_DIEUCHINH',N'HoaDonID',N'int',NULL,NULL),
     (N'PHUONGTHUCTHANHTOAN',N'TrangThai',N'nvarchar(30)',N'N''Hoạt động''',N'N''Hoạt động'''),
-    (N'THANHTOAN',N'NhanVienID',N'int',NULL,NULL),
     (N'THANHTOAN',N'TrangThai',N'nvarchar(30)',N'N''Thành công''',NULL),
     (N'NHATKY_HOATDONG',N'KetQua',N'nvarchar(30)',N'N''Thành công''',N'N''Thành công''');
 

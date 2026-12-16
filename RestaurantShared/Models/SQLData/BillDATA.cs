@@ -13,8 +13,12 @@ namespace RestaurantShared.Models.SQLData
         public int? KhachHangID { get; set; }
         public string? MaBan { get; set; }
         public string? TenBan { get; set; }
+        // Người lập hóa đơn (HOADON). Checkout không thay đổi hai trường này.
         public int? NhanVienID { get; set; }
         public string? TenNhanVien { get; set; }
+        // Người thu tiền của giao dịch thành công (THANHTOAN), có thể thiếu ở hóa đơn cũ.
+        public int? ThuNganID { get; set; }
+        public string? TenThuNgan { get; set; }
         public int? KhuyenMaiID { get; set; }
         public string? TenKM { get; set; }
         public DateTime ThoiGianVao { get; set; }

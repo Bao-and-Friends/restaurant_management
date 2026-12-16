@@ -185,6 +185,9 @@ public class PaymentViewModel : ViewModelBase
                     return;
                 }
 
+                invoice.TenThuNgan = result.Bill?.TenThuNgan;
+                // Tải lại khi hộp thoại đóng, kể cả khi chưa nhận được thông báo SignalR.
+                _reloadInvoices = true;
                 successMessage = $"Đã thanh toán thành công {invoice.MaHD} ({invoice.TenBan}). Trạng thái bàn chuyển sang Chờ Dọn.";
             }
             catch (Exception)
@@ -197,7 +200,7 @@ public class PaymentViewModel : ViewModelBase
         invoice.PhuongThuc = request.PhuongThucThanhToan;
         invoice.TrangThai = "Đã thanh toán";
         PendingInvoices.Remove(invoice);
-        SelectedInvoice = PendingInvoices.FirstOrDefault();
+        SelectedInvoice = isDemo ? PendingInvoices.FirstOrDefault() : null;
         NotificationMessage = successMessage;
     }
 
@@ -213,9 +216,14 @@ public class PaymentViewModel : ViewModelBase
         IsLoading = true;
         try
         {
-            PendingInvoices.Clear();
             var bills = (await _api.GetBillsAsync()).ToList();
+            if (!_api.IsServerConnected && _api.IsLoggedIn)
+            {
+                NotificationMessage = "Không tải được danh sách hóa đơn chờ thanh toán. Vui lòng kiểm tra kết nối.";
+                return;
+            }
 
+            PendingInvoices.Clear();
             if (_api.IsServerConnected)
             {
                 var pending = bills.Where(b => string.Equals(b.TrangThai?.Trim(), "Chưa thanh toán", StringComparison.OrdinalIgnoreCase));

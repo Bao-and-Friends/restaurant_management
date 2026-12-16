@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using RestaurantModern.Dialogs;
 using RestaurantModern.Models;
 using RestaurantModern.Services;
 using RestaurantModern.ViewModels.Common;
+using RestaurantShared.Models.SQLData;
 
 namespace RestaurantModern.ViewModels;
 
@@ -15,6 +17,8 @@ public class InvoiceViewModel : ViewModelBase
     private string _searchText = string.Empty;
     private InvoiceItemModel? _selectedInvoice;
     private bool _isLoading;
+    private bool _reloadInvoices;
+    private InvoicePreview? _preview;
 
     public bool IsLoading
     {
@@ -55,76 +59,120 @@ public class InvoiceViewModel : ViewModelBase
         FilterCommand = new RelayCommand(p => { if (p is string f) SelectedFilter = f; });
         RefreshCommand = new AsyncRelayCommand(async () => await LoadInvoicesAsync(), () => !IsLoading);
         OpenTablesCommand = new RelayCommand(() => _navigate("tables", null));
-        ViewDetailCommand = new AsyncRelayCommand(async p =>
-        {
-            if (p is InvoiceItemModel inv)
-            {
-                if (inv.BillItems.Count == 0 && inv.HoaDonID > 0 && _api.IsServerConnected)
-                {
-                    var detailRes = await _api.GetBillDetailsAsync(inv.HoaDonID);
-                    if (detailRes.IsSuccess && detailRes.Items != null)
-                    {
-                        inv.BillItems = detailRes.Items.Select(d => new OrderDetailItem
-                        {
-                            ChiTietID = d.ChiTietID,
-                            MonID = d.MonID,
-                            MaMon = d.MaMon,
-                            TenMon = d.TenMon,
-                            SoLuong = d.SoLuong,
-                            DonGia = d.DonGia,
-                            GhiChu = d.GhiChu ?? string.Empty
-                        }).ToList();
-                    }
-                }
-
-                var dialog = new RestaurantModern.Dialogs.InvoicePreview(inv);
-                var owner = System.Windows.Application.Current.MainWindow;
-                if (owner != null && owner.IsVisible) dialog.Owner = owner;
-                dialog.ShowDialog();
-            }
-        }, _ => !IsLoading);
+        ViewDetailCommand = new AsyncRelayCommand(ViewDetailAsync, _ => !IsLoading);
 
         _ = LoadInvoicesAsync();
     }
 
+    private static InvoiceItemModel FromBill(BillDATA b) => new()
+    {
+        HoaDonID = b.HoaDonID,
+        BanID = b.BanID,
+        MaHD = b.MaHoaDon,
+        TenBan = !string.IsNullOrWhiteSpace(b.TenBan) ? b.TenBan : (b.BanID > 0 ? $"Bàn {b.BanID:D2}" : "Mang về"),
+        NgayLap = b.ThoiGianRa ?? b.ThoiGianVao,
+        NhanVienLap = !string.IsNullOrWhiteSpace(b.TenNhanVien) ? b.TenNhanVien : "Nhân viên",
+        TenThuNgan = b.TenThuNgan,
+        TongTienHang = b.TongTienHang,
+        ThueVAT = b.ThueVAT,
+        GiamGia = b.GiamGia,
+        PhuThu = b.PhuThu,
+        TongTien = b.TongThanhToan,
+        PhuongThuc = !string.IsNullOrWhiteSpace(b.PhuongThucThanhToan) ? b.PhuongThucThanhToan : (b.TrangThai == "Đã thanh toán" ? "Tiền mặt" : "Chưa thanh toán"),
+        TrangThai = b.TrangThai
+    };
+
+    private async Task<InvoiceItemModel?> GetDetailAsync(int hoaDonId)
+    {
+        var result = await _api.GetBillDetailsAsync(hoaDonId);
+        // Nếu danh sách đã nhận checkout trong lúc đọc chi tiết, bỏ phản hồi cũ.
+        if (result.IsSuccess && result.Bill?.TrangThai != "Đã thanh toán"
+            && _allInvoices.Any(x => x.HoaDonID == hoaDonId && x.TrangThai == "Đã thanh toán"))
+            result = await _api.GetBillDetailsAsync(hoaDonId);
+
+        if (!result.IsSuccess || result.Bill?.HoaDonID != hoaDonId || result.Items == null)
+        {
+            System.Windows.MessageBox.Show(result.Message ?? "Không thể tải chi tiết hóa đơn.", "Hóa đơn");
+            return null;
+        }
+
+        var invoice = FromBill(result.Bill);
+        invoice.BillItems = result.Items.Select(d => new OrderDetailItem
+        {
+            ChiTietID = d.ChiTietID,
+            MonID = d.MonID,
+            MaMon = d.MaMon,
+            TenMon = d.TenMon,
+            SoLuong = d.SoLuong,
+            DonGia = d.DonGia,
+            GhiChu = d.GhiChu ?? string.Empty
+        }).ToList();
+
+        // Đồng bộ cả khi máy này bỏ lỡ thông báo checkout.
+        var index = _allInvoices.FindIndex(x => x.HoaDonID == hoaDonId);
+        if (index >= 0 && PaymentChanged(_allInvoices[index], invoice))
+        {
+            _allInvoices[index] = invoice;
+            ApplyFilters();
+        }
+        return invoice;
+    }
+
+    private static bool PaymentChanged(InvoiceItemModel previous, InvoiceItemModel current) =>
+        previous.TrangThai != current.TrangThai || previous.TenThuNgan != current.TenThuNgan;
+
+    private async Task ViewDetailAsync(object? parameter)
+    {
+        if (parameter is not InvoiceItemModel row) return;
+
+        var invoice = row.HoaDonID > 0 ? await GetDetailAsync(row.HoaDonID) : row;
+        if (invoice == null) return;
+
+        var dialog = new InvoicePreview(invoice, GetDetailAsync);
+        var owner = System.Windows.Application.Current.MainWindow;
+        if (owner != null && owner.IsVisible) dialog.Owner = owner;
+        _preview = dialog;
+        try { dialog.ShowDialog(); }
+        finally { _preview = null; }
+    }
+
     public async Task LoadInvoicesAsync()
     {
-        if (IsLoading) return;
+        if (IsLoading)
+        {
+            // Checkout qua SignalR có thể đến khi GET trước đó chưa hoàn tất.
+            _reloadInvoices = true;
+            return;
+        }
 
         IsLoading = true;
         try
         {
-            var bills = (await _api.GetBillsAsync()).ToList();
-            _allInvoices.Clear();
-
-            if (_api.IsServerConnected)
+            do
             {
-                foreach (var b in bills)
+                _reloadInvoices = false;
+                var bills = await _api.GetBillsAsync();
+                if (_reloadInvoices) continue;
+
+                if (!_api.IsServerConnected && _api.IsLoggedIn)
+                    return;
+
+                _allInvoices.Clear();
+                if (_api.IsServerConnected)
+                    _allInvoices.AddRange(bills.Select(FromBill));
+                else
+                    _allInvoices.AddRange(DemoInvoiceData.Create());
+
+                ApplyFilters();
+
+                if (_preview is { Invoice.HoaDonID: > 0 } preview)
                 {
-                    _allInvoices.Add(new InvoiceItemModel
-                    {
-                        HoaDonID = b.HoaDonID,
-                        BanID = b.BanID,
-                        MaHD = b.MaHoaDon,
-                        TenBan = !string.IsNullOrWhiteSpace(b.TenBan) ? b.TenBan : (b.BanID > 0 ? $"Bàn {b.BanID:D2}" : "Mang về"),
-                        NgayLap = b.ThoiGianRa ?? b.ThoiGianVao,
-                        NhanVienLap = !string.IsNullOrWhiteSpace(b.TenNhanVien) ? b.TenNhanVien : "Nhân viên",
-                        TongTienHang = b.TongTienHang,
-                        ThueVAT = b.ThueVAT,
-                        GiamGia = b.GiamGia,
-                        PhuThu = b.PhuThu,
-                        TongTien = b.TongThanhToan,
-                        PhuongThuc = !string.IsNullOrWhiteSpace(b.PhuongThucThanhToan) ? b.PhuongThucThanhToan : (b.TrangThai == "Đã thanh toán" ? "Tiền mặt" : "Chưa thanh toán"),
-                        TrangThai = b.TrangThai
-                    });
+                    var current = preview.Invoice;
+                    var row = _allInvoices.Find(x => x.HoaDonID == current.HoaDonID);
+                    if (row != null && PaymentChanged(current, row))
+                        await preview.RefreshAsync();
                 }
-            }
-            else
-            {
-                _allInvoices.AddRange(DemoInvoiceData.Create());
-            }
-
-            ApplyFilters();
+            } while (_reloadInvoices);
         }
         catch (Exception ex)
         {
