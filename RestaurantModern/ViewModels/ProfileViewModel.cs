@@ -19,9 +19,6 @@ public class ProfileViewModel : ViewModelBase
     private string _profileMessage = string.Empty;
     private bool _isProfileSuccess;
 
-    private string _currentPassword = string.Empty;
-    private string _newPassword = string.Empty;
-    private string _confirmPassword = string.Empty;
     private string _message = string.Empty;
     private bool _isSuccess;
     private bool _isBusy;
@@ -56,10 +53,6 @@ public class ProfileViewModel : ViewModelBase
 
     public bool HasProfileMessage => !string.IsNullOrWhiteSpace(ProfileMessage);
     public string ProfileMessageColor => IsProfileSuccess ? "#15803D" : "#B91C1C";
-
-    public string CurrentPassword { get => _currentPassword; set => SetProperty(ref _currentPassword, value); }
-    public string NewPassword { get => _newPassword; set => SetProperty(ref _newPassword, value); }
-    public string ConfirmPassword { get => _confirmPassword; set => SetProperty(ref _confirmPassword, value); }
 
     public string Message
     {
@@ -107,7 +100,7 @@ public class ProfileViewModel : ViewModelBase
 
         LoadProfileCommand = new AsyncRelayCommand(_ => LoadProfileAsync(), _ => !IsBusy);
         SaveProfileCommand = new AsyncRelayCommand(_ => SaveProfileAsync(), _ => !IsBusy);
-        ChangePasswordCommand = new AsyncRelayCommand(async () => await ChangePasswordAsync());
+        ChangePasswordCommand = new AsyncRelayCommand(p => ChangePasswordAsync(p as PasswordChangeInputs));
         ChangePasswordCommand.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanEditPassword));
 
         _ = LoadProfileAsync();
@@ -191,23 +184,25 @@ public class ProfileViewModel : ViewModelBase
         }
     }
 
-    private async Task ChangePasswordAsync()
+    private async Task ChangePasswordAsync(PasswordChangeInputs? fields)
     {
-        if (string.IsNullOrWhiteSpace(CurrentPassword))
+        var currentPassword = fields?.CurrentPassword?.ReadPassword();
+        if (fields == null || string.IsNullOrWhiteSpace(currentPassword))
         {
             IsSuccess = false;
             Message = "Vui lòng nhập mật khẩu hiện tại.";
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(NewPassword) || NewPassword.Length < 6)
+        var newPassword = fields.NewPassword.ReadPassword();
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
         {
             IsSuccess = false;
             Message = "Mật khẩu mới phải có ít nhất 6 ký tự.";
             return;
         }
 
-        if (NewPassword != ConfirmPassword)
+        if (newPassword != fields.Confirmation.ReadPassword())
         {
             IsSuccess = false;
             Message = "Mật khẩu xác nhận không trùng khớp!";
@@ -217,15 +212,11 @@ public class ProfileViewModel : ViewModelBase
         Message = string.Empty;
         try
         {
-            var res = await _api.ChangeOwnPasswordAsync(CurrentPassword, NewPassword);
+            var res = await _api.ChangeOwnPasswordAsync(currentPassword, newPassword);
             IsSuccess = res.IsSuccess;
             Message = res.Message ?? (res.IsSuccess ? "Đổi mật khẩu thành công!" : "Đổi mật khẩu thất bại.");
             if (res.IsSuccess)
-            {
-                CurrentPassword = string.Empty;
-                NewPassword = string.Empty;
-                ConfirmPassword = string.Empty;
-            }
+                fields.Clear();
         }
         catch (Exception ex)
         {

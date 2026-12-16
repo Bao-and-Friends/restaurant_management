@@ -1,6 +1,7 @@
 <UserControl x:Class="RestaurantModern.Views.ProfileView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:RestaurantModern.Controls"
              xmlns:ui="clr-namespace:RestaurantModern.Styles">
 
     <Grid>
@@ -68,18 +69,21 @@
                 <TextBlock Text="Cập nhật mật khẩu định kỳ để bảo vệ tài khoản nội bộ." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12.5" Margin="0,0,0,20"/>
 
                 <TextBlock Text="Mật khẩu hiện tại" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                <PasswordBox IsEnabled="{Binding CanEditPassword}" x:Name="TxtCurrentPassword" PasswordChanged="CurrentPassword_Changed" Height="44" Margin="0,0,0,14"/>
+                <controls:PasswordField x:Name="TxtCurrentPassword" IsEnabled="{Binding CanEditPassword}"
+                                        AutomationProperties.Name="Mật khẩu hiện tại" Height="44" Margin="0,0,0,14"/>
 
                 <TextBlock Text="Mật khẩu mới" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                <PasswordBox IsEnabled="{Binding CanEditPassword}" x:Name="TxtNewPassword" PasswordChanged="NewPassword_Changed" Height="44" Margin="0,0,0,14"/>
+                <controls:PasswordField x:Name="TxtNewPassword" IsEnabled="{Binding CanEditPassword}"
+                                        AutomationProperties.Name="Mật khẩu mới" Height="44" Margin="0,0,0,14"/>
 
                 <TextBlock Text="Xác nhận mật khẩu" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                <PasswordBox IsEnabled="{Binding CanEditPassword}" x:Name="TxtConfirmPassword" PasswordChanged="ConfirmPassword_Changed" Height="44" Margin="0,0,0,18"/>
+                <controls:PasswordField x:Name="TxtConfirmPassword" IsEnabled="{Binding CanEditPassword}"
+                                        AutomationProperties.Name="Xác nhận mật khẩu" Height="44" Margin="0,0,0,18"/>
 
                 <TextBlock Text="{Binding Message}" Foreground="{Binding PasswordMessageColor}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14"
                            Visibility="{Binding HasPasswordMessage, Converter={StaticResource BoolToVis}}"/>
 
-                <Button ui:ButtonProgress.BusyText="Đang đổi mật khẩu…" Content="Đổi mật khẩu" Command="{Binding ChangePasswordCommand}" Style="{StaticResource RequestPrimaryButton}" Height="44" Width="180" HorizontalAlignment="Left"/>
+                <Button x:Name="ChangePasswordButton" ui:ButtonProgress.BusyText="Đang đổi mật khẩu…" Content="Đổi mật khẩu" Command="{Binding ChangePasswordCommand}" Style="{StaticResource RequestPrimaryButton}" Height="44" Width="180" HorizontalAlignment="Left"/>
             </StackPanel>
         </Border>
     </Grid>

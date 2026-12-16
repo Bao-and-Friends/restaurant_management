@@ -1,6 +1,7 @@
 <UserControl x:Class="RestaurantModern.Views.StaffView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:RestaurantModern.Controls"
              xmlns:ui="clr-namespace:RestaurantModern.Styles"
              Loaded="StaffView_Loaded">
 
@@ -163,9 +164,8 @@
 
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Mật khẩu khởi tạo *" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,5"/>
-                                    <PasswordBox Height="44" ToolTip="Tối thiểu 6 ký tự"
-                                                 PasswordChanged="StaffPassword_PasswordChanged"
-                                                 IsVisibleChanged="StaffPassword_IsVisibleChanged"/>
+                                    <controls:PasswordField x:Name="TxtStaffPassword" Height="44" ToolTip="Tối thiểu 6 ký tự"
+                                                            AutomationProperties.Name="Mật khẩu khởi tạo"/>
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="2">
@@ -245,7 +245,7 @@
                     <!-- Bottom Submit Actions -->
                     <DockPanel Grid.Row="3" Margin="0,12,0,0">
                         <Button ui:ButtonProgress.BusyText="Đang lưu…" DockPanel.Dock="Right" Content="Lưu vào Database &amp; Cấp tài khoản"
-                                Command="{Binding SubmitAddStaffCommand}" 
+                                Command="{Binding SubmitAddStaffCommand}" CommandParameter="{Binding ElementName=TxtStaffPassword}"
                                 Style="{StaticResource RequestPrimaryButton}" Height="46" Padding="20,0"/>
                         <Button Content="Hủy bỏ" Command="{Binding CloseAddModalCommand}" 
                                 Style="{StaticResource SecondaryButton}" Height="46" Width="100" HorizontalAlignment="Left"/>

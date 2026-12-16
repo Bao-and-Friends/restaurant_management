@@ -16,16 +16,4 @@ public partial class StaffView : UserControl
         if (DataContext is StaffViewModel viewModel)
             viewModel.LoadStaffCommand.Execute(null);
     }
-
-    private void StaffPassword_PasswordChanged(object sender, RoutedEventArgs e)
-    {
-        if (sender is PasswordBox passwordBox && DataContext is StaffViewModel viewModel)
-            viewModel.NewPassword = passwordBox.Password;
-    }
-
-    private void StaffPassword_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        if (sender is PasswordBox { IsVisible: false } passwordBox)
-            passwordBox.Clear();
-    }
 }

@@ -20,7 +20,6 @@ public class StaffViewModel : ViewModelBase
     private bool _isStatusError;
 
     private string _newUsername = string.Empty;
-    private string _newPassword = string.Empty;
     private string _newFullName = string.Empty;
     private string _newRole = "Phục vụ";
     private string _newGender = "Nam";
@@ -84,7 +83,6 @@ public class StaffViewModel : ViewModelBase
         : string.Empty;
 
     public string NewUsername { get => _newUsername; set => SetProperty(ref _newUsername, value); }
-    public string NewPassword { get => _newPassword; set => SetProperty(ref _newPassword, value); }
     public string NewFullName { get => _newFullName; set => SetProperty(ref _newFullName, value); }
     public string NewRole { get => _newRole; set => SetProperty(ref _newRole, value); }
     public string NewGender { get => _newGender; set => SetProperty(ref _newGender, value); }
@@ -115,11 +113,10 @@ public class StaffViewModel : ViewModelBase
         }, _ => IsManager && _hasLoadedStaff && !IsBusy);
         CloseAddModalCommand = new RelayCommand(_ =>
         {
-            NewPassword = string.Empty;
             SetStatus(string.Empty);
             ShowAddModal = false;
         }, _ => !IsBusy);
-        SubmitAddStaffCommand = new AsyncRelayCommand(_ => SubmitAddStaffAsync(), _ => IsManager && ShowAddModal && !IsBusy);
+        SubmitAddStaffCommand = new AsyncRelayCommand(p => SubmitAddStaffAsync(p as IPasswordInput), _ => IsManager && ShowAddModal && !IsBusy);
 
         if (!IsManager)
             SetStatus("Chỉ tài khoản Quản lý có quyền quản lý nhân viên.", isError: true);
@@ -146,13 +143,12 @@ public class StaffViewModel : ViewModelBase
         }
     }
 
-    private async Task SubmitAddStaffAsync()
+    private async Task SubmitAddStaffAsync(IPasswordInput? passwordInput)
     {
         if (IsBusy) return;
 
         var username = NewUsername.Trim();
         var fullName = NewFullName.Trim();
-        var password = NewPassword;
 
         if (string.IsNullOrWhiteSpace(fullName))
         {
@@ -166,6 +162,7 @@ public class StaffViewModel : ViewModelBase
             return;
         }
 
+        var password = passwordInput?.ReadPassword();
         if (string.IsNullOrWhiteSpace(password) || password.Length < 6)
         {
             SetStatus("Mật khẩu khởi tạo phải có tối thiểu 6 ký tự.", isError: true);
@@ -201,7 +198,7 @@ public class StaffViewModel : ViewModelBase
 
             NewFullName = string.Empty;
             NewUsername = string.Empty;
-            NewPassword = string.Empty;
+            passwordInput?.Clear();
             NewRole = "Phục vụ";
             NewGender = "Nam";
             NewPhone = string.Empty;

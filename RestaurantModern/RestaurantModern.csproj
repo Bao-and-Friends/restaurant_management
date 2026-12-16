@@ -13,6 +13,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\icon_eye_show.png" />
+    <Resource Include="Assets\icon_eye_hide.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
   </ItemGroup>
 </Project>

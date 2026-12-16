@@ -14,10 +14,7 @@ public class AuthViewModel : ViewModelBase
 
     private string _currentStep = "Login"; // "Login", "Forgot", "Otp", "Reset", "Success"
     private string _username = "";
-    private string _password = "";
     private string _otpCode = "";
-    private string _newPassword = "";
-    private string _confirmPassword = "";
     private string _errorMessage = "";
     private bool _isSuccessMessage;
     private bool _isLoading;
@@ -36,10 +33,7 @@ public class AuthViewModel : ViewModelBase
     }
 
     public string Username { get => _username; set => SetProperty(ref _username, value); }
-    public string Password { get => _password; set => SetProperty(ref _password, value); }
     public string OtpCode { get => _otpCode; set => SetProperty(ref _otpCode, value); }
-    public string NewPassword { get => _newPassword; set => SetProperty(ref _newPassword, value); }
-    public string ConfirmPassword { get => _confirmPassword; set => SetProperty(ref _confirmPassword, value); }
 
     public int OtpSecondsRemaining
     {
@@ -159,16 +153,21 @@ public class AuthViewModel : ViewModelBase
         {
             if (p is string role)
             {
-                if (role == "Quản lý") { Username = "QL01"; Password = "password123"; }
-                else if (role == "Thu ngân") { Username = "TN01"; Password = "password123"; }
-                else { Username = "nguyenvana"; Password = "password123"; }
+                Username = role switch
+                {
+                    "Quản lý" => "QL01",
+                    "Thu ngân" => "TN01",
+                    _ => "nguyenvana"
+                };
                 ErrorMessage = string.Empty;
             }
         });
 
-        LoginCommand = new AsyncRelayCommand(async _ =>
+        LoginCommand = new AsyncRelayCommand(async parameter =>
         {
-            var inputError = (string.IsNullOrWhiteSpace(Username), string.IsNullOrWhiteSpace(Password)) switch
+            var input = parameter as IPasswordInput;
+            var password = input?.ReadPassword() ?? string.Empty;
+            var inputError = (string.IsNullOrWhiteSpace(Username), string.IsNullOrWhiteSpace(password)) switch
             {
                 (true, true) => "Vui lòng nhập tên đăng nhập và mật khẩu!",
                 (true, false) => "Vui lòng nhập tên đăng nhập!",
@@ -187,9 +186,10 @@ public class AuthViewModel : ViewModelBase
             ErrorMessage = string.Empty;
             try
             {
-                var res = await _api.LoginAsync(Username, Password);
+                var res = await _api.LoginAsync(Username, password);
                 if (res.IsSuccess)
                 {
+                    input?.Clear();
                     _onLoginSuccess();
                 }
                 else
@@ -250,23 +250,25 @@ public class AuthViewModel : ViewModelBase
             }
         }, _ => !IsLoading && CurrentStep == "Otp");
 
-        ResetPasswordCommand = new AsyncRelayCommand(async _ =>
+        ResetPasswordCommand = new AsyncRelayCommand(async parameter =>
         {
-            if (string.IsNullOrWhiteSpace(NewPassword))
+            var fields = parameter as PasswordChangeInputs;
+            var newPassword = fields?.NewPassword.ReadPassword();
+            if (fields == null || string.IsNullOrWhiteSpace(newPassword))
             {
                 IsSuccessMessage = false;
                 ErrorMessage = "Vui lòng nhập mật khẩu mới.";
                 return;
             }
 
-            if (NewPassword.Length < 6)
+            if (newPassword.Length < 6)
             {
                 IsSuccessMessage = false;
                 ErrorMessage = "Mật khẩu mới phải có ít nhất 6 ký tự.";
                 return;
             }
 
-            if (NewPassword != ConfirmPassword)
+            if (newPassword != fields.Confirmation.ReadPassword())
             {
                 IsSuccessMessage = false;
                 ErrorMessage = "Mật khẩu xác nhận không trùng khớp.";
@@ -277,13 +279,12 @@ public class AuthViewModel : ViewModelBase
             ErrorMessage = string.Empty;
             try
             {
-                var res = await _api.ResetPasswordAsync(Username, NewPassword);
+                var res = await _api.ResetPasswordAsync(Username, newPassword);
                 if (res.IsSuccess)
                 {
+                    fields.Clear();
                     CurrentStep = "Success";
                     ErrorMessage = string.Empty;
-                    NewPassword = string.Empty;
-                    ConfirmPassword = string.Empty;
                 }
                 else
                 {

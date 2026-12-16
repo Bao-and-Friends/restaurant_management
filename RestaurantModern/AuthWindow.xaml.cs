@@ -1,6 +1,7 @@
 using System.Windows;
 using RestaurantModern.Services;
 using RestaurantModern.ViewModels;
+using RestaurantModern.ViewModels.Common;
 
 namespace RestaurantModern;
 
@@ -17,22 +18,11 @@ public partial class AuthWindow : Window
         _api = api;
         _vm = new AuthViewModel(_api, OnLoginSuccess);
         DataContext = _vm;
-        TxtPassword.Password = _vm.Password ?? string.Empty;
-
-        TxtPassword.PasswordChanged += (s, e) =>
-        {
-            if (_vm.Password != TxtPassword.Password)
-                _vm.Password = TxtPassword.Password;
-        };
+        ResetPasswordButton.CommandParameter = new PasswordChangeInputs(TxtNewPassword, TxtConfirmPassword);
 
         _vm.PropertyChanged += (s, e) =>
         {
-            if (e.PropertyName == nameof(AuthViewModel.Password))
-            {
-                if (TxtPassword.Password != _vm.Password)
-                    TxtPassword.Password = _vm.Password ?? string.Empty;
-            }
-            else if (e.PropertyName == nameof(AuthViewModel.CurrentStep))
+            if (e.PropertyName == nameof(AuthViewModel.CurrentStep))
             {
                 UpdateStepVisibility(_vm.CurrentStep);
             }
