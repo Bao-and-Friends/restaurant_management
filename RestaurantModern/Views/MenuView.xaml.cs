@@ -15,7 +15,7 @@ public partial class MenuView : UserControl
 
     private async void AddDish_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is MenuViewModel { IsLoading: false } vm)
+        if (DataContext is MenuViewModel { CanManageDishes: true } vm)
         {
             var dlg = new DishModal(vm.Categories)
             {
@@ -39,7 +39,7 @@ public partial class MenuView : UserControl
 
     private async void EditDish_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is MenuItemModel { MonID: > 0 } item && DataContext is MenuViewModel { IsLoading: false } vm)
+        if (sender is Button btn && btn.Tag is MenuItemModel { MonID: > 0 } item && DataContext is MenuViewModel { CanManageDishes: true } vm)
         {
             var dlg = new DishModal(item, vm.Categories)
             {

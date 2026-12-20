@@ -1,3 +1,5 @@
+using RestaurantShared.Models.SQLData;
+
 namespace RestaurantModern.Models;
 
 public class NavigationItem
@@ -64,14 +66,16 @@ public class MenuItemModel
     public int DanhMucID { get; set; }
     public string MaMon { get; set; } = string.Empty;
     public string TenMon { get; set; } = string.Empty;
-    public string DanhMuc { get; set; } = "Món chính";
+    public string DanhMuc { get; set; } = string.Empty;
     public decimal DonGia { get; set; }
     public string DonViTinh { get; set; } = "Đĩa";
-    public bool ConMon { get; set; } = true;
+    public string? TrangThai { get; init; }
+    public bool ConMon => DishDATA.IsAvailableForOrdering(TrangThai);
+    public bool HetMon => string.Equals(TrangThai?.Trim(), "Hết món", StringComparison.OrdinalIgnoreCase);
     public string Icon { get; set; } = "🍲";
     public string MoTa { get; set; } = string.Empty;
     public System.Windows.Media.ImageSource? PreviewImage { get; set; }
-    public string StatusText => ConMon ? "Đang phục vụ" : "Hết món";
+    public string StatusText => ConMon ? "Đang phục vụ" : HetMon ? "Hết món" : "Ngừng bán";
     public string StatusBg => ConMon ? "#DCFCE7" : "#FEE2E2";
     public string StatusFg => ConMon ? "#16A34A" : "#EF4444";
 }

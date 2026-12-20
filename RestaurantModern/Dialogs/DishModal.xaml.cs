@@ -7,55 +7,28 @@ namespace RestaurantModern.Dialogs;
 
 public partial class DishModal : Window
 {
-    private string? _editCode;
-    public MenuItemModel? ResultDish { get; private set; }
     public AddDishRequest? ResultRequest { get; private set; }
 
-    public DishModal(IEnumerable<DishCategoryDATA>? categories = null)
+    public DishModal(IReadOnlyList<DishCategoryDATA> categories)
     {
         InitializeComponent();
-        LoadCategories(categories);
+        CmbDanhMuc.ItemsSource = categories;
+        if (categories.Count > 0) CmbDanhMuc.SelectedIndex = 0;
     }
 
-    public DishModal(MenuItemModel editItem, IEnumerable<DishCategoryDATA>? categories = null) : this(categories)
+    public DishModal(MenuItemModel editItem, IReadOnlyList<DishCategoryDATA> categories) : this(categories)
     {
         TxtTitle.Text = "Chỉnh sửa món ăn";
-        _editCode = editItem.MaMon;
         TxtMoTa.Text = editItem.MoTa;
         ImgPreview.Source = editItem.PreviewImage;
-        CmbTrangThai.SelectedIndex = editItem.ConMon ? 0 : 1;
+        CmbTrangThai.SelectedIndex = editItem.ConMon ? 0 : editItem.HetMon ? 1 : 2;
         TxtTenMon.Text = editItem.TenMon;
         TxtMaMon.Text = editItem.MaMon;
         TxtMaMon.IsReadOnly = true;
         TxtDonViTinh.Text = editItem.DonViTinh;
         TxtDonGia.Text = editItem.DonGia.ToString("F0");
 
-        foreach (var item in CmbDanhMuc.Items)
-        {
-            if (item is DishCategoryDATA cat && string.Equals(cat.TenDanhMuc, editItem.DanhMuc, StringComparison.OrdinalIgnoreCase))
-            {
-                CmbDanhMuc.SelectedItem = item;
-                break;
-            }
-        }
-    }
-
-    private void LoadCategories(IEnumerable<DishCategoryDATA>? categories)
-    {
-        var list = categories?.ToList();
-        if (list is null || list.Count == 0)
-        {
-            list =
-            [
-                new DishCategoryDATA(1, "Món Khai Vị"),
-                new DishCategoryDATA(2, "Món Nướng - Chiên"),
-                new DishCategoryDATA(3, "Lẩu & Nước Dùng"),
-                new DishCategoryDATA(4, "Đồ Uống")
-            ];
-        }
-
-        CmbDanhMuc.ItemsSource = list;
-        CmbDanhMuc.SelectedIndex = 0;
+        CmbDanhMuc.SelectedValue = editItem.DanhMucID;
     }
 
     private void Close_Click(object sender, RoutedEventArgs e)
@@ -104,15 +77,19 @@ public partial class DishModal : Window
             return;
         }
 
-        if (CmbDanhMuc.SelectedItem is not DishCategoryDATA selectedCat)
+        if (CmbDanhMuc.SelectedItem is not DishCategoryDATA { DanhMucID: > 0 } selectedCat)
         {
             MessageBox.Show(this, "Vui lòng chọn danh mục món ăn.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         var donViTinh = TxtDonViTinh.Text.Trim();
-        var conMon = CmbTrangThai.SelectedIndex == 0;
-        var trangThai = conMon ? "Đang bán" : "Hết món";
+        var trangThai = CmbTrangThai.SelectedIndex switch
+        {
+            0 => "Đang bán",
+            1 => "Hết món",
+            _ => "Ngừng bán"
+        };
         var maMon = string.IsNullOrWhiteSpace(TxtMaMon.Text) ? null : TxtMaMon.Text.Trim();
         var moTa = string.IsNullOrWhiteSpace(TxtMoTa.Text) ? null : TxtMoTa.Text.Trim();
 
@@ -124,21 +101,6 @@ public partial class DishModal : Window
             moTa,
             trangThai,
             maMon);
-
-        ResultDish = new MenuItemModel
-        {
-            MaMon = maMon ?? _editCode ?? string.Empty,
-            MoTa = TxtMoTa.Text.Trim(),
-            PreviewImage = ImgPreview.Source,
-            TenMon = TxtTenMon.Text.Trim(),
-            DanhMuc = selectedCat.TenDanhMuc,
-            DonGia = donGia,
-            DonViTinh = donViTinh,
-            ConMon = conMon,
-            Icon = selectedCat.TenDanhMuc.Contains("Uống", StringComparison.OrdinalIgnoreCase) ? "🍺"
-                 : selectedCat.TenDanhMuc.Contains("Lẩu", StringComparison.OrdinalIgnoreCase) ? "🍲"
-                 : selectedCat.TenDanhMuc.Contains("Hải sản", StringComparison.OrdinalIgnoreCase) ? "🦐" : "🥩"
-        };
 
         DialogResult = true;
         Close();

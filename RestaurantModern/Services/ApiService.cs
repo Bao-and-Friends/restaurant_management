@@ -137,7 +137,7 @@ public class ApiService : IApiService
         _http = new HttpClient(new SessionGuardHandler(this, handler))
         {
             BaseAddress = new Uri("https://localhost:7216/"),
-            Timeout = TimeSpan.FromSeconds(10)
+            Timeout = TimeSpan.FromSeconds(20)
         };
         _signalR = new SignalRService("https://localhost:7216/hubs/restaurant");
     }
@@ -318,28 +318,42 @@ public class ApiService : IApiService
         }
     }
 
+    private async Task<IReadOnlyList<T>> GetMenuListAsync<T>(string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+        using var response = await _http.SendAsync(request);
+        return await HandleResponse<List<T>>(response);
+    }
+
+    public Task<IReadOnlyList<DishCategoryDATA>> GetDishCategoriesAsync()
+        => GetMenuListAsync<DishCategoryDATA>("api/dish/categories");
+
     public async Task<DishCatalogResult> GetDishesAsync()
     {
         if (Token == OfflineToken)
-            return new(false, "Đang ở chế độ ngoại tuyến. Không thể tải thực đơn từ máy chủ.", []);
+            return DishCatalogResult.Failure("Đang ở chế độ ngoại tuyến. Không thể tải thực đơn từ máy chủ.");
 
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, "api/dish");
-            request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
-            using var res = await _http.SendAsync(request);
+            var dishes = GetMenuListAsync<DishDATA>("api/dish");
+            var categories = GetDishCategoriesAsync();
+            await Task.WhenAll(dishes, categories);
             IsServerConnected = true;
-            var dishes = await HandleResponse<List<DishDATA>>(res);
-            return new(true, null, dishes);
+            return new(true, null, await dishes, await categories);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
             IsServerConnected = false;
-            return new(false, "Không thể kết nối máy chủ để tải thực đơn. Vui lòng thử lại.", []);
+            return DishCatalogResult.Failure("Không thể kết nối máy chủ để tải thực đơn. Vui lòng thử lại.");
         }
-        catch (Exception ex) when (ex is InvalidOperationException or JsonException)
+        catch (InvalidOperationException ex)
         {
-            return new(false, $"Không thể tải thực đơn. {ex.Message}", []);
+            return DishCatalogResult.Failure($"Không thể tải thực đơn. {ex.Message}");
+        }
+        catch (JsonException)
+        {
+            return DishCatalogResult.Failure("Dữ liệu thực đơn trả về không hợp lệ. Vui lòng tải lại.");
         }
     }
 
@@ -550,60 +564,18 @@ public class ApiService : IApiService
     public Task<InsertTablesResponse> InsertTablesAsync(List<AddTableRequest> requests)
         => PostTablesAsync("api/table/Insert-tables", requests);
 
-    public async Task<IEnumerable<DishCategoryDATA>> GetDishCategoriesAsync()
-    {
-        try
-        {
-            var res = await _http.GetAsync("api/dish/categories");
-            var categories = await HandleResponse<List<DishCategoryDATA>>(res);
-            IsServerConnected = true;
-            return categories;
-        }
-        catch
-        {
-            IsServerConnected = false;
-            return [];
-        }
-    }
-
     public Task<InsertDishesResponse> InsertDishAsync(AddDishRequest request)
         => PostDishesAsync("api/dish/Insert-dish", request);
 
     public Task<InsertDishesResponse> InsertDishesAsync(List<AddDishRequest> requests)
         => PostDishesAsync("api/dish/Insert-dishes", requests);
 
-    private async Task<InsertDishesResponse> PostDishesAsync<TBody>(string endpoint, TBody body)
-    {
-        try
-        {
-            var res = await _http.PostAsJsonAsync(endpoint, body);
-            if (res.IsSuccessStatusCode)
-            {
-                var ok = await res.Content.ReadFromJsonAsync<InsertDishesResponse>(JsonOptions);
-                return ok ?? new InsertDishesResponse(true, "Tạo món thành công!");
-            }
-
-            if (res.StatusCode == HttpStatusCode.Unauthorized || res.StatusCode == HttpStatusCode.Forbidden)
-            {
-                var role = CurrentStaff?.VaiTro ?? "Nhân viên";
-                return new InsertDishesResponse(false, $"Từ chối quyền (401/403): Bạn đang đăng nhập vai trò '{role}'. Chỉ tài khoản 'Quản lý' mới có quyền thêm món ăn.");
-            }
-
-            var errMsg = await ExtractServerErrorMessage(res);
-            if (!string.IsNullOrWhiteSpace(errMsg))
-                return new InsertDishesResponse(false, errMsg);
-
-            return new InsertDishesResponse(false, $"Lỗi từ máy chủ (Mã: {(int)res.StatusCode})");
-        }
-        catch (HttpRequestException ex)
-        {
-            return new InsertDishesResponse(false, $"Không thể kết nối đến máy chủ: {ex.Message}");
-        }
-        catch (Exception ex)
-        {
-            return new InsertDishesResponse(false, ex.Message);
-        }
-    }
+    private Task<InsertDishesResponse> PostDishesAsync<TBody>(string endpoint, TBody body)
+        => SendTypedActionAsync(
+            () => _http.PostAsJsonAsync(endpoint, body),
+            message => new InsertDishesResponse(false, message),
+            "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được thêm món.",
+            checkWriteOutcome: true);
 
     private async Task<InsertTablesResponse> PostTablesAsync<TBody>(string endpoint, TBody body)
     {
@@ -764,7 +736,8 @@ public class ApiService : IApiService
         => SendTypedActionAsync(
             () => _http.PutAsJsonAsync($"api/dish/{monId}", request),
             msg => new DishActionResponse(false, msg),
-            "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được chỉnh sửa món.");
+            "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được chỉnh sửa món.",
+            checkWriteOutcome: true);
 
     public async Task<List<ChatContactDto>> GetChatContactsAsync()
     {

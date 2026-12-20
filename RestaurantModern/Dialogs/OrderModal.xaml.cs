@@ -5,7 +5,6 @@ using RestaurantModern.Models;
 using RestaurantModern.Services;
 using RestaurantModern.Styles;
 using RestaurantModern.ViewModels.Common;
-using RestaurantShared.Models.SQLData;
 
 namespace RestaurantModern.Dialogs;
 
@@ -13,8 +12,9 @@ public partial class OrderModal : Window
 {
     private readonly Func<Task<DishCatalogResult>> _loadDishes;
     private readonly Func<IEnumerable<OrderDetailItem>, Task<bool>> _submitOrder;
-    private readonly Dictionary<int, MenuItemModel> _dishes = [];
-    private string _currentCategory = "Tất cả";
+    private MenuCatalog _catalog = MenuCatalog.Empty;
+    private int _currentCategoryId;
+    private bool _priceChanged;
     private Task<bool>? _catalogRefresh;
     private bool _refreshAgain;
     private bool _catalogReady;
@@ -76,54 +76,37 @@ public partial class OrderModal : Window
         ShowCatalogStatus("Đang tải thực đơn…");
         UpdateSummary();
 
-        DishCatalogResult result;
         try
         {
-            result = await _loadDishes();
+            var result = await _loadDishes();
+            if (_closed || _refreshAgain) return false;
+            if (!result.IsSuccess)
+            {
+                ShowCatalogStatus(result.Message ?? "Không thể tải thực đơn.", canRetry: true);
+                return false;
+            }
+
+            _catalog = new MenuCatalog(result.Dishes, result.Categories);
         }
         catch (Exception ex)
         {
-            result = new(false, ViewModelBase.GetRequestError(ex), []);
-        }
-        if (_closed || _refreshAgain) return false;
-
-        if (!result.IsSuccess)
-        {
-            ShowCatalogStatus(result.Message ?? "Không thể tải thực đơn.", canRetry: true);
+            if (!_closed) ShowCatalogStatus(ViewModelBase.GetRequestError(ex), canRetry: true);
             return false;
         }
 
-        _dishes.Clear();
-        foreach (var dish in result.Dishes)
-        {
-            bool isAvailable = DishDATA.IsAvailableForOrdering(dish.TrangThai);
-            if (!isAvailable && !string.Equals(dish.TrangThai?.Trim(), "Hết món", StringComparison.OrdinalIgnoreCase))
-                continue;
+        _currentCategoryId = _catalog.FindFilter(_currentCategoryId).DanhMucID;
+        LstCategories.ItemsSource = _catalog.Filters;
 
-            _dishes[dish.MonID] = new MenuItemModel
-            {
-                MonID = dish.MonID,
-                MaMon = dish.MaMon,
-                TenMon = dish.TenMon,
-                DanhMuc = string.IsNullOrWhiteSpace(dish.TenDanhMuc) ? "Món chính" : dish.TenDanhMuc,
-                DonGia = dish.DonGia,
-                DonViTinh = dish.DonViTinh,
-                ConMon = isAvailable,
-                Icon = ResolveIcon(dish.TenDanhMuc)
-            };
+        // Chỉ cập nhật các phần đang chọn trong popup, không sửa giá món đã lên hóa đơn.
+        foreach (var item in SelectedItems)
+        {
+            if (!_catalog.Dishes.TryGetValue(item.MonID, out var dish)) continue;
+            _priceChanged |= item.DonGia != dish.DonGia;
+            item.DonGia = dish.DonGia;
+            item.TenMon = dish.TenMon;
         }
 
-        var categories = new List<string> { "Tất cả" };
-        categories.AddRange(_dishes.Values
-            .Select(dish => dish.DanhMuc)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(category => category));
-        if (!categories.Contains(_currentCategory, StringComparer.OrdinalIgnoreCase))
-            _currentCategory = "Tất cả";
-        LstCategories.ItemsSource = categories;
-
         _catalogReady = true;
-        ShowCatalogStatus(_dishes.Count == 0 ? "Thực đơn chưa có món." : null);
         ApplyFilter();
         UpdateSummary();
         return true;
@@ -131,49 +114,32 @@ public partial class OrderModal : Window
 
     private void ShowCatalogStatus(string? message, bool canRetry = false)
     {
-        TxtCatalogStatus.Text = message;
+        TxtCatalogStatus.Text = message ?? string.Empty;
         CatalogStatus.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
         BtnRetryCatalog.Visibility = canRetry ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private bool CanOrder(int monId) =>
-        _catalogReady && _dishes.TryGetValue(monId, out var dish) && dish.ConMon;
+        _catalogReady && _catalog.Dishes.TryGetValue(monId, out var dish) && dish.ConMon;
 
     private async void RetryCatalog_Click(object sender, RoutedEventArgs e) => await RefreshDishesAsync();
 
-    private static string ResolveIcon(string? category)
-    {
-        if (string.IsNullOrWhiteSpace(category)) return "🍽";
-        var cat = category.ToLowerInvariant();
-        if (cat.Contains("lẩu") || cat.Contains("nướng")) return "🍲";
-        if (cat.Contains("hải sản") || cat.Contains("tôm") || cat.Contains("cá") || cat.Contains("mực")) return "🦐";
-        if (cat.Contains("khai vị") || cat.Contains("gỏi") || cat.Contains("rau")) return "🥗";
-        if (cat.Contains("uống") || cat.Contains("bia") || cat.Contains("nước")) return "🍺";
-        if (cat.Contains("bò") || cat.Contains("thịt") || cat.Contains("heo") || cat.Contains("gà")) return "🥩";
-        return "🍽";
-    }
-
     private void ApplyFilter()
     {
-        var q = _dishes.Values.AsEnumerable();
-        if (_currentCategory != "Tất cả")
-            q = q.Where(x => string.Equals(x.DanhMuc, _currentCategory, StringComparison.OrdinalIgnoreCase));
+        LstDishes.ItemsSource = _catalog.Filter(_currentCategoryId, TxtSearchDish.Text)
+            .Where(dish => dish.ConMon || dish.HetMon)
+            .ToList();
 
-        var search = TxtSearchDish.Text?.Trim() ?? string.Empty;
-        if (!string.IsNullOrEmpty(search))
-        {
-            q = q.Where(x => x.TenMon.Contains(search, StringComparison.OrdinalIgnoreCase)
-                             || x.MaMon.Contains(search, StringComparison.OrdinalIgnoreCase));
-        }
-
-        LstDishes.ItemsSource = q.ToList();
+        if (_catalogReady)
+            ShowCatalogStatus(_priceChanged ? "Giá món đã thay đổi. Vui lòng kiểm tra tổng tiền trước khi xác nhận."
+                : LstDishes.Items.Count == 0 ? "Không có món phù hợp." : null);
     }
 
     private void Category_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is string cat)
+        if (sender is Button { Tag: int categoryId })
         {
-            _currentCategory = cat;
+            _currentCategoryId = categoryId;
             ApplyFilter();
         }
     }
@@ -279,7 +245,8 @@ public partial class OrderModal : Window
         _isConfirming = true;
         try
         {
-            if (!await RefreshDishesAsync() || SelectedItems.Count == 0 ||
+            _priceChanged = false;
+            if (!await RefreshDishesAsync() || _priceChanged || SelectedItems.Count == 0 ||
                 SelectedItems.Any(item => !CanOrder(item.MonID))) return;
 
             var note = TxtOrderNotes.Text.Trim();

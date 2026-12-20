@@ -57,7 +57,7 @@
                     <DockPanel Grid.Row="0" Margin="0,0,0,14">
                         <TextBox x:Name="TxtSearchDish" TextChanged="SearchDish_TextChanged" 
                                  Width="200" Height="38" VerticalContentAlignment="Center" DockPanel.Dock="Right"
-                                 ToolTip="Tìm theo tên món..."/>
+                                 ToolTip="Tìm theo tên hoặc mã món..."/>
                         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,10,0">
                             <ItemsControl x:Name="LstCategories">
                                 <ItemsControl.ItemsPanel>
@@ -67,7 +67,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Content="{Binding}" Click="Category_Click" Tag="{Binding}"
+                                        <Button Content="{Binding TenDanhMuc}" Click="Category_Click" Tag="{Binding DanhMucID}"
                                                 Style="{StaticResource SecondaryButton}" Height="34" Padding="12,2" Margin="0,0,6,0"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

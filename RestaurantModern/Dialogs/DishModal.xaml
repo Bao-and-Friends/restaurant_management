@@ -50,12 +50,12 @@
 
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Tên món ăn *" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                            <TextBox x:Name="TxtTenMon" Height="44" ToolTip="Ví dụ: Lẩu Thái Hải Sản"/>
+                            <TextBox x:Name="TxtTenMon" MaxLength="100" Height="44" ToolTip="Ví dụ: Lẩu Thái Hải Sản"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Mã món (tùy chọn)" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                            <TextBox x:Name="TxtMaMon" Height="44" ToolTip="Để trống để tự sinh (M008...)"/>
+                            <TextBox x:Name="TxtMaMon" MaxLength="10" Height="44" ToolTip="Để trống để máy chủ tự sinh mã"/>
                         </StackPanel>
                     </Grid>
                     <TextBlock Text="* Để trống mã món nếu muốn hệ thống tự động sinh số (M001, M002...)" 
@@ -76,7 +76,7 @@
 
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Đơn vị tính *" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                            <TextBox x:Name="TxtDonViTinh" Text="Đĩa" Height="44"/>
+                            <TextBox x:Name="TxtDonViTinh" MaxLength="30" Text="Đĩa" Height="44"/>
                         </StackPanel>
                     </Grid>
 
@@ -90,24 +90,25 @@
 
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Đơn giá (VNĐ) *" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                            <TextBox x:Name="TxtDonGia" Text="150000" Height="44"/>
+                            <TextBox x:Name="TxtDonGia" MaxLength="16" Text="150000" Height="44"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Tình trạng phục vụ *" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
                             <ComboBox x:Name="CmbTrangThai" Height="44" SelectedIndex="0">
                                 <ComboBoxItem Content="Đang phục vụ"/>
-                                <ComboBoxItem Content="Hết món / Ngưng bán"/>
+                                <ComboBoxItem Content="Hết món"/>
+                                <ComboBoxItem Content="Ngừng bán"/>
                             </ComboBox>
                         </StackPanel>
                     </Grid>
 
                     <!-- Ghi chú / Mô tả -->
                     <TextBlock Text="Mô tả món ăn" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                    <TextBox x:Name="TxtMoTa" Height="54" TextWrapping="Wrap" AcceptsReturn="True" ToolTip="Thành phần, độ cay, lưu ý chế biến..."/>
+                    <TextBox x:Name="TxtMoTa" MaxLength="500" Height="54" TextWrapping="Wrap" AcceptsReturn="True" ToolTip="Thành phần, độ cay, lưu ý chế biến..."/>
                     <TextBlock Text="Ảnh món ăn (xem trước cục bộ)" FontWeight="Bold" Margin="0,14,0,6"/>
                     <WrapPanel><Border Width="84" Height="84" Background="{StaticResource Brush.Surface.Subtle}" Margin="0,0,12,0" CornerRadius="8"><Image x:Name="ImgPreview" Stretch="Uniform"/></Border><StackPanel VerticalAlignment="Center"><Button Content="Chọn ảnh" Click="ChooseImage_Click" Style="{StaticResource SecondaryButton}" Height="34"/><Button Content="Bỏ ảnh" Click="ClearImage_Click" Style="{StaticResource SecondaryButton}" Height="30" Margin="0,6,0,0"/></StackPanel></WrapPanel>
-                    <TextBlock Text="Ảnh và mô tả hiện chỉ lưu trong dữ liệu demo, chưa tải lên server." TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="11" Margin="0,6,0,0"/>
+                    <TextBlock Text="Ảnh chỉ dùng để xem trước trên máy này. Mô tả được lưu cùng thông tin món ăn." TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="11" Margin="0,6,0,0"/>
                 </StackPanel>
             </ScrollViewer>
 

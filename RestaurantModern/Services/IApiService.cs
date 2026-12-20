@@ -3,7 +3,11 @@ using RestaurantShared.Models.SQLData;
 
 namespace RestaurantModern.Services;
 
-public record DishCatalogResult(bool IsSuccess, string? Message, IReadOnlyList<DishDATA> Dishes);
+public record DishCatalogResult(bool IsSuccess, string? Message, IReadOnlyList<DishDATA> Dishes,
+    IReadOnlyList<DishCategoryDATA> Categories)
+{
+    public static DishCatalogResult Failure(string message) => new(false, message, [], []);
+}
 
 public interface IApiService
 {
@@ -46,7 +50,7 @@ public interface IApiService
     Task<InsertTablesResponse> InsertTablesAsync(List<AddTableRequest> requests);
     Task<TableActionResponse> UpdateTableAsync(int banId, UpdateTableRequest request);
     Task<ApiResponse> DeleteTableAsync(int banId);
-    Task<IEnumerable<DishCategoryDATA>> GetDishCategoriesAsync();
+    Task<IReadOnlyList<DishCategoryDATA>> GetDishCategoriesAsync();
     Task<InsertDishesResponse> InsertDishAsync(AddDishRequest request);
     Task<InsertDishesResponse> InsertDishesAsync(List<AddDishRequest> requests);
     Task<DishActionResponse> UpdateDishAsync(int monId, UpdateDishRequest request);

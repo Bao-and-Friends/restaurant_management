@@ -87,6 +87,7 @@ namespace RestaurantAPI.Services.Implement
             if (createdDishes.Count != requests.Count)
                 return Error.Failure("Dish.CreateFail", "Lỗi khi thêm món ăn vào cơ sở dữ liệu!");
 
+            await dishNotifier.NotifyDishCatalogChangedAsync();
             return createdDishes;
         }
 
