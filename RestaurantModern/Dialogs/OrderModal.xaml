@@ -9,6 +9,48 @@
         AllowsTransparency="True"
         Background="Transparent">
 
+    <Window.Resources>
+        <Style x:Key="CategoryArrow" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+        <Style x:Key="CategoryItem" TargetType="ListBoxItem">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,5,0"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding TenDanhMuc}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Chip" Height="34" Padding="8,0" CornerRadius="9" BorderThickness="1"
+                                Background="{StaticResource Brush.Button.SecondaryBg}"
+                                BorderBrush="{StaticResource Brush.Button.SecondaryBorder}">
+                            <TextBlock x:Name="Label" Text="{Binding TenDanhMuc}" VerticalAlignment="Center"
+                                       FontWeight="Bold" FontSize="12"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="{StaticResource Brush.Button.SecondaryHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="{StaticResource Brush.Text.Primary}"/>
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource Brush.Text.Primary}"/>
+                                <Setter TargetName="Label" Property="Foreground" Value="{StaticResource Brush.Text.White}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <Border Background="White" CornerRadius="18" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" Margin="14">
         <Border.Effect>
             <DropShadowEffect BlurRadius="30" ShadowDepth="4" Opacity="0.18" Color="#14243D"/>
@@ -28,8 +70,28 @@
                 <Button x:Name="BtnCloseOrder" DockPanel.Dock="Right" Content="✕" Click="Close_Click"
                         Background="Transparent" BorderThickness="0" FontSize="18" FontWeight="Bold" 
                         Foreground="{StaticResource Brush.Text.Muted}" Cursor="Hand" Width="34" Height="34"/>
+                <Grid DockPanel.Dock="Right" Width="260" Height="38" Margin="16,0,12,0" VerticalAlignment="Center">
+                    <TextBox x:Name="TxtSearchDish" TextChanged="SearchDish_TextChanged"
+                             Height="38" Padding="36,0,12,0" VerticalContentAlignment="Center"
+                             AutomationProperties.Name="Tìm theo tên hoặc mã món" ToolTip="Tìm theo tên hoặc mã món"/>
+                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" FontSize="15" Margin="12,0,0,0"
+                               Foreground="{StaticResource Brush.Text.Secondary}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    <TextBlock Text="Tìm theo tên hoặc mã món" Margin="37,0,0,0" VerticalAlignment="Center"
+                               Foreground="{StaticResource Brush.Text.Secondary}" IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=TxtSearchDish}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
                 <StackPanel>
-                    <TextBlock x:Name="TxtModalTitle" Text="Gọi món · Bàn 02" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
+                    <TextBlock x:Name="TxtModalTitle" Text="Gọi món · Bàn 02" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="Chọn món ăn từ thực đơn để bổ sung vào phiên phục vụ của bàn." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,3,0,0"/>
                 </StackPanel>
             </DockPanel>
@@ -53,25 +115,27 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Filter & Search Bar -->
-                    <DockPanel Grid.Row="0" Margin="0,0,0,14">
-                        <TextBox x:Name="TxtSearchDish" TextChanged="SearchDish_TextChanged" 
-                                 Width="200" Height="38" VerticalContentAlignment="Center" DockPanel.Dock="Right"
-                                 ToolTip="Tìm theo tên hoặc mã món..."/>
-                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,10,0">
-                            <ItemsControl x:Name="LstCategories">
-                                <ItemsControl.ItemsPanel>
+                    <!-- Thanh danh mục có vùng cuộn riêng, tách khỏi danh sách món. -->
+                    <DockPanel x:Name="CategoryBar" Grid.Row="0" Margin="0,0,0,14" Background="Transparent"
+                               PreviewMouseWheel="CategoryBar_PreviewMouseWheel">
+                        <Button x:Name="BtnCategoryLeft" DockPanel.Dock="Left" Style="{StaticResource CategoryArrow}"
+                                Content="&#xE76B;" ToolTip="Cuộn danh mục sang trái" Margin="0,0,5,0" Click="ScrollCategories_Click"/>
+                        <Button x:Name="BtnCategoryRight" DockPanel.Dock="Right" Style="{StaticResource CategoryArrow}"
+                                Content="&#xE76C;" ToolTip="Cuộn danh mục sang phải" Click="ScrollCategories_Click"/>
+                        <ScrollViewer x:Name="CategoryScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                      PanningMode="HorizontalOnly" Focusable="False" ScrollChanged="CategoryScroll_ScrollChanged">
+                            <ListBox x:Name="LstCategories" AutomationProperties.Name="Danh mục món"
+                                     SelectedValuePath="DanhMucID" SelectionChanged="Category_SelectionChanged"
+                                     ItemContainerStyle="{StaticResource CategoryItem}">
+                                <ListBox.Template>
+                                    <ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate>
+                                </ListBox.Template>
+                                <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center"/>
                                     </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Content="{Binding TenDanhMuc}" Click="Category_Click" Tag="{Binding DanhMucID}"
-                                                Style="{StaticResource SecondaryButton}" Height="34" Padding="12,2" Margin="0,0,6,0"/>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                </ListBox.ItemsPanel>
+                            </ListBox>
                         </ScrollViewer>
                     </DockPanel>
 

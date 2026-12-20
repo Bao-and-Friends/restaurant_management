@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
 using RestaurantModern.Models;
 using RestaurantModern.Services;
 using RestaurantModern.Styles;
@@ -14,6 +16,7 @@ public partial class OrderModal : Window
     private readonly Func<IEnumerable<OrderDetailItem>, Task<bool>> _submitOrder;
     private MenuCatalog _catalog = MenuCatalog.Empty;
     private int _currentCategoryId;
+    private HwndSource? _windowSource;
     private bool _priceChanged;
     private Task<bool>? _catalogRefresh;
     private bool _refreshAgain;
@@ -34,9 +37,19 @@ public partial class OrderModal : Window
         LstSelectedItems.ItemsSource = SelectedItems;
         SelectedItems.CollectionChanged += (_, _) => UpdateSummary();
 
+        SourceInitialized += (_, _) =>
+        {
+            _windowSource = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+            _windowSource?.AddHook(HandleHorizontalWheel);
+        };
         Loaded += async (_, _) => await RefreshDishesAsync();
         Closing += (_, args) => args.Cancel = _isConfirming;
-        Closed += (_, _) => _closed = true;
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            if (_windowSource is { IsDisposed: false })
+                _windowSource.RemoveHook(HandleHorizontalWheel);
+        };
     }
 
     public void OnDishCatalogChanged()
@@ -96,6 +109,7 @@ public partial class OrderModal : Window
 
         _currentCategoryId = _catalog.FindFilter(_currentCategoryId).DanhMucID;
         LstCategories.ItemsSource = _catalog.Filters;
+        LstCategories.SelectedValue = _currentCategoryId;
 
         // Chỉ cập nhật các phần đang chọn trong popup, không sửa giá món đã lên hóa đơn.
         foreach (var item in SelectedItems)
@@ -135,13 +149,51 @@ public partial class OrderModal : Window
                 : LstDishes.Items.Count == 0 ? "Không có món phù hợp." : null);
     }
 
-    private void Category_Click(object sender, RoutedEventArgs e)
+    private void Category_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is Button { Tag: int categoryId })
+        if (LstCategories.SelectedValue is not int categoryId || categoryId == _currentCategoryId) return;
+
+        _currentCategoryId = categoryId;
+        LstCategories.ScrollIntoView(LstCategories.SelectedItem);
+        ApplyFilter();
+    }
+
+    private void CategoryScroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        // So với cả thanh để hai nút không tự chiếm chỗ khi các danh mục đã vừa.
+        var overflow = CategoryScroll.ExtentWidth > CategoryBar.ActualWidth + 0.5;
+        BtnCategoryLeft.Visibility = BtnCategoryRight.Visibility = overflow ? Visibility.Visible : Visibility.Collapsed;
+        BtnCategoryLeft.IsEnabled = CategoryScroll.HorizontalOffset > 0.5;
+        BtnCategoryRight.IsEnabled = CategoryScroll.HorizontalOffset < CategoryScroll.ScrollableWidth - 0.5;
+    }
+
+    private void ScrollCategories(double distance)
+    {
+        var target = Math.Clamp(CategoryScroll.HorizontalOffset + distance, 0, CategoryScroll.ScrollableWidth);
+        CategoryScroll.ScrollToHorizontalOffset(target);
+    }
+
+    private void ScrollCategories_Click(object sender, RoutedEventArgs e) =>
+        ScrollCategories(CategoryScroll.ViewportWidth * (sender == BtnCategoryLeft ? -0.75 : 0.75));
+
+    private void CategoryBar_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (CategoryScroll.ScrollableWidth <= 0) return;
+        ScrollCategories(-e.Delta);
+        e.Handled = true;
+    }
+
+    // WPF không chuyển WM_MOUSEHWHEEL của touchpad/chuột ngang thành PreviewMouseWheel.
+    private IntPtr HandleHorizontalWheel(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WmMouseHWheel = 0x020E;
+        if (message == WmMouseHWheel && CategoryBar.IsMouseOver && CategoryScroll.ScrollableWidth > 0)
         {
-            _currentCategoryId = categoryId;
-            ApplyFilter();
+            var delta = unchecked((short)(wParam.ToInt64() >> 16));
+            ScrollCategories(delta);
+            handled = true;
         }
+        return IntPtr.Zero;
     }
 
     private void SearchDish_TextChanged(object sender, TextChangedEventArgs e)
