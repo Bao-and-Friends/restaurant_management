@@ -1,4 +1,5 @@
 -- Dữ liệu minh họa cho schema vừa được khởi tạo. Chạy trong database test/demo.
+-- Database đã có dữ liệu thì chỉ chạy Add_Menu_Items.sql để bổ sung thực đơn.
 -- SESSION_CONTEXT(N'DemoPasswordHash') phải chứa hash BCrypt được tạo riêng cho demo.
 USE RestaurantManagement;
 GO
@@ -96,7 +97,8 @@ VALUES
 (N'Món Khai Vị'),
 (N'Món Nướng - Chiên'),
 (N'Lẩu & Nước Dùng'),
-(N'Đồ Uống');
+(N'Đồ Uống'),
+(N'Món No');
 
 -- 9. Thêm món ăn theo khóa danh mục đã tạo.
 INSERT INTO dbo.MONAN (MaMon, TenMon, DonGia, DonViTinh, MoTa, DanhMucID, TrangThai)
@@ -108,12 +110,35 @@ FROM (VALUES
     ('M004', N'Sụn Gà Chiên Nước Mắm', 119000, N'Dĩa', N'Sụn gà giòn đậm đà', N'Món Nướng - Chiên'),
     ('M005', N'Lẩu Thái Hải Sản', 299000, N'Nồi', N'Lẩu chua cay tôm mực bò nấm', N'Lẩu & Nước Dùng'),
     ('M006', N'Bia Tiger Bạc', 25000, N'Lon', N'Bia Tiger lon 330ml', N'Đồ Uống'),
-    ('M007', N'Nước Suối Aquafina', 15000, N'Chai', N'Nước tinh khiết 500ml', N'Đồ Uống')
+    ('M007', N'Nước Suối Aquafina', 15000, N'Chai', N'Nước tinh khiết 500ml', N'Đồ Uống'),
+    -- M008–M029 cũng có trong Add_Menu_Items.sql dành cho database đã khởi tạo.
+    ('M008', N'Khoai Tây Lắc Phô Mai', 59000, N'Dĩa', N'Khoai tây chiên giòn, lắc bột phô mai ngay khi còn nóng.', N'Món Khai Vị'),
+    ('M009', N'Đậu Hũ Chiên Giòn', 59000, N'Dĩa', N'Đậu hũ chiên vàng, vỏ giòn ruột mềm, ăn kèm tương ớt.', N'Món Khai Vị'),
+    ('M010', N'Gỏi Xoài Tôm Khô', 99000, N'Dĩa', N'Xoài xanh bào sợi trộn tôm khô, rau răm và nước mắm chua ngọt.', N'Món Khai Vị'),
+    ('M011', N'Gỏi Bò Bóp Thấu', 119000, N'Dĩa', N'Thịt bò trộn khế chua, chuối chát, hành tây và rau thơm.', N'Món Khai Vị'),
+    ('M012', N'Chân Gà Nướng Muối Ớt', 89000, N'Phần', N'Chân gà ướp muối ớt, nướng vàng, chấm muối tắc.', N'Món Nướng - Chiên'),
+    ('M013', N'Ba Rọi Nướng Mật Ong', 129000, N'Phần', N'Ba rọi heo ướp mật ong và tỏi, nướng xém cạnh.', N'Món Nướng - Chiên'),
+    ('M014', N'Ếch Xào Sả Ớt', 119000, N'Dĩa', N'Thịt ếch xào săn với sả băm, tỏi và ớt tươi.', N'Món Nướng - Chiên'),
+    ('M015', N'Tôm Nướng Muối Ớt', 159000, N'Phần', N'Tôm nguyên vỏ ướp muối ớt, nướng trên than hồng.', N'Món Nướng - Chiên'),
+    ('M016', N'Mực Chiên Giòn', 149000, N'Dĩa', N'Mực cắt khoanh tẩm bột chiên giòn, ăn kèm sốt chấm.', N'Món Nướng - Chiên'),
+    ('M017', N'Bạch Tuộc Nướng Sa Tế', 159000, N'Phần', N'Bạch tuộc ướp sa tế cay, nướng thơm, dùng kèm dưa leo.', N'Món Nướng - Chiên'),
+    ('M018', N'Lẩu Bò Nhúng Mẻ', 269000, N'Nồi', N'Nước lẩu chua dịu từ cơm mẻ, dùng với bò thái mỏng, rau và bún.', N'Lẩu & Nước Dùng'),
+    ('M019', N'Mì Xào Hải Sản', 99000, N'Dĩa', N'Mì xào tôm, mực và cải thìa, rắc tiêu xay.', N'Món No'),
+    ('M020', N'Mì Xào Bò', 89000, N'Dĩa', N'Mì xào thịt bò, hành tây và rau cải với dầu hào.', N'Món No'),
+    ('M021', N'Cơm Chiên Hải Sản', 109000, N'Dĩa', N'Cơm chiên tơi với tôm, mực, trứng và rau củ thái hạt lựu.', N'Món No'),
+    ('M022', N'Bò Lúc Lắc Khoai Tây', 149000, N'Phần', N'Bò cắt khối áp chảo với ớt chuông, ăn kèm khoai tây chiên.', N'Món No'),
+    ('M023', N'7UP', 18000, N'Lon', N'Nước ngọt có ga vị chanh, dùng lạnh.', N'Đồ Uống'),
+    ('M024', N'Coca-Cola', 18000, N'Lon', N'Nước ngọt có ga vị cola nguyên bản.', N'Đồ Uống'),
+    ('M025', N'Coca-Cola Zero Sugar', 18000, N'Lon', N'Coca-Cola không đường, dùng lạnh.', N'Đồ Uống'),
+    ('M026', N'Pepsi', 18000, N'Lon', N'Pepsi vị cola truyền thống, dùng kèm đá.', N'Đồ Uống'),
+    ('M027', N'Pepsi Không Calo Vị Chanh', 18000, N'Lon', N'Pepsi không calo với hương chanh, dùng lạnh.', N'Đồ Uống'),
+    ('M028', N'Sting Dâu', 20000, N'Lon', N'Nước tăng lực vị dâu, dùng lạnh.', N'Đồ Uống'),
+    ('M029', N'Soju', 89000, N'Chai', N'Rượu soju vị truyền thống, chai 360 ml, dùng lạnh.', N'Đồ Uống')
 ) v(MaMon, TenMon, DonGia, DonViTinh, MoTa, TenDanhMuc)
 JOIN dbo.DANHMUCMON d ON d.TenDanhMuc=v.TenDanhMuc;
 
 -- Đồng bộ sequence món ăn sau khi nạp dữ liệu mẫu
-ALTER SEQUENCE dbo.seq_MaMon RESTART WITH 8;
+ALTER SEQUENCE dbo.seq_MaMon RESTART WITH 30;
 
 -- 10. Thêm khuyến mãi mẫu
 INSERT INTO dbo.KHUYENMAI (MaKM, TenKM, LoaiKM, GiaTri, DieuKienToiThieu, MoTa, SoLuongToiDa, NgayBatDau, NgayKetThuc, TrangThai)
