@@ -55,12 +55,9 @@
                 </Grid.RowDefinitions>
 
                 <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button ui:ButtonProgress.BusyText="Đang tải…" Content="Làm mới" Command="{Binding RefreshCommand}" Style="{StaticResource RequestSecondaryButton}" Height="36" Padding="12,4" Margin="0,0,8,0"/>
-                        <Button ui:ButtonProgress.BusyText="Đang xử lý…" ui:ButtonProgress.IsBusy="{Binding IsLoading}" Content="+ Thêm món ngay" Click="OpenOrderModal_Click"
-                                Visibility="{Binding ShowOrderButton, Converter={StaticResource BoolToVis}}"
-                                Style="{StaticResource RequestPrimaryButton}" Height="36" Padding="14,4"/>
-                    </StackPanel>
+                    <Button DockPanel.Dock="Right" ui:ButtonProgress.BusyText="Đang xử lý…" ui:ButtonProgress.IsBusy="{Binding IsLoading}"
+                            Content="+ Thêm món ngay" Click="OpenOrderModal_Click" Visibility="{Binding ShowOrderButton, Converter={StaticResource BoolToVis}}"
+                            Style="{StaticResource RequestPrimaryButton}" Height="36" Padding="14,4"/>
                     <StackPanel>
                         <TextBlock Text="Các món trong phiên phục vụ" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
                         <TextBlock Text="{Binding ActiveBillInfo}" FontSize="12.5" Foreground="{StaticResource Brush.Text.Secondary}" Margin="0,2,0,0"/>

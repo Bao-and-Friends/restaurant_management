@@ -7,9 +7,7 @@ namespace RestaurantAPI.DAO.Implement
 {
     public class StaffRepository(DbSession session): IStaffRepository
     {
-        public async Task<IEnumerable<StaffDATA>> GetAllStaffAsync()
-        {
-            string query = @"
+        private const string StaffColumns = @"
                 SELECT
                     NV.NhanVienID,
                     NV.MaNV, 
@@ -20,13 +18,55 @@ namespace RestaurantAPI.DAO.Implement
                     NV.SoDienThoai, 
                     NV.DiaChi,
                     TK.Email,
-                    NV.TrangThai
+                    NV.TrangThai ";
+
+        public async Task<IEnumerable<StaffDATA>> GetAllStaffAsync()
+        {
+            const string query = StaffColumns + @"
                 FROM NHANVIEN NV
                 LEFT JOIN TAIKHOAN TK ON TK.NhanVienID = NV.NhanVienID";
             return await session.Connect.QueryAsync<StaffDATA>(query, transaction: session.Transaction);
         }
 
-        public async Task<StaffDATA?> GetByIdAsync(int id)
+        public Task<StaffDATA?> GetForUpdateAsync(int id)
+        {
+            const string query = StaffColumns + @"
+                FROM NHANVIEN NV WITH (UPDLOCK, HOLDLOCK)
+                LEFT JOIN TAIKHOAN TK WITH (UPDLOCK, HOLDLOCK) ON TK.NhanVienID = NV.NhanVienID
+                WHERE NV.NhanVienID = @Id";
+            return session.Connect.QuerySingleOrDefaultAsync<StaffDATA>(query, new { Id = id }, session.Transaction);
+        }
+
+        public async Task<bool> UpdateStaffAsync(int id, StaffEditData data)
+        {
+            const string query = @"
+                UPDATE NHANVIEN
+                SET HoTen = @HoTen, NgaySinh = @NgaySinh, GioiTinh = @GioiTinh,
+                    SoDienThoai = @SoDienThoai, DiaChi = @DiaChi,
+                    VaiTro = @VaiTro, TrangThai = @TrangThai
+                WHERE NhanVienID = @Id";
+            var rows = await session.Connect.ExecuteAsync(query, new
+            {
+                Id = id, data.HoTen, NgaySinh = data.NgaySinh?.ToDateTime(TimeOnly.MinValue),
+                data.GioiTinh, data.SoDienThoai, data.DiaChi, data.VaiTro, data.TrangThai
+            }, session.Transaction);
+            return rows == 1;
+        }
+
+        public async Task<bool> HasCurrentAccessAsync(string maNV, string role)
+        {
+            const string query = @"
+                SELECT COUNT(1) FROM NHANVIEN NV WITH (HOLDLOCK)
+                JOIN TAIKHOAN TK ON TK.NhanVienID = NV.NhanVienID
+                WHERE NV.MaNV = @MaNV AND NV.VaiTro = @Role
+                  AND NV.TrangThai = N'Đang làm' AND TK.TrangThai = N'Hoạt động'";
+            // MaNV là varchar. Giữ đúng kiểu tham số để SQL Server có thể tra cứu theo chỉ mục.
+            var code = new DbString { IsAnsi = true, Value = maNV };
+            return await session.Connect.ExecuteScalarAsync<int>(query,
+                new { MaNV = code, Role = role }, session.Transaction) == 1;
+        }
+
+        public async Task<StaffDATA?> GetActiveByIdAsync(int id)
         {
             string query = @"
                 SELECT 
@@ -42,7 +82,7 @@ namespace RestaurantAPI.DAO.Implement
                     TK.TrangThai
                 FROM NHANVIEN NV
                 LEFT JOIN TAIKHOAN TK ON TK.NhanVienID = NV.NhanVienID
-                WHERE NV.NhanVienID = @Id";
+                WHERE NV.NhanVienID = @Id AND NV.TrangThai = N'Đang làm'";
             return await session.Connect.QueryFirstOrDefaultAsync<StaffDATA>(query, new { Id = id }, session.Transaction);
         }
 

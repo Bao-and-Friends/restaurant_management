@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using RestaurantAPI.Common;
 using RestaurantAPI.Services.Interface;
 using RestaurantShared.DTOs;
+using System.Security.Claims;
 
 namespace RestaurantAPI.Controllers
 {
@@ -16,6 +17,20 @@ namespace RestaurantAPI.Controllers
         {
             var staffs = await staffService.GetAllStaffAsync();
             return Ok(staffs);
+        }
+
+        [HttpPut("{nhanVienId:int}")]
+        public async Task<IActionResult> Update(int nhanVienId, [FromBody] UpdateStaffRequest request)
+        {
+            var managerCode = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(managerCode))
+                return Unauthorized(new ApiResponse(false, "Không xác định được nhân viên đăng nhập."));
+
+            var result = await staffService.UpdateStaffAsync(managerCode, nhanVienId, request);
+            return result.Match(
+                _ => Ok(new ApiResponse(true, "Đã cập nhật thông tin nhân viên.")),
+                errors => this.Problem(errors)
+            );
         }
 
         // Tạo 1 nhân viên kèm tài khoản đăng nhập (gom về StaffController để tránh chồng lấn với AccountController)

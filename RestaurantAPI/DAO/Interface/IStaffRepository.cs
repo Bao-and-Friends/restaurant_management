@@ -1,10 +1,14 @@
 ﻿using RestaurantShared.Models.SQLData;
+using RestaurantShared.DTOs;
 
 namespace RestaurantAPI.DAO.Interface
 {
     public interface IStaffRepository
     {
-        Task<StaffDATA?> GetByIdAsync(int id);
+        Task<StaffDATA?> GetActiveByIdAsync(int id);
+        Task<bool> HasCurrentAccessAsync(string maNV, string role);
+        Task<StaffDATA?> GetForUpdateAsync(int id);
+        Task<bool> UpdateStaffAsync(int id, StaffEditData data);
         Task<StaffDATA?> GetByMaNVAsync(string maNV);
         Task<IEnumerable<StaffDATA>> GetAllStaffAsync();
         Task<List<string>> GetExistingPhoneConflictsAsync(IReadOnlyList<string> phones);

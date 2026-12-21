@@ -82,6 +82,16 @@ namespace RestaurantAPI.Services
                 // Hỗ trợ truyền JWT Token qua Query String cho SignalR (WebSocket không gửi được custom headers)
                 options.Events = new JwtBearerEvents
                 {
+                    // Vai trò trong JWT có thể đã cũ sau khi quản lý sửa thẻ nhân viên.
+                    OnTokenValidated = async context =>
+                    {
+                        var code = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                        var role = context.Principal?.FindFirstValue(ClaimTypes.Role);
+                        var staff = context.HttpContext.RequestServices.GetRequiredService<IStaffRepository>();
+                        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(role)
+                            || !await staff.HasCurrentAccessAsync(code, role))
+                            context.Fail("Quyền truy cập đã thay đổi. Vui lòng đăng nhập lại.");
+                    },
                     OnMessageReceived = context =>
                     {
                         var accessToken = context.Request.Query["access_token"];

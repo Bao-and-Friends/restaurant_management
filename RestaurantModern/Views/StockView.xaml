@@ -12,10 +12,8 @@
                 </Grid.RowDefinitions>
 
                 <DockPanel Grid.Row="0" Margin="0,0,0,16">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button ui:ButtonProgress.BusyText="Đang tải…" Content="Làm mới" Command="{Binding RefreshCommand}" Style="{StaticResource RequestSecondaryButton}" Height="38" Padding="12,0" Margin="0,0,8,0"/>
-                        <Button ui:ButtonProgress.BusyText="Đang xử lý kho…" ui:ButtonProgress.IsBusy="{Binding IsLoading}" Content="+ Nhập kho nguyên liệu" Click="ImportStock_Click" Style="{StaticResource RequestPrimaryButton}" Height="38" Padding="16,0"/>
-                    </StackPanel>
+                    <Button DockPanel.Dock="Right" ui:ButtonProgress.BusyText="Đang xử lý kho…" ui:ButtonProgress.IsBusy="{Binding IsLoading}"
+                            Content="+ Nhập kho nguyên liệu" Click="ImportStock_Click" Style="{StaticResource RequestPrimaryButton}" Height="38" Padding="16,0"/>
                     <StackPanel>
                         <TextBlock Text="Danh mục tồn kho nguyên vật liệu" FontSize="18" FontWeight="Bold"/>
                         <TextBlock Text="{Binding DataSourceNote}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,3,0,0"/>

@@ -24,13 +24,9 @@
 
         <!-- 2. Actions Bar -->
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,16">
-            <DockPanel LastChildFill="True">
-                <Button DockPanel.Dock="Right" Content="Làm mới nhật ký" Command="{Binding RefreshCommand}" Style="{StaticResource SecondaryButton}" Height="38" Padding="14,4"/>
-
-                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" 
-                         Width="340" Height="38" VerticalContentAlignment="Center" HorizontalAlignment="Left"
-                         ToolTip="Tìm theo tên nhân viên, chức năng hoặc hành động..."/>
-            </DockPanel>
+            <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     Width="340" Height="38" VerticalContentAlignment="Center" HorizontalAlignment="Left"
+                     ToolTip="Tìm theo tên nhân viên, chức năng hoặc hành động..."/>
         </Border>
 
         <!-- 3. Logs Table (Khớp Figma 7:409) -->

@@ -79,7 +79,6 @@ public class TableManagementViewModel : ViewModelBase
 
     public RelayCommand FilterCommand { get; }
     public RelayCommand AreaCommand { get; }
-    public AsyncRelayCommand RefreshCommand { get; }
     public RelayCommand SelectTableCommand { get; }
     public AsyncRelayCommand DeleteTableCommand { get; }
 
@@ -90,7 +89,6 @@ public class TableManagementViewModel : ViewModelBase
 
         FilterCommand = new RelayCommand(p => { if (p is string s) SelectedFilter = s; });
         AreaCommand = new RelayCommand(p => { if (p is string s) SelectedArea = s; });
-        RefreshCommand = new AsyncRelayCommand(async () => await LoadTablesAsync(), () => !IsLoading);
         SelectTableCommand = new RelayCommand(p =>
         {
             if (p is TableItem item) _navigate("table-detail", item);

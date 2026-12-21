@@ -21,6 +21,7 @@ public interface IApiService
     event Action<BillOrderUpdatedNotification>? BillOrderUpdated;
     event Action? DishCatalogChanged;
     event Action<NewAccountNotification>? NewAccountCreated;
+    event Action? StaffUpdated;
     event Action<ChatMessageNotification>? ChatMessageReceived;
     event Action<bool>? RealtimeConnectionChanged;
     event Action? CurrentStaffUpdated;
@@ -46,6 +47,7 @@ public interface IApiService
     Task<ProfileResponse> GetProfileAsync();
     Task<ProfileResponse> UpdateProfileAsync(UpdateProfileRequest request);
     Task<ApiResponse> RegisterStaffAsync(RegisterAccountRequest request);
+    Task<ApiResponse> UpdateStaffAsync(int nhanVienId, UpdateStaffRequest request);
     Task<InsertTablesResponse> InsertTableAsync(AddTableRequest request);
     Task<InsertTablesResponse> InsertTablesAsync(List<AddTableRequest> requests);
     Task<TableActionResponse> UpdateTableAsync(int banId, UpdateTableRequest request);

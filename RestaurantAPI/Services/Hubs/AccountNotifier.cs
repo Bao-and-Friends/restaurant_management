@@ -7,6 +7,22 @@ namespace RestaurantAPI.Services.Hubs
 {
     public class AccountNotifier(IHubContext<RestaurantHub> hubContext, ILogger<AccountNotifier> logger) : IAccountNotifier
     {
+        public async Task NotifyStaffUpdatedAsync(string maNV, bool accessChanged)
+        {
+            try
+            {
+                var refresh = hubContext.Clients.Group("Quản lý").SendAsync("StaffUpdated");
+                var expire = accessChanged
+                    ? hubContext.Clients.User(maNV).SendAsync("StaffAccessChanged")
+                    : Task.CompletedTask;
+                await Task.WhenAll(refresh, expire);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Không gửi được thông báo cập nhật nhân viên {MaNV}", maNV);
+            }
+        }
+
         public async Task NotifyAccountCreatedAsync(NewAccountNotification newAccount)
         {
             try

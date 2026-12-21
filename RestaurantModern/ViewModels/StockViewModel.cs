@@ -39,12 +39,9 @@ public class StockViewModel : ViewModelBase
         set => SetProperty(ref _dataSourceNote, value);
     }
 
-    public AsyncRelayCommand RefreshCommand { get; }
-
     public StockViewModel(IApiService? api = null)
     {
         _api = api;
-        RefreshCommand = new AsyncRelayCommand(async () => await LoadStockAsync(), () => !IsLoading);
         _ = LoadStockAsync();
     }
 

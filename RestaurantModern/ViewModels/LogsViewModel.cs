@@ -17,11 +17,8 @@ public class LogsViewModel : ViewModelBase
         set { if (SetProperty(ref _searchText, value)) ApplyFilters(); }
     }
 
-    public RelayCommand RefreshCommand { get; }
-
     public LogsViewModel()
     {
-        RefreshCommand = new RelayCommand(LoadDemoLogs);
         LoadDemoLogs();
     }
 

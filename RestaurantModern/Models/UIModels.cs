@@ -1,3 +1,4 @@
+using RestaurantShared.DTOs;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantModern.Models;
@@ -80,14 +81,34 @@ public class MenuItemModel
     public string StatusFg => ConMon ? "#16A34A" : "#EF4444";
 }
 
-public class StaffItemModel
+public class StaffItemModel(StaffDATA staff)
 {
-    public string MaNV { get; set; } = string.Empty;
-    public string HoTen { get; set; } = string.Empty;
-    public string VaiTro { get; set; } = "Phục vụ";
-    public string SoDienThoai { get; set; } = string.Empty;
-    public string Email { get; set; } = string.Empty;
-    public string TrangThai { get; set; } = "Đang làm việc";
+    public int NhanVienID { get; } = staff.NhanVienID;
+    public string MaNV { get; } = staff.MaNV;
+    public StaffEditData Details { get; } = StaffEditData.FromStaff(staff);
+    public string HoTen => Details.HoTen;
+    public string VaiTro => Details.VaiTro;
+    public string SoDienThoai => Details.SoDienThoai ?? "—";
+    public string Email => Details.Email ?? "—";
+    public string TrangThai => Details.TrangThai;
+}
+
+// Bản nháp riêng để nút Hủy bỏ không làm thay đổi thẻ đang hiển thị.
+public class StaffEditModel(StaffItemModel item)
+{
+    public StaffItemModel Item { get; } = item;
+    public string HoTen { get; set; } = item.HoTen;
+    public DateTime? NgaySinh { get; set; } = item.Details.NgaySinh?.ToDateTime(TimeOnly.MinValue);
+    public string GioiTinh { get; set; } = item.Details.GioiTinh ?? "";
+    public string? SoDienThoai { get; set; } = item.Details.SoDienThoai;
+    public string? Email { get; set; } = item.Details.Email;
+    public string? DiaChi { get; set; } = item.Details.DiaChi;
+    public string VaiTro { get; set; } = item.VaiTro;
+    public string TrangThai { get; set; } = item.TrangThai;
+
+    public StaffEditData ToData() => new StaffEditData(HoTen,
+        NgaySinh.HasValue ? DateOnly.FromDateTime(NgaySinh.Value) : null,
+        GioiTinh, SoDienThoai, Email, DiaChi, VaiTro, TrangThai).Normalize();
 }
 
 public class InvoiceItemModel

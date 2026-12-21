@@ -95,7 +95,6 @@ public class TableDetailViewModel : ViewModelBase
         : (Table.CheckIn.HasValue ? $"Giờ vào: {Table.CheckIn.Value:HH:mm}" : "Chưa mở hóa đơn");
 
     public RelayCommand BackCommand { get; }
-    public AsyncRelayCommand RefreshCommand { get; }
     public AsyncRelayCommand OpenTableCommand { get; }
     public AsyncRelayCommand CancelSessionCommand { get; }
     public AsyncRelayCommand FinishCleaningCommand { get; }
@@ -111,7 +110,6 @@ public class TableDetailViewModel : ViewModelBase
         _table = table;
 
         BackCommand = new RelayCommand(() => _navigate("tables", null));
-        RefreshCommand = new AsyncRelayCommand(async () => await LoadSessionAsync(), () => !IsLoading);
         OpenTableCommand = new AsyncRelayCommand(async () => await OpenTableAsync(), () => !IsLoading);
         CancelSessionCommand = new AsyncRelayCommand(async () => await CancelSessionAsync(), () => !IsLoading);
         FinishCleaningCommand = new AsyncRelayCommand(async () => await FinishCleaningAsync(), () => !IsLoading);

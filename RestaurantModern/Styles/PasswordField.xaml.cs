@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using RestaurantModern.ViewModels.Common;
 
-namespace RestaurantModern.Controls;
+namespace RestaurantModern.Styles;
 
 public partial class PasswordField : UserControl, IPasswordInput
 {

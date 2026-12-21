@@ -42,7 +42,7 @@ namespace RestaurantAPI.Services.Implement
                 || string.Equals(trangThai, "Khóa", StringComparison.OrdinalIgnoreCase))
                 return InvalidCredentials;
 
-            var staff = await StaffRepo.GetByIdAsync(account.NhanVienID);
+            var staff = await StaffRepo.GetActiveByIdAsync(account.NhanVienID);
             if (staff is null)
                 return InvalidCredentials;
 

@@ -91,6 +91,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.BillOrderUpdated += OnBillOrderUpdated;
         _api.DishCatalogChanged += OnDishCatalogChanged;
         _api.NewAccountCreated += OnNewAccountCreated;
+        _api.StaffUpdated += OnStaffUpdated;
         _api.ChatMessageReceived += OnChatMessageReceived;
         _api.CurrentStaffUpdated += OnCurrentStaffUpdated;
         _api.SessionExpired += OnSessionExpired;
@@ -147,12 +148,14 @@ public class MainViewModel : ViewModelBase, IDisposable
         });
     }
 
-    private void OnNewAccountCreated(NewAccountNotification notification)
+    private void OnNewAccountCreated(NewAccountNotification notification) => OnStaffUpdated();
+
+    private void OnStaffUpdated()
     {
         Application.Current?.Dispatcher.InvokeAsync(async () =>
         {
             if (CurrentViewModel is StaffViewModel staff && staff.IsManager)
-                await staff.LoadStaffAsync();
+                await staff.OnDirectoryChangedAsync();
         });
     }
 
@@ -196,6 +199,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.BillOrderUpdated -= OnBillOrderUpdated;
         _api.DishCatalogChanged -= OnDishCatalogChanged;
         _api.NewAccountCreated -= OnNewAccountCreated;
+        _api.StaffUpdated -= OnStaffUpdated;
         _api.ChatMessageReceived -= OnChatMessageReceived;
         _api.CurrentStaffUpdated -= OnCurrentStaffUpdated;
         _api.SessionExpired -= OnSessionExpired;

@@ -52,6 +52,12 @@ public class ApiService : IApiService
         remove => _signalR.NewAccountCreated -= value;
     }
 
+    public event Action? StaffUpdated
+    {
+        add => _signalR.StaffUpdated += value;
+        remove => _signalR.StaffUpdated -= value;
+    }
+
     public event Action<ChatMessageNotification>? ChatMessageReceived
     {
         add => _signalR.ChatMessageReceived += value;
@@ -140,6 +146,8 @@ public class ApiService : IApiService
             Timeout = TimeSpan.FromSeconds(20)
         };
         _signalR = new SignalRService("https://localhost:7216/hubs/restaurant");
+        _signalR.StaffAccessChanged += () => NotifySessionExpiredOnce(
+            "Vai trò hoặc trạng thái làm việc của bạn đã thay đổi. Vui lòng đăng nhập lại.");
     }
 
     private void NotifySessionExpiredOnce(string message)
@@ -529,6 +537,21 @@ public class ApiService : IApiService
         {
             return new ProfileResponse(false, ex.Message);
         }
+    }
+
+    public async Task<ApiResponse> UpdateStaffAsync(int nhanVienId, UpdateStaffRequest request)
+    {
+        if (GetStaffSessionError() is string error)
+            return new ApiResponse(false, error);
+
+        var result = await SendTypedActionAsync(
+            () => _http.PutAsJsonAsync($"api/staff/{nhanVienId}", request),
+            message => new ApiResponse(false, message),
+            "Phiên đăng nhập không hợp lệ hoặc bạn không có quyền sửa nhân viên.",
+            checkWriteOutcome: true);
+        if (result.IsSuccess && CurrentStaff?.NhanVienID == nhanVienId)
+            await GetProfileAsync();
+        return result;
     }
 
     public async Task<ApiResponse> RegisterStaffAsync(RegisterAccountRequest request)

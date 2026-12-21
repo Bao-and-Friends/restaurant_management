@@ -16,6 +16,8 @@ public class SignalRService
     public event Action<BillOrderUpdatedNotification>? BillOrderUpdated;
     public event Action? DishCatalogChanged;
     public event Action<NewAccountNotification>? NewAccountCreated;
+    public event Action? StaffUpdated;
+    public event Action? StaffAccessChanged;
     public event Action<ChatMessageNotification>? ChatMessageReceived;
     public event Action<bool>? ConnectionStateChanged;
 
@@ -58,12 +60,15 @@ public class SignalRService
         _connection.On<BillOrderUpdatedNotification>("BillOrderUpdated", n => BillOrderUpdated?.Invoke(n));
         _connection.On("DishCatalogChanged", () => DishCatalogChanged?.Invoke());
         _connection.On<NewAccountNotification>("NewAccCreated", n => NewAccountCreated?.Invoke(n));
+        _connection.On("StaffUpdated", () => StaffUpdated?.Invoke());
+        _connection.On("StaffAccessChanged", () => StaffAccessChanged?.Invoke());
         _connection.On<ChatMessageNotification>("ChatMessageReceived", n => ChatMessageReceived?.Invoke(n));
 
         _connection.Reconnected += _ =>
         {
             ConnectionStateChanged?.Invoke(true);
             DishCatalogChanged?.Invoke();
+            StaffUpdated?.Invoke();
             return Task.CompletedTask;
         };
 

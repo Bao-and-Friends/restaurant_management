@@ -13,6 +13,9 @@ public class StaffViewModel : ViewModelBase
     private string _selectedRole = "Tất cả";
     private string _searchText = string.Empty;
     private bool _showAddModal;
+    private StaffEditModel? _editingStaff;
+    private bool _refreshPending;
+    private bool _invalidBirthDate;
     private bool _isBusy;
     private bool _hasLoadedStaff;
     private bool _canRetry;
@@ -53,6 +56,25 @@ public class StaffViewModel : ViewModelBase
         }
     }
 
+    public StaffEditModel? EditingStaff
+    {
+        get => _editingStaff;
+        private set
+        {
+            if (!SetProperty(ref _editingStaff, value)) return;
+            OnPropertyChanged(nameof(ShowEditModal));
+            OnPropertyChanged(nameof(EditingSelf));
+            OnPropertyChanged(nameof(CanChangeAccess));
+            UpdateStatusBindings();
+        }
+    }
+
+    public bool ShowEditModal => EditingStaff != null;
+    public bool CanUseDirectory => !ShowAddModal && !ShowEditModal;
+    public bool EditingSelf => EditingStaff != null &&
+        string.Equals(EditingStaff.Item.MaNV, _api.CurrentStaff?.MaNV, StringComparison.OrdinalIgnoreCase);
+    public bool CanChangeAccess => ShowEditModal && !EditingSelf;
+
     public bool IsBusy
     {
         get => _isBusy;
@@ -63,7 +85,8 @@ public class StaffViewModel : ViewModelBase
             OnPropertyChanged(nameof(CanEditForm));
             LoadStaffCommand.RaiseCanExecuteChanged();
             OpenAddModalCommand.RaiseCanExecuteChanged();
-            CloseAddModalCommand.RaiseCanExecuteChanged();
+            CloseModalCommand.RaiseCanExecuteChanged();
+            SaveEditCommand.RaiseCanExecuteChanged();
             SubmitAddStaffCommand.RaiseCanExecuteChanged();
         }
     }
@@ -72,9 +95,9 @@ public class StaffViewModel : ViewModelBase
 
     public string StatusMessage => _statusMessage;
     public bool IsStatusError => _isStatusError;
-    public bool ShowFormStatus => ShowAddModal && StatusMessage.Length > 0;
-    public bool ShowPageStatus => !ShowAddModal && PageStatusMessage.Length > 0;
-    public bool ShowRetry => !ShowAddModal && _canRetry;
+    public bool ShowFormStatus => !CanUseDirectory && StatusMessage.Length > 0;
+    public bool ShowPageStatus => CanUseDirectory && PageStatusMessage.Length > 0;
+    public bool ShowRetry => CanUseDirectory && _canRetry;
 
     public string PageStatusMessage => StatusMessage.Length > 0 ? StatusMessage
         : !_hasLoadedStaff ? string.Empty
@@ -92,7 +115,9 @@ public class StaffViewModel : ViewModelBase
 
     public RelayCommand FilterCommand { get; }
     public RelayCommand OpenAddModalCommand { get; }
-    public RelayCommand CloseAddModalCommand { get; }
+    public RelayCommand OpenEditModalCommand { get; }
+    public AsyncRelayCommand CloseModalCommand { get; }
+    public AsyncRelayCommand SaveEditCommand { get; }
     public AsyncRelayCommand LoadStaffCommand { get; }
     public AsyncRelayCommand SubmitAddStaffCommand { get; }
 
@@ -105,26 +130,42 @@ public class StaffViewModel : ViewModelBase
             if (parameter is string role)
                 SelectedRole = role;
         });
-        LoadStaffCommand = new AsyncRelayCommand(_ => LoadStaffAsync(), _ => IsManager && !IsBusy && !ShowAddModal);
+        LoadStaffCommand = new AsyncRelayCommand(LoadStaffAsync, () => IsManager && !IsBusy && CanUseDirectory);
         OpenAddModalCommand = new RelayCommand(_ =>
         {
             SetStatus(string.Empty);
             ShowAddModal = true;
-        }, _ => IsManager && _hasLoadedStaff && !IsBusy);
-        CloseAddModalCommand = new RelayCommand(_ =>
+        }, _ => IsManager && _hasLoadedStaff && !IsBusy && CanUseDirectory);
+        OpenEditModalCommand = new RelayCommand(p =>
+        {
+            SetStatus(string.Empty);
+            _invalidBirthDate = false;
+            EditingStaff = new StaffEditModel((StaffItemModel)p!);
+        }, p => IsManager && CanUseDirectory && !IsBusy && p is StaffItemModel item && _allStaff.Contains(item));
+        CloseModalCommand = new AsyncRelayCommand(async () =>
         {
             SetStatus(string.Empty);
             ShowAddModal = false;
-        }, _ => !IsBusy);
+            EditingStaff = null;
+            if (_refreshPending) await LoadStaffAsync();
+        }, () => !IsBusy && !CanUseDirectory);
+        SaveEditCommand = new AsyncRelayCommand(SaveEditAsync, () => IsManager && ShowEditModal && !IsBusy);
         SubmitAddStaffCommand = new AsyncRelayCommand(p => SubmitAddStaffAsync(p as IPasswordInput), _ => IsManager && ShowAddModal && !IsBusy);
 
         if (!IsManager)
             SetStatus("Chỉ tài khoản Quản lý có quyền quản lý nhân viên.", isError: true);
     }
 
+    public Task OnDirectoryChangedAsync()
+    {
+        // Không để SignalR làm mất bản nháp hoặc thông báo lỗi đang hiển thị.
+        _refreshPending = true;
+        return LoadStaffAsync();
+    }
+
     public async Task LoadStaffAsync()
     {
-        if (IsBusy) return;
+        if (IsBusy || !IsManager || !CanUseDirectory) return;
         IsBusy = true;
         SetStatus("Đang tải danh sách nhân viên…");
 
@@ -140,6 +181,68 @@ public class StaffViewModel : ViewModelBase
         finally
         {
             IsBusy = false;
+            if (_refreshPending) await LoadStaffAsync();
+        }
+    }
+
+    public void ReportInvalidBirthDate()
+    {
+        _invalidBirthDate = true;
+        SetStatus("Ngày sinh không hợp lệ. Vui lòng kiểm tra lại ngày/tháng/năm.", isError: true);
+    }
+
+    public void BirthDateChanged() => _invalidBirthDate = false;
+
+    private async Task SaveEditAsync()
+    {
+        if (IsBusy || EditingStaff is not { } draft) return;
+        if (_invalidBirthDate)
+        {
+            // DatePicker đã khôi phục ngày cũ. Không lưu ngay ở lần bấm gây mất focus.
+            _invalidBirthDate = false;
+            return;
+        }
+        var changes = draft.ToData();
+        if (changes.ValidationError() is string validationError)
+        {
+            SetStatus(validationError, isError: true);
+            return;
+        }
+        var original = draft.Item.Details;
+        if (EditingSelf && (original.VaiTro != changes.VaiTro || original.TrangThai != changes.TrangThai))
+        {
+            SetStatus("Bạn không thể tự đổi vai trò hoặc trạng thái làm việc của mình.", isError: true);
+            return;
+        }
+
+        IsBusy = true;
+        SetStatus(string.Empty);
+        try
+        {
+            var result = await _api.UpdateStaffAsync(draft.Item.NhanVienID, new UpdateStaffRequest(original, changes));
+            if (!result.IsSuccess)
+            {
+                _refreshPending = true;
+                SetStatus(result.Message ?? "Máy chủ chưa xác nhận cập nhật.", isError: true);
+                return;
+            }
+
+            EditingStaff = null;
+            var error = await RefreshStaffAsync();
+            var message = $"Đã cập nhật nhân viên {draft.Item.MaNV}.";
+            SetStatus(error == null ? message : $"{message} Tải lại danh sách thất bại. {error}",
+                isError: error != null, canRetry: error != null);
+        }
+        catch (Exception ex)
+        {
+            _refreshPending = ShowEditModal;
+            SetStatus(ShowEditModal ? GetRequestError(ex) : $"Đã lưu. {GetRequestError(ex)}",
+                isError: true, canRetry: !ShowEditModal);
+        }
+        finally
+        {
+            IsBusy = false;
+            if (_refreshPending && CanUseDirectory) await LoadStaffAsync();
         }
     }
 
@@ -223,24 +326,18 @@ public class StaffViewModel : ViewModelBase
         finally
         {
             IsBusy = false;
+            if (_refreshPending && CanUseDirectory) await LoadStaffAsync();
         }
     }
 
     private async Task<string?> RefreshStaffAsync()
     {
+        _refreshPending = false;
         try
         {
             var staff = await _api.GetStaffAsync();
             _allStaff.Clear();
-            _allStaff.AddRange(staff.Select(item => new StaffItemModel
-            {
-                MaNV = item.MaNV,
-                HoTen = item.HoTen,
-                VaiTro = item.VaiTro,
-                SoDienThoai = string.IsNullOrWhiteSpace(item.SoDienThoai) ? "—" : item.SoDienThoai,
-                Email = string.IsNullOrWhiteSpace(item.Email) ? "—" : item.Email,
-                TrangThai = string.IsNullOrWhiteSpace(item.TrangThai) ? "Đang làm" : item.TrangThai
-            }));
+            _allStaff.AddRange(staff.Select(item => new StaffItemModel(item)));
             _hasLoadedStaff = true;
             ApplyFilter();
             return null;
@@ -266,6 +363,8 @@ public class StaffViewModel : ViewModelBase
 
     private void UpdateStatusBindings()
     {
+        OnPropertyChanged(nameof(CanUseDirectory));
+        OpenEditModalCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(PageStatusMessage));
         OnPropertyChanged(nameof(ShowPageStatus));
         OnPropertyChanged(nameof(ShowFormStatus));

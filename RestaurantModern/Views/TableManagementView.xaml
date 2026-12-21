@@ -63,12 +63,9 @@
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,20">
             <StackPanel>
                 <DockPanel LastChildFill="True" Margin="0,0,12,8">
-                    <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
-                        <Button ui:ButtonProgress.BusyText="Đang tải…" Content="Làm mới" Command="{Binding RefreshCommand}" Style="{StaticResource RequestSecondaryButton}" Height="36" Padding="14,4" Margin="0,0,8,0"/>
-                        <Button ui:ButtonProgress.BusyText="Đang xử lý…" ui:ButtonProgress.IsBusy="{Binding IsLoading}" Content="+ Thêm bàn" Click="AddTable_Click"
-                                Visibility="{Binding IsManager, Converter={StaticResource BoolToVis}}"
-                                Style="{StaticResource RequestPrimaryButton}" Height="36" Padding="16,4"/>
-                    </WrapPanel>
+                    <Button DockPanel.Dock="Right" ui:ButtonProgress.BusyText="Đang xử lý…" ui:ButtonProgress.IsBusy="{Binding IsLoading}"
+                            Content="+ Thêm bàn" Click="AddTable_Click" Visibility="{Binding IsManager, Converter={StaticResource BoolToVis}}"
+                            Style="{StaticResource RequestPrimaryButton}" Height="36" Padding="16,4"/>
                     <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" MaxWidth="300" Height="36" HorizontalAlignment="Left" MinWidth="180" VerticalContentAlignment="Center" Margin="0,0,10,0" ToolTip="Tìm theo tên hoặc mã bàn..."/>
                 </DockPanel>
                 <WrapPanel VerticalAlignment="Center">
