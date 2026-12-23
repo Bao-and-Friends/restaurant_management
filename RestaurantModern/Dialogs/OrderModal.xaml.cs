@@ -155,7 +155,8 @@ public partial class OrderModal : Window
 
         _currentCategoryId = categoryId;
         LstCategories.ScrollIntoView(LstCategories.SelectedItem);
-        ApplyFilter();
+        if (TxtSearchDish.Text.Length == 0) ApplyFilter();
+        else TxtSearchDish.Text = string.Empty;
     }
 
     private void CategoryScroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
@@ -196,7 +197,7 @@ public partial class OrderModal : Window
         return IntPtr.Zero;
     }
 
-    private void SearchDish_TextChanged(object sender, TextChangedEventArgs e)
+    private void SearchDish_TextChanged(object? sender, EventArgs e)
     {
         if (IsLoaded) ApplyFilter();
     }

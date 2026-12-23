@@ -110,33 +110,34 @@ public class MainViewModel : ViewModelBase, IDisposable
     {
         Application.Current?.Dispatcher.InvokeAsync(async () =>
         {
-            if (CurrentViewModel is OverviewViewModel overview)
-                await overview.LoadDataAsync();
-            else if (CurrentViewModel is TableManagementViewModel tables)
-                await tables.LoadTablesAsync();
-            else if (CurrentViewModel is TableDetailViewModel detail && detail.Table.BanID == notification.BanID)
-                await detail.LoadSessionAsync();
-            else if (CurrentViewModel is PaymentViewModel payment)
+            if (_disposed) return;
+            if (CurrentViewModel is PaymentViewModel payment)
                 await payment.LoadInvoicesAsync(null);
+            else
+                await RefreshTableViewAsync(notification.BanID);
         });
     }
+
+    private Task RefreshTableViewAsync(int? banId = null) => CurrentViewModel switch
+    {
+        OverviewViewModel overview => overview.LoadDataAsync(),
+        TableManagementViewModel tables => tables.LoadTablesAsync(),
+        TableDetailViewModel detail when banId == null || detail.Table.BanID == banId => detail.LoadSessionAsync(),
+        _ => Task.CompletedTask
+    };
 
     private void OnBillOrderUpdated(BillOrderUpdatedNotification notification)
     {
         Application.Current?.Dispatcher.InvokeAsync(async () =>
         {
-            if (CurrentViewModel is OverviewViewModel overview)
-                await overview.LoadDataAsync();
-            else if (CurrentViewModel is TableManagementViewModel tables)
-                await tables.LoadTablesAsync();
-            else if (CurrentViewModel is TableDetailViewModel detail && detail.Table.BanID == notification.BanID)
-                await detail.LoadSessionAsync();
-            else if (CurrentViewModel is PaymentViewModel payment)
+            if (CurrentViewModel is PaymentViewModel payment)
                 await payment.LoadInvoicesAsync(null);
             else if (CurrentViewModel is InvoiceViewModel invoices)
                 await invoices.LoadInvoicesAsync();
             else if (CurrentViewModel is RevenueStatsViewModel stats)
                 await stats.LoadStatsAsync();
+            else
+                await RefreshTableViewAsync(notification.BanID);
         });
     }
 
@@ -182,12 +183,14 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     private void OnRealtimeConnectionChanged(bool connected)
     {
-        Application.Current?.Dispatcher.InvokeAsync(() =>
+        Application.Current?.Dispatcher.InvokeAsync(async () =>
         {
             if (_disposed) return;
             OnPropertyChanged(nameof(IsRealtimeConnected));
             if (CurrentViewModel is ChatViewModel chat)
                 chat.OnRealtimeConnectionChanged(connected);
+            else if (connected)
+                await RefreshTableViewAsync();
         });
     }
 

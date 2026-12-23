@@ -67,9 +67,16 @@ public class OverviewViewModel : ViewModelBase
         _ = LoadDataAsync();
     }
 
+    private bool _reloadRequested;
+
     public async Task LoadDataAsync()
     {
-        if (IsLoading) return;
+        if (IsLoading)
+        {
+            _reloadRequested = true;
+            return;
+        }
+        _reloadRequested = false;
         IsLoading = true;
         try
         {
@@ -113,6 +120,8 @@ public class OverviewViewModel : ViewModelBase
                     TenBan = t.TenBan,
                     SucChua = t.SucChua,
                     TrangThai = t.TrangThai,
+                    ThoiGianDat = t.ThoiGianDat,
+                    SoLuongKhachDat = t.SoLuongKhachDat,
                     CheckIn = t.CheckIn,
                     TongTienTamTinh = t.TongTienTamTinh > 0 ? t.TongTienTamTinh : (pendingBill?.TongThanhToan ?? 0)
                 });
@@ -125,6 +134,7 @@ public class OverviewViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
+            if (_reloadRequested) _ = LoadDataAsync();
         }
     }
 }

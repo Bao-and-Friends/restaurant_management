@@ -200,8 +200,9 @@ public class InvoiceViewModel : ViewModelBase
                 q = q.Where(x => x.TrangThai.Equals(SelectedFilter, StringComparison.OrdinalIgnoreCase));
             }
         }
-        if (!string.IsNullOrWhiteSpace(SearchText))
-            q = q.Where(x => x.MaHD.Contains(SearchText, StringComparison.OrdinalIgnoreCase) || x.TenBan.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
+        var search = new SearchQuery(SearchText);
+        if (!search.IsEmpty)
+            q = q.Where(x => search.Matches(x.MaHD) || search.Matches(x.TenBan));
 
         foreach (var item in q) FilteredInvoices.Add(item);
     }

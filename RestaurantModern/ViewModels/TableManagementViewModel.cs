@@ -17,6 +17,7 @@ public class TableManagementViewModel : ViewModelBase
     private string _selectedArea = "Tất cả";
     private string _searchText = string.Empty;
     private bool _isLoading;
+    private bool _reloadRequested;
     private string _dataSourceNote = "Đang tải danh sách bàn...";
 
     public ObservableCollection<TableItem> FilteredTables { get; } = [];
@@ -75,7 +76,15 @@ public class TableManagementViewModel : ViewModelBase
         }
     }
 
-    public bool IsLoading { get => _isLoading; set => SetBusy(ref _isLoading, value); }
+    public bool IsLoading
+    {
+        get => _isLoading;
+        set
+        {
+            if (SetBusy(ref _isLoading, value) && !value && _reloadRequested)
+                _ = LoadTablesAsync();
+        }
+    }
 
     public RelayCommand FilterCommand { get; }
     public RelayCommand AreaCommand { get; }
@@ -140,6 +149,37 @@ public class TableManagementViewModel : ViewModelBase
                 }
             }
             return res;
+        }
+        catch (Exception ex)
+        {
+            return new(false, GetRequestError(ex));
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task<ApiResponse> ReserveTableAsync(int banId, ReserveTableRequest request)
+    {
+        if (IsLoading) return new(false, "Đang cập nhật danh sách bàn. Vui lòng đợi.");
+        var table = _allTables.FirstOrDefault(t => t.BanID == banId);
+        if (table is not { CanReserve: true })
+            return new(false, "Bàn không còn trống. Vui lòng chọn bàn khác.");
+        if (request.Validate(table.SucChua) is { } error) return new(false, error);
+
+        IsLoading = true;
+        try
+        {
+            var result = await _api.ReserveTableAsync(banId, request);
+            if (result.IsSuccess && SelectedFilter == "Trống") SelectedFilter = "Tất cả";
+            // Đọc lại cả khi có tranh chấp hoặc mất phản hồi. Không gửi lại lệnh đặt.
+            await LoadTablesCoreAsync();
+            if (result.IsSuccess)
+                DataSourceNote = _api.IsServerConnected
+                    ? $"Đã đặt {table.TenBan} lúc {request.ThoiGianDat:HH:mm dd/MM/yyyy} · {request.SoLuongKhach} khách."
+                    : "Đặt bàn thành công. Chưa tải lại được danh sách bàn.";
+            return result;
         }
         catch (Exception ex)
         {
@@ -225,7 +265,11 @@ public class TableManagementViewModel : ViewModelBase
 
     public async Task LoadTablesAsync()
     {
-        if (IsLoading) return;
+        if (IsLoading)
+        {
+            _reloadRequested = true;
+            return;
+        }
         IsLoading = true;
         try
         {
@@ -243,8 +287,14 @@ public class TableManagementViewModel : ViewModelBase
 
     private async Task LoadTablesCoreAsync()
     {
+        _reloadRequested = false;
         var raw = await _api.GetTablesAsync();
-        DataSourceNote = _api.IsServerConnected ? "Dữ liệu từ API." : "Đang hiển thị dữ liệu demo (mất kết nối API).";
+        if (!_api.IsServerConnected)
+        {
+            DataSourceNote = "Chưa đồng bộ được danh sách bàn. Vui lòng kiểm tra kết nối.";
+            return;
+        }
+        DataSourceNote = "Dữ liệu từ API.";
         _allTables.Clear();
         foreach (var t in raw)
         {
@@ -270,6 +320,8 @@ public class TableManagementViewModel : ViewModelBase
             TenBan = t.TenBan,
             SucChua = t.SucChua,
             TrangThai = t.TrangThai,
+            ThoiGianDat = t.ThoiGianDat,
+            SoLuongKhachDat = t.SoLuongKhachDat,
             KhuVuc = khuVuc,
             CheckIn = t.CheckIn,
             TongTienTamTinh = t.TongTienTamTinh
@@ -300,10 +352,11 @@ public class TableManagementViewModel : ViewModelBase
             query = query.Where(t => t.KhuVuc.Equals(SelectedArea, StringComparison.OrdinalIgnoreCase));
         }
 
-        if (!string.IsNullOrWhiteSpace(SearchText))
+        var search = new SearchQuery(SearchText);
+        if (!search.IsEmpty)
         {
-            query = query.Where(t => t.TenBan.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
-                                     t.MaBan.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(t => search.Matches(t.TenBan) ||
+                                     search.Matches(t.MaBan));
         }
 
         foreach (var table in query)

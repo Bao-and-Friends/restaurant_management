@@ -66,7 +66,8 @@
                     <Button DockPanel.Dock="Right" ui:ButtonProgress.BusyText="Đang xử lý…" ui:ButtonProgress.IsBusy="{Binding IsLoading}"
                             Content="+ Thêm bàn" Click="AddTable_Click" Visibility="{Binding IsManager, Converter={StaticResource BoolToVis}}"
                             Style="{StaticResource RequestPrimaryButton}" Height="36" Padding="16,4"/>
-                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" MaxWidth="300" Height="36" HorizontalAlignment="Left" MinWidth="180" VerticalContentAlignment="Center" Margin="0,0,10,0" ToolTip="Tìm theo tên hoặc mã bàn..."/>
+                    <ui:SearchBox Text="{Binding SearchText}" ItemsSource="{Binding FilteredTables}"
+                        Placeholder="Bạn đang tìm bàn nào?" Width="270" Height="36" HorizontalAlignment="Left" Margin="0,0,10,0" ToolTip="Tìm theo tên hoặc mã bàn..."/>
                 </DockPanel>
                 <WrapPanel VerticalAlignment="Center">
                     <Button Content="Tất cả" Command="{Binding FilterCommand}" CommandParameter="Tất cả" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,6"/>
@@ -91,7 +92,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource Card}" Width="350" Height="170" Margin="0,0,18,18">
+                        <Border Style="{StaticResource Card}" Width="350" MinHeight="170" Margin="0,0,18,18">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
@@ -103,7 +104,7 @@
                                     <Border DockPanel.Dock="Right" Background="{Binding StatusBadgeBackground}" CornerRadius="6" Padding="12,4">
                                         <TextBlock Text="{Binding TrangThai}" Foreground="{Binding StatusBadgeColor}" FontWeight="Bold" FontSize="12.5"/>
                                     </Border>
-                                    <TextBlock Text="{Binding TenBan}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
+                                    <TextBlock Text="{Binding TenBan}" TextTrimming="CharacterEllipsis" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
                                 </DockPanel>
 
                                 <StackPanel Grid.Row="1" VerticalAlignment="Center">
@@ -113,13 +114,38 @@
                                         <Run Text=" chỗ ngồi  •  Khu vực: "/>
                                         <Run Text="{Binding KhuVuc}" FontWeight="SemiBold"/>
                                     </TextBlock>
+                                    <TextBlock Text="{Binding ReservationSummary}" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{Binding StatusBadgeColor}" Margin="0,3,0,6">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ReservationSummary}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
 
                                 <DockPanel Grid.Row="2" LastChildFill="False">
-                                    <Button DockPanel.Dock="Left" Content="Xem / thao tác"
+                                    <Button DockPanel.Dock="Left" Content="Xem bàn"
                                             Command="{Binding DataContext.SelectTableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
-                                            Style="{StaticResource SecondaryButton}" Width="140" Height="38"/>
+                                            Style="{StaticResource SecondaryButton}" Width="82" Height="38" Padding="4,0" Margin="0,0,6,0"/>
+                                    <Button DockPanel.Dock="Left" Content="Đặt bàn" Click="ReserveTable_Click"
+                                            Visibility="{Binding CanReserve, Converter={StaticResource BoolToVis}}"
+                                            Width="82" Height="38" Padding="4,0">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DataContext.IsLoading, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                                        <Setter Property="IsEnabled" Value="False"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
 
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                                                 Visibility="{Binding DataContext.IsManager, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">

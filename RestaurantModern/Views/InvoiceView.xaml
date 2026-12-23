@@ -31,9 +31,10 @@
             <WrapPanel>
                 <Button Margin="0,0,12,8" Content="Mở quản lý bàn →" Command="{Binding OpenTablesCommand}" Style="{StaticResource PrimaryButton}" Height="38" Padding="14,4"/>
 
-                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                         Width="240" Height="38" VerticalContentAlignment="Center" Margin="0,0,14,8"
-                         ToolTip="Tìm theo mã HĐ hoặc số bàn..."/>
+                <ui:SearchBox Text="{Binding SearchText}" ItemsSource="{Binding FilteredInvoices}"
+                    Placeholder="Mã hóa đơn hoặc số bàn"
+                    Width="240" Height="38" Margin="0,0,14,8"
+                    ToolTip="Tìm theo mã HĐ hoặc số bàn..."/>
 
                 <WrapPanel VerticalAlignment="Center">
                     <Button Content="Tất cả" Command="{Binding FilterCommand}" CommandParameter="Tất cả" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,8,0"/>

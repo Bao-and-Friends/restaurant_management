@@ -41,10 +41,11 @@ public class LogsViewModel : ViewModelBase
     {
         FilteredLogs.Clear();
         var q = _allLogs.AsEnumerable();
-        if (!string.IsNullOrWhiteSpace(SearchText))
-            q = q.Where(x => x.NguoiThucHien.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
-                             x.ChucNang.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
-                             x.HanhDong.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
+        var search = new SearchQuery(SearchText);
+        if (!search.IsEmpty)
+            q = q.Where(x => search.Matches(x.NguoiThucHien) ||
+                             search.Matches(x.ChucNang) ||
+                             search.Matches(x.HanhDong));
 
         foreach (var item in q) FilteredLogs.Add(item);
     }

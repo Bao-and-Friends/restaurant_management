@@ -37,6 +37,7 @@ public interface IApiService
     Task<LoginResponse> LoginAsync(string username, string password);
     void Logout();
     Task<IEnumerable<TableDATA>> GetTablesAsync();
+    Task<ApiResponse> ReserveTableAsync(int banId, ReserveTableRequest request);
     Task<IEnumerable<StaffDATA>> GetStaffAsync();
     Task<IEnumerable<BillDATA>> GetBillsAsync();
     Task<DishCatalogResult> GetDishesAsync();

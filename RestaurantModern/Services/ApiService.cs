@@ -289,6 +289,12 @@ public class ApiService : IApiService
         }
     }
 
+    public Task<ApiResponse> ReserveTableAsync(int banId, ReserveTableRequest request)
+        => SendTypedActionAsync(
+            () => _http.PostAsJsonAsync($"api/table/{banId}/reserve", request),
+            message => new ApiResponse(false, message),
+            "Phiên đăng nhập đã hết hạn hoặc bạn không có quyền đặt bàn.", checkWriteOutcome: true);
+
     public async Task<IEnumerable<StaffDATA>> GetStaffAsync()
     {
         var sessionError = GetStaffSessionError();

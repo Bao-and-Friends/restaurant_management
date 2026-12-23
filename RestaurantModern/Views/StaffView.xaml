@@ -63,9 +63,10 @@
                         Command="{Binding OpenAddModalCommand}" 
                         Style="{StaticResource PrimaryButton}" Height="40" Padding="18,4"/>
 
-                <TextBox DockPanel.Dock="Right" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" 
-                         Width="260" Height="40" VerticalContentAlignment="Center" Margin="0,0,16,0"
-                         ToolTip="Tìm theo tên hoặc mã nhân viên..."/>
+                <ui:SearchBox DockPanel.Dock="Right" Text="{Binding SearchText}" ItemsSource="{Binding FilteredStaff}"
+                    Placeholder="Tên hoặc mã nhân viên"
+                    Width="260" Height="40" Margin="0,0,16,0"
+                    ToolTip="Tìm theo tên hoặc mã nhân viên..."/>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="Tất cả" Command="{Binding FilterCommand}" CommandParameter="Tất cả" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,2" Margin="0,0,6,0"/>

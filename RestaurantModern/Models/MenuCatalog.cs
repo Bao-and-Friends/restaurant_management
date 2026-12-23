@@ -40,11 +40,10 @@ public sealed class MenuCatalog
 
     public IEnumerable<MenuItemModel> Filter(int categoryId, string searchText)
     {
-        var search = searchText.Trim();
+        var search = new SearchQuery(searchText);
         return Dishes.Values.Where(item =>
             (categoryId == 0 || item.DanhMucID == categoryId) &&
-            (search.Length == 0 || item.TenMon.Contains(search, StringComparison.OrdinalIgnoreCase)
-                                || item.MaMon.Contains(search, StringComparison.OrdinalIgnoreCase)));
+            (search.Matches(item.TenMon) || search.Matches(item.MaMon)));
     }
 
     private static string ResolveIcon(string category)

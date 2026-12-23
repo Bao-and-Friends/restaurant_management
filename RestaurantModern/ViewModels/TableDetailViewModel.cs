@@ -50,12 +50,16 @@ public class TableDetailViewModel : ViewModelBase
     public decimal Discount { get => _discount; set => SetProperty(ref _discount, value); }
     public decimal GrandTotal { get => _grandTotal; set => SetProperty(ref _grandTotal, value); }
 
+    private bool _reloadRequested;
+
     public bool IsLoading
     {
         get => _isLoading;
         set
         {
-            if (SetBusy(ref _isLoading, value)) OnPropertyChanged(nameof(CanEditTable));
+            if (!SetBusy(ref _isLoading, value)) return;
+            OnPropertyChanged(nameof(CanEditTable));
+            if (!value && _reloadRequested) _ = LoadSessionAsync();
         }
     }
 
@@ -152,7 +156,12 @@ public class TableDetailViewModel : ViewModelBase
 
     public async Task LoadSessionAsync()
     {
-        if (IsLoading) return;
+        if (IsLoading)
+        {
+            _reloadRequested = true;
+            return;
+        }
+        _reloadRequested = false;
         IsLoading = true;
         IsError = false;
 
@@ -165,7 +174,9 @@ public class TableDetailViewModel : ViewModelBase
                 ReplaceTableSnapshot(
                     matched.TrangThai,
                     matched.CheckIn,
-                    matched.TongTienTamTinh);
+                    matched.TongTienTamTinh,
+                    matched.ThoiGianDat,
+                    matched.SoLuongKhachDat);
             }
 
             if (IsOccupied && Table.BanID > 0)
@@ -190,9 +201,13 @@ public class TableDetailViewModel : ViewModelBase
                 CurrentBill = null;
                 OrderItems.Clear();
                 RecalculateLocalTotals();
-                StatusMessage = CanFinishCleaning
-                    ? "Bàn vừa thanh toán xong và đang chờ dọn vệ sinh."
-                    : "Bàn sẵn sàng — nhấn 'Mở bàn phục vụ' hoặc '+ Thêm món ngay' để bắt đầu.";
+                StatusMessage = NormalizedStatus switch
+                {
+                    "Đã Đặt" when Table.ReservationSummary is { } info => $"Bàn đã đặt · {info}. Mở bàn khi khách đến.",
+                    "Đã Đặt" => "Bàn đã đặt. Mở bàn khi khách đến.",
+                    _ when CanFinishCleaning => "Bàn vừa thanh toán xong và đang chờ dọn vệ sinh.",
+                    _ => "Bàn sẵn sàng — nhấn 'Mở bàn phục vụ' hoặc '+ Thêm món ngay' để bắt đầu."
+                };
             }
         }
         catch (Exception ex)
@@ -224,6 +239,8 @@ public class TableDetailViewModel : ViewModelBase
             var res = await _api.OpenTableAsync(Table.BanID);
             if (res.IsSuccess && res.Bill != null)
             {
+                // Phản hồi mở bàn đã chứa hóa đơn mới. Không tải lại xen giữa mở bàn và thêm món.
+                _reloadRequested = false;
                 ReplaceTableSnapshot("Có Khách", res.Bill.ThoiGianVao, res.Bill.TongThanhToan);
                 ApplyBillResponse(res);
                 StatusMessage = $"Đã mở bàn {Table.TenBan} • Hóa đơn {res.Bill.MaHoaDon}.";
@@ -520,7 +537,8 @@ public class TableDetailViewModel : ViewModelBase
         NotifyStateProperties();
     }
 
-    private void ReplaceTableSnapshot(string trangThai, DateTime? checkIn, decimal tongTienTamTinh)
+    private void ReplaceTableSnapshot(string trangThai, DateTime? checkIn, decimal tongTienTamTinh,
+        DateTime? thoiGianDat = null, int? soLuongKhachDat = null)
     {
         Table = new TableItem
         {
@@ -529,6 +547,8 @@ public class TableDetailViewModel : ViewModelBase
             TenBan = _table.TenBan,
             SucChua = _table.SucChua,
             TrangThai = trangThai,
+            ThoiGianDat = thoiGianDat,
+            SoLuongKhachDat = soLuongKhachDat,
             KhuVuc = _table.KhuVuc,
             CheckIn = checkIn,
             TongTienTamTinh = tongTienTamTinh

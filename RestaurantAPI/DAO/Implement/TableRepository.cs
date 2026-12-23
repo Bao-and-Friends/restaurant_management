@@ -8,19 +8,25 @@ namespace RestaurantAPI.DAO.Implement
 {
     public class TableRepository(DbSession session) : ITableRepository
     {
-        public async Task<IEnumerable<TableDATA>> GetAllTablesAsync()
-        {
-            string query = @"
+        private const string TableSnapshotSql = @"
                 SELECT 
                     b.BanID,
                     b.MaBan, 
                     b.TenBan, 
                     b.SucChua, 
                     b.TrangThai,
+                    db.ThoiGianDat,
+                    db.SoLuongKhach AS SoLuongKhachDat,
                     hd.ThoiGianVao AS CheckIn,
                     hd.ThoiGianRa AS CheckOut,
                     ISNULL(hd.TongThanhToan, 0) AS TongTienTamTinh
                 FROM BAN b
+                OUTER APPLY (
+                    SELECT TOP 1 d.ThoiGianDat, d.SoLuongKhach
+                    FROM DATBAN d
+                    WHERE d.BanID = b.BanID AND d.TrangThai = N'Chờ nhận' AND b.TrangThai = N'Đã Đặt'
+                    ORDER BY d.ThoiGianDat, d.DatBanID
+                ) db
                 OUTER APPLY (
                     SELECT TOP 1 hd.ThoiGianVao, hd.ThoiGianRa, hd.TongThanhToan
                     FROM HOADON hd 
@@ -28,7 +34,9 @@ namespace RestaurantAPI.DAO.Implement
                     ORDER BY hd.ThoiGianVao DESC
                 ) hd";
 
-            return await session.Connect.QueryAsync<TableDATA>(query, transaction: session.Transaction);
+        public async Task<IEnumerable<TableDATA>> GetAllTablesAsync()
+        {
+            return await session.Connect.QueryAsync<TableDATA>(TableSnapshotSql, transaction: session.Transaction);
         }
 
         public async Task<TableDATA?> GetTableByIdAsync(int banId)
@@ -158,11 +166,11 @@ namespace RestaurantAPI.DAO.Implement
                 SET MaBan = COALESCE(@MaBan, MaBan),
                     TenBan = @TenBan,
                     SucChua = @SucChua
-                WHERE BanID = @BanID;
+                WHERE BanID = @BanID
+                  AND NOT EXISTS (SELECT 1 FROM DATBAN WHERE BanID = @BanID AND TrangThai = N'Chờ nhận'
+                                  AND SoLuongKhach > @SucChua);
 
-                SELECT BanID, MaBan, TenBan, SucChua, TrangThai
-                FROM BAN
-                WHERE BanID = @BanID;";
+                IF @@ROWCOUNT = 1 " + TableSnapshotSql + " WHERE b.BanID = @BanID;";
 
             return await session.Connect.QueryFirstOrDefaultAsync<TableDATA>(
                 query,

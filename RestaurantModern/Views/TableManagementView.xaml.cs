@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using RestaurantModern.Dialogs;
+using RestaurantModern.Models;
 using RestaurantModern.ViewModels;
 
 namespace RestaurantModern.Views;
@@ -10,6 +11,19 @@ public partial class TableManagementView : UserControl
     public TableManagementView()
     {
         InitializeComponent();
+    }
+
+    private void ReserveTable_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: TableItem { CanReserve: true } table } &&
+            DataContext is TableManagementViewModel { IsLoading: false } vm)
+        {
+            var dialog = new ReserveTableModal(table, request => vm.ReserveTableAsync(table.BanID, request))
+            {
+                Owner = Window.GetWindow(this)
+            };
+            dialog.ShowDialog();
+        }
     }
 
     private async void AddTable_Click(object sender, RoutedEventArgs e)

@@ -1,0 +1,53 @@
+<Window x:Class="RestaurantModern.Dialogs.ReserveTableModal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:RestaurantModern.Styles"
+        Title="Đặt bàn" Width="490" SizeToContent="Height" WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize" Background="White" Language="vi-VN">
+    <StackPanel Margin="24">
+        <DockPanel Margin="0,0,0,20">
+            <TextBlock x:Name="Capacity" DockPanel.Dock="Right" VerticalAlignment="Center"
+                       Foreground="{StaticResource Brush.Text.Secondary}"/>
+            <TextBlock x:Name="Heading" TextTrimming="CharacterEllipsis" FontSize="23" FontWeight="Bold"/>
+        </DockPanel>
+        <StackPanel x:Name="Fields">
+            <TextBlock Text="Tên khách" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <TextBox x:Name="Guest" MaxLength="100" Height="40" AutomationProperties.Name="Tên khách"/>
+            <TextBlock Text="Số điện thoại (không bắt buộc)" FontWeight="SemiBold" Margin="0,14,0,6"/>
+            <TextBox x:Name="Phone" MaxLength="15" Height="40" AutomationProperties.Name="Số điện thoại"/>
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.4*"/>
+                    <ColumnDefinition Width="1.1*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="Ngày đến" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <DatePicker x:Name="ArrivalDate" Height="40" VerticalContentAlignment="Center"
+                                SelectedDateFormat="Short" AutomationProperties.Name="Ngày đến"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                    <TextBlock Text="Giờ đến (HH:mm)" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBox x:Name="ArrivalTime" Height="40" MaxLength="5" AutomationProperties.Name="Giờ đến"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Số khách" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="Party" Height="40" VerticalContentAlignment="Center" AutomationProperties.Name="Số khách">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding StringFormat={}{0} khách}"/></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+        <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Margin="0,12,0,10"
+                   Foreground="{StaticResource Brush.Status.Danger}" AutomationProperties.LiveSetting="Polite"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Quay lại" IsCancel="True" IsEnabled="{Binding IsEnabled, ElementName=Fields}"
+                    Style="{StaticResource SecondaryButton}" Width="108" Height="42" Margin="0,0,10,0"/>
+            <Button Content="Xác nhận đặt bàn" IsDefault="True" Command="{Binding ConfirmCommand}"
+                    ui:ButtonProgress.BusyText="Đang đặt bàn…" Style="{StaticResource RequestPrimaryButton}"
+                    Width="185" Height="42"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

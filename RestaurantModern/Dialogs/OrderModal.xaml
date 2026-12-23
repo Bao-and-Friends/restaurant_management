@@ -70,26 +70,10 @@
                 <Button x:Name="BtnCloseOrder" DockPanel.Dock="Right" Content="✕" Click="Close_Click"
                         Background="Transparent" BorderThickness="0" FontSize="18" FontWeight="Bold" 
                         Foreground="{StaticResource Brush.Text.Muted}" Cursor="Hand" Width="34" Height="34"/>
-                <Grid DockPanel.Dock="Right" Width="260" Height="38" Margin="16,0,12,0" VerticalAlignment="Center">
-                    <TextBox x:Name="TxtSearchDish" TextChanged="SearchDish_TextChanged"
-                             Height="38" Padding="36,0,12,0" VerticalContentAlignment="Center"
-                             AutomationProperties.Name="Tìm theo tên hoặc mã món" ToolTip="Tìm theo tên hoặc mã món"/>
-                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" FontSize="15" Margin="12,0,0,0"
-                               Foreground="{StaticResource Brush.Text.Secondary}" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                    <TextBlock Text="Tìm theo tên hoặc mã món" Margin="37,0,0,0" VerticalAlignment="Center"
-                               Foreground="{StaticResource Brush.Text.Secondary}" IsHitTestVisible="False">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Text, ElementName=TxtSearchDish}" Value="">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Grid>
+                <ui:SearchBox x:Name="TxtSearchDish" DockPanel.Dock="Right" Width="260" Height="38"
+                              Margin="16,0,12,0" VerticalAlignment="Center" Placeholder="Bạn đang tìm món gì?"
+                              ItemsSource="{Binding ItemsSource, ElementName=LstDishes}"
+                              ToolTip="Tìm theo tên hoặc mã món" TextChanged="SearchDish_TextChanged"/>
                 <StackPanel>
                     <TextBlock x:Name="TxtModalTitle" Text="Gọi món · Bàn 02" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="Chọn món ăn từ thực đơn để bổ sung vào phiên phục vụ của bàn." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,3,0,0"/>

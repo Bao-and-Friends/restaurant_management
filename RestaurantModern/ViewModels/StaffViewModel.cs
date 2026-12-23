@@ -378,11 +378,11 @@ public class StaffViewModel : ViewModelBase
         if (SelectedRole != "Tất cả")
             staff = staff.Where(item => item.VaiTro.Equals(SelectedRole, StringComparison.OrdinalIgnoreCase));
 
-        var search = SearchText.Trim();
-        if (search.Length > 0)
+        var search = new SearchQuery(SearchText);
+        if (!search.IsEmpty)
         {
-            staff = staff.Where(item => item.HoTen.Contains(search, StringComparison.OrdinalIgnoreCase)
-                || item.MaNV.Contains(search, StringComparison.OrdinalIgnoreCase));
+            staff = staff.Where(item => search.Matches(item.HoTen)
+                || search.Matches(item.MaNV));
         }
 
         foreach (var item in staff)

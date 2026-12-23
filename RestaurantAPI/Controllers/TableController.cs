@@ -66,6 +66,19 @@ namespace RestaurantAPI.Controllers
             );
         }
 
+        [Authorize(Roles = "Quản lý,Thu ngân,Phục vụ")]
+        [HttpPost("{banId:int}/reserve")]
+        public async Task<IActionResult> ReserveTable(int banId, [FromBody] ReserveTableRequest request)
+        {
+            var staffId = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffId.IsError) return this.Problem(staffId.Errors);
+
+            var result = await tableService.ReserveTableAsync(banId, staffId.Value, request);
+            return result.Match(
+                _ => Ok(new ApiResponse(true, "Đặt bàn thành công.")),
+                errors => this.Problem(errors));
+        }
+
         // Mở bàn (Trống / Đã Đặt) và khởi tạo hóa đơn trống gắn với bàn
         [HttpPost("{banId:int}/open")]
         public async Task<IActionResult> OpenTable(int banId, [FromBody] OpenTableRequest? request = null)

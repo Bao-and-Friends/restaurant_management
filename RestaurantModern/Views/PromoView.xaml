@@ -1,5 +1,6 @@
 <UserControl x:Class="RestaurantModern.Views.PromoView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:ui="clr-namespace:RestaurantModern.Styles"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Grid>
@@ -27,9 +28,10 @@
             <DockPanel LastChildFill="True">
                 <Button DockPanel.Dock="Right" Content="+ Thêm mã khuyến mãi" Command="{Binding AddPromoCommand}" Style="{StaticResource PrimaryButton}" Height="38" Padding="14,4"/>
 
-                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" 
-                         Width="320" Height="38" VerticalContentAlignment="Center" HorizontalAlignment="Left"
-                         ToolTip="Tìm theo tên chương trình hoặc mã voucher..."/>
+                <ui:SearchBox Text="{Binding SearchText}" ItemsSource="{Binding FilteredPromos}"
+                    Placeholder="Tên chương trình hoặc mã voucher"
+                    Width="320" Height="38" HorizontalAlignment="Left"
+                    ToolTip="Tìm theo tên chương trình hoặc mã voucher..."/>
             </DockPanel>
         </Border>
 

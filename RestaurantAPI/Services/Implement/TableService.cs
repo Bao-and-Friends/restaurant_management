@@ -1,16 +1,45 @@
 ﻿using ErrorOr;
 using RestaurantAPI.DAO.Interface;
 using RestaurantAPI.Services.Interface;
+using RestaurantAPI.Services.Interface.IHubs;
 using RestaurantShared.DTOs;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantAPI.Services.Implement
 {
-    public class TableService(ITableRepository tableRepo) : ITableService
+    public class TableService(ITableRepository tableRepo, IReservationRepository reservations,
+        IUnitOfWork uow, IBillNotifier notifier) : ITableService
     {
         public async Task<IEnumerable<TableDATA>> GetAllTablesAsync()
         {
             return await tableRepo.GetAllTablesAsync();
+        }
+
+        public async Task<ErrorOr<Success>> ReserveTableAsync(int banId, int nhanVienId, ReserveTableRequest request)
+        {
+            var table = await tableRepo.GetTableByIdAsync(banId);
+            if (table == null) return Error.NotFound("Table.NotFound", "Không tìm thấy bàn.");
+            if (request.Validate(table.SucChua) is { } message)
+                return Error.Validation("Reservation.Invalid", message);
+
+            await uow.BeginTransactionAsync();
+            try
+            {
+                // UPDATE có điều kiện để chỉ một máy có thể giữ bàn, kể cả khi cùng lúc có người mở bàn.
+                if (!await tableRepo.TryUpdateTableStatusAsync(banId, "Trống", "Đã Đặt"))
+                    return Error.Conflict("Table.Unavailable", "Bàn không còn trống. Vui lòng chọn bàn khác.");
+                if (!await reservations.TryInsertAsync(banId, nhanVienId, request))
+                    return Error.Conflict("Reservation.Conflict", "Bàn đã có phiếu, hóa đơn hoặc sức chứa vừa thay đổi.");
+                await uow.CommitAsync();
+            }
+            finally
+            {
+                await uow.RollbackAsync();
+            }
+
+            await notifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
+                banId, table.MaBan, table.TenBan, "Đã Đặt", null, null));
+            return Result.Success;
         }
 
         public async Task<ErrorOr<TableDATA>> InsertTableAsync(AddTableRequest request)
@@ -97,7 +126,7 @@ namespace RestaurantAPI.Services.Implement
 
             var updated = await tableRepo.UpdateTableAsync(banId, ma, ten, request.SucChua);
             if (updated is null)
-                return Error.Failure("Table.UpdateFail", "Không thể cập nhật thông tin bàn!");
+                return Error.Conflict("Table.UpdateFail", "Không thể cập nhật bàn. Kiểm tra lại sức chứa so với số khách đã đặt.");
 
             return updated;
         }

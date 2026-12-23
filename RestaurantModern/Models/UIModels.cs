@@ -12,8 +12,10 @@ public class NavigationItem
     public string Subtitle { get; set; } = string.Empty;
 }
 
-public class TableItem
+public class TableItem : ISearchSuggestion
 {
+    public string SearchTitle => TenBan;
+    public string SearchInfo => $"{MaBan} · {TrangThai}";
     public int BanID { get; set; }
     public string MaBan { get; set; } = string.Empty;
     public string TenBan { get; set; } = string.Empty;
@@ -22,6 +24,12 @@ public class TableItem
     public string KhuVuc { get; set; } = "Tầng 1";
     public DateTime? CheckIn { get; set; }
     public decimal TongTienTamTinh { get; set; }
+
+    public bool CanReserve => BanID > 0 && string.Equals(TrangThai?.Trim(), "Trống", StringComparison.OrdinalIgnoreCase);
+    public DateTime? ThoiGianDat { get; set; }
+    public int? SoLuongKhachDat { get; set; }
+    public string? ReservationSummary => TrangThai == "Đã Đặt" && ThoiGianDat is { } time
+        ? $"{time:HH:mm · dd/MM/yyyy} · {SoLuongKhachDat} khách" : null;
 
     public string StatusBadgeColor => TrangThai switch
     {
@@ -62,8 +70,10 @@ public class OrderDetailItem
     public string GhiChu { get; set; } = string.Empty;
 }
 
-public class MenuItemModel
+public class MenuItemModel : ISearchSuggestion
 {
+    public string SearchTitle => TenMon;
+    public string SearchInfo => ConMon ? $"{DonGia:N0} đ" : StatusText;
     public int MonID { get; set; }
     public int DanhMucID { get; set; }
     public string MaMon { get; set; } = string.Empty;
@@ -82,8 +92,10 @@ public class MenuItemModel
     public string StatusFg => ConMon ? "#16A34A" : "#EF4444";
 }
 
-public class StaffItemModel(StaffDATA staff)
+public class StaffItemModel(StaffDATA staff) : ISearchSuggestion
 {
+    public string SearchTitle => HoTen;
+    public string SearchInfo => $"{MaNV} · {VaiTro}";
     public int NhanVienID { get; } = staff.NhanVienID;
     public string MaNV { get; } = staff.MaNV;
     public StaffEditData Details { get; } = StaffEditData.FromStaff(staff);
@@ -112,8 +124,10 @@ public class StaffEditModel(StaffItemModel item)
         GioiTinh, SoDienThoai, Email, DiaChi, VaiTro, TrangThai).Normalize();
 }
 
-public class InvoiceItemModel
+public class InvoiceItemModel : ISearchSuggestion
 {
+    public string SearchTitle => MaHD;
+    public string SearchInfo => TenBan;
     public int HoaDonID { get; set; }
     public int BanID { get; set; }
     public string MaHD { get; set; } = string.Empty;
@@ -190,8 +204,10 @@ public class ChatMessageModel
     public string HorizontalAlign => IsMe ? "Right" : "Left";
 }
 
-public class PromoItemModel
+public class PromoItemModel : ISearchSuggestion
 {
+    public string SearchTitle => TenChuongTrinh;
+    public string SearchInfo => MaVoucher;
     public string MaVoucher { get; set; } = string.Empty;
     public string TenChuongTrinh { get; set; } = string.Empty;
     public string HinhThuc { get; set; } = "Giảm 10%";
@@ -202,8 +218,10 @@ public class PromoItemModel
     public string StatusFg => TrangThai == "Đang áp dụng" ? "#16A34A" : "#EF4444";
 }
 
-public class LogItemModel
+public class LogItemModel : ISearchSuggestion
 {
+    public string SearchTitle => HanhDong;
+    public string SearchInfo => $"{NguoiThucHien} · {ChucNang}";
     public string ThoiGian { get; set; } = string.Empty;
     public string NguoiThucHien { get; set; } = string.Empty;
     public string ChucNang { get; set; } = string.Empty;

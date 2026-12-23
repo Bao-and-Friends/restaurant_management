@@ -60,10 +60,11 @@ public class MenuViewModel : ViewModelBase
         _api = api;
         FilterCommand = new RelayCommand(p =>
         {
-            if (p is not int id) return;
+            if (p is not int id || id == _selectedCategoryId) return;
             _selectedCategoryId = _catalog.FindFilter(id).DanhMucID;
             OnPropertyChanged(nameof(SelectedCategory));
-            OnPropertyChanged(nameof(FilteredDishes));
+            if (SearchText.Length == 0) OnPropertyChanged(nameof(FilteredDishes));
+            else SearchText = string.Empty;
         });
         RefreshCommand = new AsyncRelayCommand(LoadMenuAsync, () => !IsLoading);
         ToggleAvailabilityCommand = new AsyncRelayCommand(async p =>

@@ -55,8 +55,9 @@ public class PromoViewModel : ViewModelBase
     {
         FilteredPromos.Clear();
         var q = _allPromos.AsEnumerable();
-        if (!string.IsNullOrWhiteSpace(SearchText))
-            q = q.Where(x => x.TenChuongTrinh.Contains(SearchText, StringComparison.OrdinalIgnoreCase) || x.MaVoucher.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
+        var search = new SearchQuery(SearchText);
+        if (!search.IsEmpty)
+            q = q.Where(x => search.Matches(x.TenChuongTrinh) || search.Matches(x.MaVoucher));
 
         foreach (var item in q) FilteredPromos.Add(item);
     }
