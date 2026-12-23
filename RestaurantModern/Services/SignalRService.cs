@@ -8,7 +8,7 @@ public class SignalRService
 {
     private readonly string _hubUrl;
     private HubConnection? _connection;
-    private Func<string?> _tokenProvider = () => null;
+    private CancellationTokenSource? _lifetime;
 
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
 
@@ -19,6 +19,7 @@ public class SignalRService
     public event Action? StaffUpdated;
     public event Action? StaffAccessChanged;
     public event Action<ChatMessageNotification>? ChatMessageReceived;
+    public event Action<ChatPresenceNotification>? ChatPresenceChanged;
     public event Action<bool>? ConnectionStateChanged;
 
     public SignalRService(string hubUrl = "https://localhost:7216/hubs/restaurant")
@@ -28,17 +29,17 @@ public class SignalRService
 
     public async Task StartAsync(Func<string?> tokenProvider)
     {
-        _tokenProvider = tokenProvider;
         await StopAsync();
 
-        var token = _tokenProvider();
-        if (string.IsNullOrWhiteSpace(token))
+        if (string.IsNullOrWhiteSpace(tokenProvider()))
             return;
 
-        _connection = new HubConnectionBuilder()
+        _lifetime = new CancellationTokenSource();
+        var lifetime = _lifetime.Token;
+        var connection = new HubConnectionBuilder()
             .WithUrl(_hubUrl, options =>
             {
-                options.AccessTokenProvider = () => Task.FromResult(_tokenProvider());
+                options.AccessTokenProvider = () => Task.FromResult(lifetime.IsCancellationRequested ? null : tokenProvider());
                 options.HttpMessageHandlerFactory = handler =>
                 {
                     if (handler is HttpClientHandler clientHandler)
@@ -55,46 +56,91 @@ public class SignalRService
             })
             .WithAutomaticReconnect([TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)])
             .Build();
+        _connection = connection;
 
-        _connection.On<TableStatusNotification>("TableStatusChanged", n => TableStatusChanged?.Invoke(n));
-        _connection.On<BillOrderUpdatedNotification>("BillOrderUpdated", n => BillOrderUpdated?.Invoke(n));
-        _connection.On("DishCatalogChanged", () => DishCatalogChanged?.Invoke());
-        _connection.On<NewAccountNotification>("NewAccCreated", n => NewAccountCreated?.Invoke(n));
-        _connection.On("StaffUpdated", () => StaffUpdated?.Invoke());
-        _connection.On("StaffAccessChanged", () => StaffAccessChanged?.Invoke());
-        _connection.On<ChatMessageNotification>("ChatMessageReceived", n => ChatMessageReceived?.Invoke(n));
-
-        _connection.Reconnected += _ =>
+        connection.On<TableStatusNotification>("TableStatusChanged", n => TableStatusChanged?.Invoke(n));
+        connection.On<BillOrderUpdatedNotification>("BillOrderUpdated", n => BillOrderUpdated?.Invoke(n));
+        connection.On("DishCatalogChanged", () => DishCatalogChanged?.Invoke());
+        connection.On<NewAccountNotification>("NewAccCreated", n => NewAccountCreated?.Invoke(n));
+        connection.On("StaffUpdated", () => StaffUpdated?.Invoke());
+        connection.On("StaffAccessChanged", () =>
         {
-            ConnectionStateChanged?.Invoke(true);
-            DishCatalogChanged?.Invoke();
-            StaffUpdated?.Invoke();
+            if (!lifetime.IsCancellationRequested) StaffAccessChanged?.Invoke();
+        });
+        connection.On<ChatMessageNotification>("ChatMessageReceived", n =>
+        {
+            if (!lifetime.IsCancellationRequested) ChatMessageReceived?.Invoke(n);
+        });
+        connection.On<ChatPresenceNotification>("ChatPresenceChanged", n =>
+        {
+            if (!lifetime.IsCancellationRequested) ChatPresenceChanged?.Invoke(n);
+        });
+
+        connection.Reconnecting += _ =>
+        {
+            if (!lifetime.IsCancellationRequested) ConnectionStateChanged?.Invoke(false);
             return Task.CompletedTask;
         };
 
-        _connection.Closed += _ =>
+        connection.Reconnected += _ =>
         {
-            ConnectionStateChanged?.Invoke(false);
+            if (!lifetime.IsCancellationRequested) NotifyConnected(refresh: true);
             return Task.CompletedTask;
         };
 
-        try
+        connection.Closed += async _ =>
         {
-            await _connection.StartAsync();
-            ConnectionStateChanged?.Invoke(true);
-        }
-        catch
-        {
+            if (lifetime.IsCancellationRequested) return;
             ConnectionStateChanged?.Invoke(false);
+            await ConnectAsync(retry: true);
+        };
+
+        await ConnectAsync(retry: false);
+
+        // AutomaticReconnect không xử lý lần kết nối đầu tiên hoặc khi đã hết lượt thử.
+        async Task ConnectAsync(bool retry)
+        {
+            var delay = TimeSpan.FromSeconds(3);
+            while (!lifetime.IsCancellationRequested && !string.IsNullOrWhiteSpace(tokenProvider()))
+            {
+                try
+                {
+                    if (retry) await Task.Delay(delay, lifetime);
+                    await connection.StartAsync(lifetime);
+                }
+                catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { return; }
+                catch (Exception)
+                {
+                    if (lifetime.IsCancellationRequested) return;
+                    if (!retry) ConnectionStateChanged?.Invoke(false);
+                    else delay = TimeSpan.FromSeconds(Math.Min(30, delay.TotalSeconds * 2));
+                    retry = true;
+                    continue;
+                }
+                if (!lifetime.IsCancellationRequested) NotifyConnected(refresh: retry);
+                return;
+            }
         }
+    }
+
+    private void NotifyConnected(bool refresh)
+    {
+        ConnectionStateChanged?.Invoke(true);
+        if (!refresh) return;
+        DishCatalogChanged?.Invoke();
+        StaffUpdated?.Invoke();
     }
 
     public async Task StopAsync()
     {
         var conn = _connection;
+        var lifetime = _lifetime;
         _connection = null;
+        _lifetime = null;
         if (conn == null) return;
 
+        lifetime?.Cancel();
+        ConnectionStateChanged?.Invoke(false);
         try
         {
             await conn.StopAsync();
@@ -103,7 +149,7 @@ public class SignalRService
         finally
         {
             try { await conn.DisposeAsync(); } catch { }
-            ConnectionStateChanged?.Invoke(false);
+            lifetime?.Dispose();
         }
     }
 }

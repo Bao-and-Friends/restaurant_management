@@ -48,6 +48,7 @@ namespace RestaurantAPI.Services
             services.AddScoped<RestaurantAPI.Services.Interface.IHubs.IChatNotifier, RestaurantAPI.Services.Hubs.ChatNotifier>();
 
             // SignalR Notifiers
+            services.AddSingleton<ChatPresenceTracker>();
             services.AddScoped<IAccountNotifier, AccountNotifier>();
             services.AddScoped<IBillNotifier, BillNotifier>();
             services.AddScoped<IDishNotifier, DishNotifier>();
@@ -85,6 +86,13 @@ namespace RestaurantAPI.Services
                     // Vai trò trong JWT có thể đã cũ sau khi quản lý sửa thẻ nhân viên.
                     OnTokenValidated = async context =>
                     {
+                        // Không cho phép kết nối lại Hub bằng token đã hết hạn trong khoảng lệch giờ của JWT.
+                        if (context.Request.Path.StartsWithSegments("/hubs")
+                            && context.SecurityToken.ValidTo <= DateTime.UtcNow)
+                        {
+                            context.Fail("Phiên đăng nhập đã hết hạn.");
+                            return;
+                        }
                         var code = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
                         var role = context.Principal?.FindFirstValue(ClaimTypes.Role);
                         var staff = context.HttpContext.RequestServices.GetRequiredService<IStaffRepository>();

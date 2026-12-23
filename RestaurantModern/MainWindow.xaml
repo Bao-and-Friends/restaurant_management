@@ -126,8 +126,20 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Mã NV: " Foreground="{StaticResource Brush.Text.Muted}" FontSize="12.5"/>
                             <TextBlock Text="{Binding CurrentStaffCode}" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" FontSize="12.5" Margin="0,0,12,0"/>
-                            <Ellipse Width="8" Height="8" Fill="{StaticResource Brush.Status.Empty}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="Trực tuyến" Foreground="{StaticResource Brush.Status.Empty}" FontWeight="SemiBold" FontSize="12.5"/>
+                            <TextBlock FontWeight="SemiBold" FontSize="12.5">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="●  Ngoại tuyến"/>
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRealtimeConnected}" Value="True">
+                                                <Setter Property="Text" Value="●  Trực tuyến"/>
+                                                <Setter Property="Foreground" Value="{StaticResource Brush.Status.Empty}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
                     </Border>
                 </DockPanel>

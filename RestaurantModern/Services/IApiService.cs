@@ -23,6 +23,7 @@ public interface IApiService
     event Action<NewAccountNotification>? NewAccountCreated;
     event Action? StaffUpdated;
     event Action<ChatMessageNotification>? ChatMessageReceived;
+    event Action<ChatPresenceNotification>? ChatPresenceChanged;
     event Action<bool>? RealtimeConnectionChanged;
     event Action? CurrentStaffUpdated;
     event Action<string>? SessionExpired;

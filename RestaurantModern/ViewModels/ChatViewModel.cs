@@ -10,8 +10,11 @@ namespace RestaurantModern.ViewModels;
 public class ChatViewModel : ViewModelBase
 {
     private readonly IApiService _api;
+    private readonly Dictionary<string, ChatPresenceNotification> _presence = new(StringComparer.OrdinalIgnoreCase);
+    private int _loadVersion;
+    private string? _contactsError;
     private ChatContactModel? _selectedContact;
-    private string _inputText = string.Empty;
+    private readonly Dictionary<int, string> _drafts = [];
     private bool _isLoading;
     private bool _isLoadingHistory;
 
@@ -21,7 +24,12 @@ public class ChatViewModel : ViewModelBase
     public bool IsLoading
     {
         get => _isLoading;
-        set => SetBusy(ref _isLoading, value);
+        private set
+        {
+            if (!SetBusy(ref _isLoading, value)) return;
+            OnPropertyChanged(nameof(OnlineSummary));
+            OnPropertyChanged(nameof(CanSelectContact));
+        }
     }
 
     public bool IsLoadingHistory
@@ -33,24 +41,39 @@ public class ChatViewModel : ViewModelBase
         }
     }
 
-    public bool CanSelectContact => !IsLoadingHistory;
+    public bool CanSelectContact => !IsLoading && !IsLoadingHistory;
+    public string OnlineSummary => IsLoading ? "Đang tải danh sách…"
+        : _contactsError ?? (!_api.IsRealtimeConnected ? "Đang kết nối lại…"
+        : Contacts.Count == 0 ? "Chưa có nhân viên khác."
+        : $"{Contacts.Count(c => c.IsOnline == true)}/{Contacts.Count} trực tuyến");
 
     public ChatContactModel? SelectedContact
     {
         get => _selectedContact;
         set
         {
-            if (SetProperty(ref _selectedContact, value) && value != null)
-            {
-                _ = LoadMessagesForContactAsync(value);
-            }
+            if (!SetProperty(ref _selectedContact, value)) return;
+            OnPropertyChanged(nameof(InputText));
+            OnPropertyChanged(nameof(HasSelectedContact));
+            Messages.Clear();
+            if (value != null) _ = LoadMessagesForContactAsync(value);
+            else IsLoadingHistory = false;
         }
     }
 
+    public bool HasSelectedContact => SelectedContact != null;
+
+    // Giữ riêng bản nháp theo người nhận khi đổi hội thoại hoặc đồng bộ lại danh bạ.
     public string InputText
     {
-        get => _inputText;
-        set => SetProperty(ref _inputText, value);
+        get => SelectedContact is { } contact ? _drafts.GetValueOrDefault(contact.NhanVienID, string.Empty) : string.Empty;
+        set
+        {
+            if (SelectedContact is not { } contact || value == InputText) return;
+            if (string.IsNullOrEmpty(value)) _drafts.Remove(contact.NhanVienID);
+            else _drafts[contact.NhanVienID] = value;
+            OnPropertyChanged();
+        }
     }
 
     public AsyncRelayCommand SendMessageCommand { get; }
@@ -59,51 +82,87 @@ public class ChatViewModel : ViewModelBase
     {
         _api = api;
 
-        SendMessageCommand = new AsyncRelayCommand(SendCurrentMessageAsync, () => !IsLoading && !IsLoadingHistory);
+        SendMessageCommand = new AsyncRelayCommand(SendCurrentMessageAsync,
+            () => CanSelectContact && SelectedContact != null && !string.IsNullOrWhiteSpace(InputText));
 
         _ = LoadContactsAsync();
     }
 
+    public void OnRealtimeConnectionChanged(bool connected)
+    {
+        // Sau khi kết nối lại, máy chủ có thể đã khởi động lại và đánh số phiên bản từ đầu.
+        _presence.Clear();
+        foreach (var contact in Contacts) contact.IsOnline = null;
+        OnPropertyChanged(nameof(OnlineSummary));
+        if (connected) _ = LoadContactsAsync();
+    }
+
+    public void ReceivePresence(ChatPresenceNotification change)
+    {
+        if (!_api.IsRealtimeConnected || string.IsNullOrWhiteSpace(change.MaNV)) return;
+        if (_presence.TryGetValue(change.MaNV, out var last) && last.PresenceVersion >= change.PresenceVersion)
+            return;
+
+        // Giữ cả sự kiện đến trong lúc GET danh bạ chưa hoàn tất.
+        _presence[change.MaNV] = change;
+        var contact = Contacts.FirstOrDefault(c => string.Equals(c.MaNV, change.MaNV, StringComparison.OrdinalIgnoreCase));
+        if (contact == null)
+        {
+            // Tài khoản mới có thể đăng nhập sau khi danh bạ đã được tải.
+            if (change.IsOnline && !IsLoading) _ = LoadContactsAsync();
+            return;
+        }
+        contact.IsOnline = change.IsOnline;
+        OnPropertyChanged(nameof(OnlineSummary));
+    }
+
     public async Task LoadContactsAsync()
     {
-        if (IsLoading) return;
-
+        var loadVersion = ++_loadVersion;
         IsLoading = true;
+        _contactsError = null;
         try
         {
             var serverContacts = await _api.GetChatContactsAsync();
+            if (loadVersion != _loadVersion) return;
+
+            var selectedId = SelectedContact?.NhanVienID;
             Contacts.Clear();
-
-            if (_api.IsServerConnected && serverContacts.Count > 0)
+            foreach (var c in serverContacts)
             {
-                foreach (var c in serverContacts)
+                bool? online = null;
+                if (_api.IsRealtimeConnected)
                 {
-                    Contacts.Add(new ChatContactModel
+                    if (!_presence.TryGetValue(c.MaNV, out var current) || current.PresenceVersion <= c.PresenceVersion)
                     {
-                        NhanVienID = c.NhanVienID,
-                        HoTen = c.HoTen,
-                        VaiTro = c.VaiTro,
-                        UnreadCount = c.UnreadCount,
-                        IsOnline = true
-                    });
+                        current = new ChatPresenceNotification(c.MaNV, c.IsOnline, c.PresenceVersion);
+                        _presence[c.MaNV] = current;
+                    }
+                    online = current.IsOnline;
                 }
-            }
-            else if (!_api.IsServerConnected)
-            {
-                Contacts.Add(new ChatContactModel { HoTen = "Nguyễn Thu Hà", VaiTro = "Thu ngân", IsOnline = true });
-                Contacts.Add(new ChatContactModel { HoTen = "Lê Hoàng Long", VaiTro = "Phục vụ", IsOnline = true });
-                Contacts.Add(new ChatContactModel { HoTen = "Trần Quốc Huy", VaiTro = "Quản lý", IsOnline = true });
+
+                Contacts.Add(new ChatContactModel
+                {
+                    NhanVienID = c.NhanVienID,
+                    MaNV = c.MaNV,
+                    HoTen = c.HoTen,
+                    VaiTro = c.VaiTro,
+                    UnreadCount = c.UnreadCount,
+                    IsOnline = online
+                });
             }
 
-            SelectedContact = Contacts.FirstOrDefault();
+            var selected = Contacts.FirstOrDefault(c => c.NhanVienID == selectedId);
+            SelectedContact = selected ?? Contacts.FirstOrDefault();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            MessageBox.Show(GetRequestError(ex), "Chat nội bộ", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (loadVersion == _loadVersion)
+                _contactsError = "Không tải được danh sách nhân viên.";
         }
         finally
         {
-            IsLoading = false;
+            if (loadVersion == _loadVersion) IsLoading = false;
         }
     }
 
@@ -112,54 +171,19 @@ public class ChatViewModel : ViewModelBase
         IsLoadingHistory = true;
         try
         {
+            var history = await _api.GetChatMessagesAsync(contact.NhanVienID);
+            if (!ReferenceEquals(SelectedContact, contact)) return;
+
+            // Tin đến qua Hub trong lúc tải lịch sử có thể đã có trong phản hồi HTTP.
+            var live = Messages.ToArray();
             Messages.Clear();
+            var ids = new HashSet<int>();
+            foreach (var msg in history)
+                if (ids.Add(msg.TinNhanID)) Messages.Add(ToMessage(msg));
+            foreach (var msg in live)
+                if (ids.Add(msg.TinNhanID)) Messages.Add(msg);
 
-            if (contact.NhanVienID > 0 && _api.IsServerConnected)
-            {
-                var history = await _api.GetChatMessagesAsync(contact.NhanVienID);
-                if (!ReferenceEquals(SelectedContact, contact))
-                    return;
-
-                int myId = _api.CurrentStaff?.NhanVienID ?? 0;
-                foreach (var msg in history)
-                {
-                    bool isMe = msg.NguoiGuiID == myId;
-                    Messages.Add(new ChatMessageModel
-                    {
-                        TinNhanID = msg.TinNhanID,
-                        NguoiGuiID = msg.NguoiGuiID,
-                        NguoiNhanID = msg.NguoiNhanID,
-                        SenderName = msg.TenNguoiGui,
-                        SenderRole = msg.VaiTroNguoiGui,
-                        Text = $"{msg.VaiTroNguoiGui}: {msg.NoiDung}",
-                        TimeText = msg.ThoiGianGui.ToString("HH:mm"),
-                        IsMe = isMe
-                    });
-                }
-
-                contact.UnreadCount = 0;
-                return;
-            }
-
-            if (!_api.IsServerConnected)
-            {
-                Messages.Add(new ChatMessageModel
-                {
-                    SenderName = contact.HoTen,
-                    SenderRole = contact.VaiTro,
-                    Text = $"{contact.VaiTro}: Bàn 02 cần kiểm tra lại món lên nhé!",
-                    TimeText = "18:24",
-                    IsMe = false
-                });
-                Messages.Add(new ChatMessageModel
-                {
-                    SenderName = "Tôi",
-                    SenderRole = _api.CurrentStaff?.VaiTro ?? "Phục vụ",
-                    Text = "Đã cập nhật đơn gọi món ở quầy rồi nhé!",
-                    TimeText = "18:26",
-                    IsMe = true
-                });
-            }
+            contact.UnreadCount = 0;
         }
         catch (Exception ex)
         {
@@ -174,37 +198,26 @@ public class ChatViewModel : ViewModelBase
 
     private async Task SendCurrentMessageAsync()
     {
-        var content = InputText?.Trim();
+        var draft = InputText;
+        var content = draft.Trim();
         var target = SelectedContact;
-        if (string.IsNullOrWhiteSpace(content) || target == null)
-            return;
+        if (content.Length == 0 || target == null) return;
 
-        if (target.NhanVienID > 0 && _api.IsServerConnected)
+        // Nhân viên ngoại tuyến vẫn có thể nhận tin qua lịch sử được lưu trên máy chủ.
+        var res = await _api.SendChatMessageAsync(target.NhanVienID, content);
+        if (!res.IsSuccess || res.ChatMessage == null)
         {
-            InputText = string.Empty;
-            var res = await _api.SendChatMessageAsync(target.NhanVienID, content);
-            if (res.IsSuccess && res.ChatMessage != null)
-            {
-                AppendUniqueMessage(res.ChatMessage);
-            }
-            else if (!res.IsSuccess)
-            {
-                MessageBox.Show(res.Message ?? "Không thể gửi tin nhắn.", "Chat nội bộ", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            MessageBox.Show(res.Message ?? "Không thể gửi tin nhắn.", "Chat nội bộ", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
-        var myName = _api.CurrentStaff?.HoTen ?? "Nhân viên";
-        var myRole = _api.CurrentStaff?.VaiTro ?? "Phục vụ";
-        Messages.Add(new ChatMessageModel
+        if (_drafts.GetValueOrDefault(target.NhanVienID) == draft)
         {
-            SenderName = myName,
-            SenderRole = myRole,
-            Text = $"{myRole}: {content}",
-            TimeText = DateTime.Now.ToString("HH:mm"),
-            IsMe = true
-        });
-        InputText = string.Empty;
+            _drafts.Remove(target.NhanVienID);
+            if (SelectedContact?.NhanVienID == target.NhanVienID) OnPropertyChanged(nameof(InputText));
+        }
+        if (SelectedContact?.NhanVienID != target.NhanVienID) return;
+        AppendUniqueMessage(res.ChatMessage);
     }
 
     public void ReceiveRealtimeMessage(ChatMessageNotification notification)
@@ -234,11 +247,7 @@ public class ChatViewModel : ViewModelBase
             {
                 senderContact.UnreadCount++;
                 var idx = Contacts.IndexOf(senderContact);
-                if (idx >= 0)
-                {
-                    Contacts.RemoveAt(idx);
-                    Contacts.Insert(0, senderContact);
-                }
+                if (idx > 0) Contacts.Move(idx, 0);
             }
         }
     }
@@ -248,18 +257,18 @@ public class ChatViewModel : ViewModelBase
         if (Messages.Any(m => m.TinNhanID > 0 && m.TinNhanID == msg.TinNhanID))
             return;
 
-        int myId = _api.CurrentStaff?.NhanVienID ?? 0;
-        bool isMe = msg.NguoiGuiID == myId;
-        Messages.Add(new ChatMessageModel
-        {
-            TinNhanID = msg.TinNhanID,
-            NguoiGuiID = msg.NguoiGuiID,
-            NguoiNhanID = msg.NguoiNhanID,
-            SenderName = msg.TenNguoiGui,
-            SenderRole = msg.VaiTroNguoiGui,
-            Text = $"{msg.VaiTroNguoiGui}: {msg.NoiDung}",
-            TimeText = msg.ThoiGianGui.ToString("HH:mm"),
-            IsMe = isMe
-        });
+        Messages.Add(ToMessage(msg));
     }
+
+    private ChatMessageModel ToMessage(ChatMessageDto msg) => new()
+    {
+        TinNhanID = msg.TinNhanID,
+        NguoiGuiID = msg.NguoiGuiID,
+        NguoiNhanID = msg.NguoiNhanID,
+        SenderName = msg.TenNguoiGui,
+        SenderRole = msg.VaiTroNguoiGui,
+        Text = msg.NoiDung,
+        TimeText = msg.ThoiGianGui.ToString("HH:mm"),
+        IsMe = msg.NguoiGuiID == _api.CurrentStaff?.NhanVienID
+    };
 }

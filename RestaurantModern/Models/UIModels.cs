@@ -1,3 +1,4 @@
+using RestaurantModern.ViewModels.Common;
 using RestaurantShared.DTOs;
 using RestaurantShared.Models.SQLData;
 
@@ -135,17 +136,43 @@ public class InvoiceItemModel
     public string StatusFg => TrangThai == "Đã thanh toán" ? "#16A34A" : "#F97316";
 }
 
-public class ChatContactModel
+public class ChatContactModel : ViewModelBase
 {
+    private bool? _isOnline;
+    private int _unreadCount;
     public int NhanVienID { get; set; }
+    public string MaNV { get; set; } = string.Empty;
     public string HoTen { get; set; } = string.Empty;
     public string VaiTro { get; set; } = string.Empty;
-    public int UnreadCount { get; set; }
-    public bool IsOnline { get; set; } = true;
+    public int UnreadCount
+    {
+        get => _unreadCount;
+        set
+        {
+            if (SetProperty(ref _unreadCount, value)) OnPropertyChanged(nameof(DisplayText));
+        }
+    }
+
+    // null khi máy đang xem chat chưa đồng bộ được trạng thái với Hub.
+    public bool? IsOnline
+    {
+        get => _isOnline;
+        set
+        {
+            if (!SetProperty(ref _isOnline, value)) return;
+            OnPropertyChanged(nameof(StatusText));
+            OnPropertyChanged(nameof(StatusColor));
+            OnPropertyChanged(nameof(StatusTextColor));
+            OnPropertyChanged(nameof(IsOffline));
+        }
+    }
+    public bool IsOffline => IsOnline == false;
+    public string StatusText => IsOnline switch { true => "Trực tuyến", false => "Ngoại tuyến", null => "Chưa rõ" };
+    public string StatusColor => IsOnline == true ? "#16A34A" : "#94A3B8";
+    public string StatusTextColor => IsOnline == true ? "#137741" : "#5C6D83";
     public string DisplayText => UnreadCount > 0
-        ? $"● {HoTen} · {VaiTro} ({UnreadCount} mới)"
-        : $"● {HoTen} · {VaiTro}";
-    public string StatusColor => IsOnline ? "#16A34A" : "#94A3B8";
+        ? $"{HoTen} · {VaiTro} ({UnreadCount} mới)"
+        : $"{HoTen} · {VaiTro}";
 }
 
 public class ChatMessageModel
@@ -158,8 +185,8 @@ public class ChatMessageModel
     public string Text { get; set; } = string.Empty;
     public string TimeText { get; set; } = string.Empty;
     public bool IsMe { get; set; }
-    public string BubbleBackground => IsMe ? "#E8F1FA" : "#F2F6FC";
-    public string BubbleForeground => "#1D2E48";
+    public string BubbleBackground => IsMe ? "#234569" : "#F0F4F9";
+    public string BubbleForeground => IsMe ? "#FFFFFF" : "#1D2E48";
     public string HorizontalAlign => IsMe ? "Right" : "Left";
 }
 

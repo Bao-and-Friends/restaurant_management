@@ -53,6 +53,7 @@ public class MainViewModel : ViewModelBase, IDisposable
     public string CurrentStaffName => _api.CurrentStaff?.HoTen ?? "Trần Quốc Huy";
     public string CurrentStaffRole => _api.CurrentStaff?.VaiTro ?? "Quản lý";
     public string CurrentStaffCode => _api.CurrentStaff?.MaNV ?? "NV001";
+    public bool IsRealtimeConnected => _api.IsRealtimeConnected;
     public bool IsManager => CurrentStaffRole.Trim().Equals("Quản lý", StringComparison.OrdinalIgnoreCase);
     public bool IsCashier => CurrentStaffRole.Trim().Equals("Thu ngân", StringComparison.OrdinalIgnoreCase);
 
@@ -93,6 +94,8 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.NewAccountCreated += OnNewAccountCreated;
         _api.StaffUpdated += OnStaffUpdated;
         _api.ChatMessageReceived += OnChatMessageReceived;
+        _api.ChatPresenceChanged += OnChatPresenceChanged;
+        _api.RealtimeConnectionChanged += OnRealtimeConnectionChanged;
         _api.CurrentStaffUpdated += OnCurrentStaffUpdated;
         _api.SessionExpired += OnSessionExpired;
 
@@ -163,8 +166,28 @@ public class MainViewModel : ViewModelBase, IDisposable
     {
         Application.Current?.Dispatcher.InvokeAsync(() =>
         {
-            if (CurrentViewModel is ChatViewModel chat)
+            if (!_disposed && CurrentViewModel is ChatViewModel chat)
                 chat.ReceiveRealtimeMessage(notification);
+        });
+    }
+
+    private void OnChatPresenceChanged(ChatPresenceNotification notification)
+    {
+        Application.Current?.Dispatcher.InvokeAsync(() =>
+        {
+            if (!_disposed && CurrentViewModel is ChatViewModel chat)
+                chat.ReceivePresence(notification);
+        });
+    }
+
+    private void OnRealtimeConnectionChanged(bool connected)
+    {
+        Application.Current?.Dispatcher.InvokeAsync(() =>
+        {
+            if (_disposed) return;
+            OnPropertyChanged(nameof(IsRealtimeConnected));
+            if (CurrentViewModel is ChatViewModel chat)
+                chat.OnRealtimeConnectionChanged(connected);
         });
     }
 
@@ -201,6 +224,8 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.NewAccountCreated -= OnNewAccountCreated;
         _api.StaffUpdated -= OnStaffUpdated;
         _api.ChatMessageReceived -= OnChatMessageReceived;
+        _api.ChatPresenceChanged -= OnChatPresenceChanged;
+        _api.RealtimeConnectionChanged -= OnRealtimeConnectionChanged;
         _api.CurrentStaffUpdated -= OnCurrentStaffUpdated;
         _api.SessionExpired -= OnSessionExpired;
         GC.SuppressFinalize(this);
@@ -220,7 +245,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             new() { Tag = "shifts", Title = "Ca làm việc", Icon = "⏱", Subtitle = "Phân chia ca trực nhân viên" },
             new() { Tag = "promo", Title = "Khuyến mãi", Icon = "🎁", Subtitle = "Chương trình ưu đãi và giảm giá" },
             new() { Tag = "reports", Title = "Thống kê", Icon = "📊", Subtitle = "Báo cáo doanh thu & hóa đơn" },
-            new() { Tag = "chat", Title = "Chat nội bộ", Icon = "💬", Subtitle = "Trao đổi giữa phục vụ và bếp" },
+            new() { Tag = "chat", Title = "Chat nội bộ", Icon = "💬", Subtitle = "Trao đổi công việc giữa các nhân viên" },
             new() { Tag = "logs", Title = "Nhật ký", Icon = "📋", Subtitle = "Lịch sử hoạt động hệ thống" },
             new() { Tag = "profile", Title = "Hồ sơ", Icon = "👤", Subtitle = "Thông tin cá nhân & đổi mật khẩu" }
         };
@@ -314,8 +339,8 @@ public class MainViewModel : ViewModelBase, IDisposable
                 CurrentViewModel = new RevenueStatsViewModel(_api);
                 break;
             case "chat":
-                ActivePageTitle = "Chat nội bộ nhà hàng";
-                ActivePageSubtitle = "Trao đổi công việc giữa phục vụ, thu ngân, quản lý và bếp.";
+                ActivePageTitle = "Chat nội bộ";
+                ActivePageSubtitle = "Trao đổi công việc giữa các nhân viên trong nhà hàng.";
                 CurrentViewModel = new ChatViewModel(_api);
                 break;
             case "logs":

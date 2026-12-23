@@ -67,5 +67,5 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHub<RestaurantHub>("/hubs/restaurant");
+app.MapHub<RestaurantHub>("/hubs/restaurant", options => options.CloseOnAuthenticationExpiration = true);
 app.Run();

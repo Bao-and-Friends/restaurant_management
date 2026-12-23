@@ -64,6 +64,12 @@ public class ApiService : IApiService
         remove => _signalR.ChatMessageReceived -= value;
     }
 
+    public event Action<ChatPresenceNotification>? ChatPresenceChanged
+    {
+        add => _signalR.ChatPresenceChanged += value;
+        remove => _signalR.ChatPresenceChanged -= value;
+    }
+
     public event Action<bool>? RealtimeConnectionChanged
     {
         add => _signalR.ConnectionStateChanged += value;
@@ -179,7 +185,12 @@ public class ApiService : IApiService
         return null;
     }
 
-    public Task StartRealtimeAsync() => _signalR.StartAsync(() => Token);
+    public Task StartRealtimeAsync() => _signalR.StartAsync(() =>
+    {
+        if (!IsSessionExpired) return Token == OfflineToken ? null : Token;
+        NotifySessionExpiredOnce("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        return null;
+    });
     public Task StopRealtimeAsync() => _signalR.StopAsync();
 
     private static async Task<string?> ExtractServerErrorMessage(HttpResponseMessage response)
@@ -762,37 +773,25 @@ public class ApiService : IApiService
             "Phiên đăng nhập không hợp lệ hoặc chỉ Quản lý mới được chỉnh sửa món.",
             checkWriteOutcome: true);
 
-    public async Task<List<ChatContactDto>> GetChatContactsAsync()
-    {
-        if (Token == OfflineToken) return [];
-        try
-        {
-            using var res = await _http.GetAsync("api/chat/contacts");
-            IsServerConnected = true;
-            if (!res.IsSuccessStatusCode) return [];
-            return await res.Content.ReadFromJsonAsync<List<ChatContactDto>>(JsonOptions) ?? [];
-        }
-        catch
-        {
-            IsServerConnected = false;
-            return [];
-        }
-    }
+    public Task<List<ChatContactDto>> GetChatContactsAsync()
+        => GetChatListAsync<ChatContactDto>("api/chat/contacts");
 
-    public async Task<List<ChatMessageDto>> GetChatMessagesAsync(int peerStaffId)
+    public Task<List<ChatMessageDto>> GetChatMessagesAsync(int peerStaffId)
+        => GetChatListAsync<ChatMessageDto>($"api/chat/messages/{peerStaffId}");
+
+    private async Task<List<T>> GetChatListAsync<T>(string path)
     {
-        if (Token == OfflineToken) return [];
+        if (Token == OfflineToken) throw new InvalidOperationException("Chat cần kết nối máy chủ.");
         try
         {
-            using var res = await _http.GetAsync($"api/chat/messages/{peerStaffId}");
+            using var res = await _http.GetAsync(path);
             IsServerConnected = true;
-            if (!res.IsSuccessStatusCode) return [];
-            return await res.Content.ReadFromJsonAsync<List<ChatMessageDto>>(JsonOptions) ?? [];
+            return await HandleResponse<List<T>>(res);
         }
-        catch
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
             IsServerConnected = false;
-            return [];
+            throw;
         }
     }
 
@@ -800,7 +799,8 @@ public class ApiService : IApiService
         => SendTypedActionAsync(
             () => _http.PostAsJsonAsync("api/chat/send", new SendChatMessageRequest(peerStaffId, content)),
             msg => new SendChatMessageResponse(false, msg),
-            "Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại.");
+            "Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại.",
+            checkWriteOutcome: true);
 
     public async Task<List<IngredientDto>> GetStockAsync()
     {

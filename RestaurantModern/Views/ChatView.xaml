@@ -4,135 +4,168 @@
              xmlns:ui="clr-namespace:RestaurantModern.Styles">
 
     <Grid>
-        <Grid.RowDefinitions>
-            <!-- Header (Figma 7:344) -->
-            <RowDefinition Height="Auto"/>
-            <!-- Chat Columns (Figma 7:349) -->
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="320"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-        <!-- Top Heading -->
-        <Border Grid.Row="0" Margin="0,0,0,16">
-            <StackPanel>
-                <TextBlock Text="QUẢN LÝ NHÀ HÀNG" Foreground="{StaticResource Brush.Accent.Primary}" FontWeight="Bold" FontSize="11" Margin="0,0,0,4"/>
-                <TextBlock Text="Chat nội bộ" Foreground="{StaticResource Brush.Text.Dark}" FontWeight="Bold" FontSize="26"/>
-                <TextBlock Text="Trao đổi công việc giữa các bộ phận phục vụ, thu ngân và bếp theo thời gian thực." 
-                           Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,4,0,0"/>
-            </StackPanel>
+        <!-- Danh bạ gồm cả người đang ngoại tuyến. -->
+        <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,16,0" Padding="18">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Margin="0,0,0,12">
+                    <TextBlock Text="Nhân viên" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding OnlineSummary}" FontSize="12.5" Margin="8,0,0,0" TextWrapping="Wrap"
+                               VerticalAlignment="Center" TextAlignment="Right"
+                               Foreground="{StaticResource Brush.Text.Secondary}" AutomationProperties.LiveSetting="Polite"/>
+                </DockPanel>
+
+                <ListBox IsEnabled="{Binding CanSelectContact}" Grid.Row="1" ItemsSource="{Binding Contacts}" SelectedItem="{Binding SelectedContact, Mode=TwoWay}"
+                         BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="12,14"/>
+                            <Setter Property="Margin" Value="0,4"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="border" Background="{StaticResource Brush.Surface.Subtle}" CornerRadius="10"
+                                                BorderThickness="1" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="border" Property="Background" Value="#EDF2F9"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="border" Property="Background" Value="#DBEAFE"/>
+                                                <Setter TargetName="border" Property="BorderBrush" Value="#C5DAF8"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel LastChildFill="True">
+                                <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Fill="{Binding StatusColor}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding HoTen}" TextTrimming="CharacterEllipsis" ToolTip="{Binding HoTen}"
+                                               FontWeight="Bold" FontSize="14" Foreground="{StaticResource Brush.Text.Dark}"/>
+                                    <TextBlock Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,4,0,0">
+                                        <Run Text="{Binding VaiTro, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding StatusText, Mode=OneWay}"
+                                              Foreground="{Binding StatusTextColor}" FontWeight="SemiBold"/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
         </Border>
 
-        <!-- Main Chat Split: Left (Contacts) & Right (Chat Thread) -->
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+        <!-- Right: Card / Trò chuyện nội bộ (Figma 7:358) -->
+        <Border Grid.Column="1" Style="{StaticResource Card}" Padding="20">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <!-- Active Contact Header -->
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <!-- Messages List -->
+                    <RowDefinition Height="*"/>
+                    <!-- Bottom Input -->
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-            <!-- Left: Card / Nhân viên trực tuyến (Figma 7:350) -->
-            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,16,0" Padding="18">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+                <StackPanel Margin="0,0,0,14">
+                    <TextBlock Text="{Binding SelectedContact.DisplayText, FallbackValue='Chọn một nhân viên để chat'}"
+                               FontSize="18" FontWeight="Bold" TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Dark}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                Visibility="{Binding HasSelectedContact, Converter={StaticResource BoolToVis}}">
+                        <Ellipse Width="9" Height="9" Fill="{Binding SelectedContact.StatusColor}" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding SelectedContact.StatusText}" Foreground="{Binding SelectedContact.StatusTextColor}"
+                                   FontSize="13" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                </StackPanel>
 
-                    <TextBlock Grid.Row="0" Text="Nhân viên trực tuyến" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,14"/>
+                <Separator Grid.Row="1" Background="{StaticResource Brush.Divider}" Margin="0,0,0,14"/>
 
-                    <ListBox IsEnabled="{Binding CanSelectContact}" Grid.Row="1" ItemsSource="{Binding Contacts}" SelectedItem="{Binding SelectedContact, Mode=TwoWay}"
-                             BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem">
-                                <Setter Property="Padding" Value="12,10"/>
-                                <Setter Property="Margin" Value="0,3"/>
-                                <Setter Property="Cursor" Value="Hand"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="ListBoxItem">
-                                            <Border x:Name="border" Background="#F8FAFC" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                                <ContentPresenter/>
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="border" Property="Background" Value="#EDF2F9"/>
-                                                </Trigger>
-                                                <Trigger Property="IsSelected" Value="True">
-                                                    <Setter TargetName="border" Property="Background" Value="#DBEAFE"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </ListBox.ItemContainerStyle>
-                        <ListBox.ItemTemplate>
+                <!-- Messages ScrollView -->
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,0,0,16">
+                    <ItemsControl ItemsSource="{Binding Messages}">
+                        <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <DockPanel LastChildFill="True">
-                                    <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Fill="{Binding StatusColor}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding HoTen}" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource Brush.Text.Dark}"/>
-                                        <TextBlock Text="{Binding VaiTro}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,2,0,0"/>
-                                    </StackPanel>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Grid>
-            </Border>
-
-            <!-- Right: Card / Trò chuyện nội bộ (Figma 7:358) -->
-            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="20">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <!-- Active Contact Header -->
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <!-- Messages List -->
-                        <RowDefinition Height="*"/>
-                        <!-- Bottom Input -->
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <DockPanel Grid.Row="0" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="{Binding SelectedContact.DisplayText, FallbackValue='Chọn một nhân viên để chat'}" 
-                                       FontSize="18" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
-                            <TextBlock Text="Đang hoạt động trong ca trực" Foreground="{StaticResource Brush.Status.Empty}" FontSize="12" Margin="0,2,0,0"/>
-                        </StackPanel>
-                    </DockPanel>
-
-                    <Separator Grid.Row="1" Background="{StaticResource Brush.Divider}" Margin="0,0,0,14"/>
-
-                    <!-- Messages ScrollView -->
-                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,0,0,16">
-                        <ItemsControl ItemsSource="{Binding Messages}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="0,6">
-                                        <Border HorizontalAlignment="{Binding HorizontalAlign}" 
-                                                Background="{Binding BubbleBackground}" 
-                                                CornerRadius="12" Padding="14,10" MaxWidth="520">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Text}" Foreground="{Binding BubbleForeground}" FontSize="13.5" TextWrapping="Wrap"/>
-                                                <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource Brush.Text.Muted}" FontSize="10.5" 
-                                                           HorizontalAlignment="Right" Margin="0,4,0,0"/>
-                                            </StackPanel>
+                                <Grid Margin="0,6">
+                                    <StackPanel HorizontalAlignment="{Binding HorizontalAlign}" MaxWidth="520">
+                                        <Border Background="{Binding BubbleBackground}" Padding="14,10">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="CornerRadius" Value="13,13,13,4"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsMe}" Value="True">
+                                                            <Setter Property="CornerRadius" Value="13,13,4,13"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Text}" Foreground="{Binding BubbleForeground}" FontSize="13.5" TextWrapping="Wrap"/>
                                         </Border>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                                        <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="11"
+                                                   HorizontalAlignment="{Binding HorizontalAlign}" Margin="3,3,3,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
 
-                    <!-- Bottom Input Box (Figma 7:366 - 7:370) -->
-                    <DockPanel Grid.Row="3" LastChildFill="True">
-                        <Button ui:ButtonProgress.BusyText="Đang gửi…" DockPanel.Dock="Right" Content="Gửi" Command="{Binding SendMessageCommand}"
-                                Style="{StaticResource RequestPrimaryButton}" Width="90" Height="44" Margin="10,0,0,0"/>
-                        <TextBox Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}" 
+                <!-- Bottom Input Box (Figma 7:366 - 7:370) -->
+                <DockPanel Grid.Row="3" LastChildFill="True" IsEnabled="{Binding HasSelectedContact}">
+                    <TextBlock DockPanel.Dock="Top" Visibility="{Binding SelectedContact.IsOffline, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
+                               Text="Người nhận đang ngoại tuyến. Bạn vẫn có thể gửi tin nhắn." Margin="0,0,0,10" TextWrapping="Wrap"
+                               Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12"/>
+                    <Button ui:ButtonProgress.BusyText="Đang gửi…" DockPanel.Dock="Right" Command="{Binding SendMessageCommand}"
+                            Style="{StaticResource RequestPrimaryButton}" MinWidth="100" Height="44" Margin="10,0,0,0"
+                            AutomationProperties.Name="Gửi tin nhắn">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M1,7 L17,1 L11,17 L8,10 Z M8,10 L17,1" StrokeLineJoin="Round"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.6" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                            <TextBlock Text="Gửi" FontWeight="Bold" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </StackPanel>
+                    </Button>
+                    <Grid>
+                        <TextBox Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
                                  Height="44" VerticalContentAlignment="Center"
-                                 ToolTip="Nhập nội dung tin nhắn và nhấn Gửi..."/>
-                    </DockPanel>
-                </Grid>
-            </Border>
-        </Grid>
+                                 ToolTip="Nhập tin nhắn và nhấn Enter để gửi" AutomationProperties.Name="Nội dung tin nhắn">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding SendMessageCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <TextBlock Text="Nhập tin nhắn..." IsHitTestVisible="False" Margin="14,0" VerticalAlignment="Center"
+                                   Foreground="{StaticResource Brush.Text.Muted}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding InputText}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>

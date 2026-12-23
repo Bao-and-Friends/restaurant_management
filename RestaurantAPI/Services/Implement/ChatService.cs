@@ -1,15 +1,20 @@
 using ErrorOr;
 using RestaurantAPI.DAO.Interface;
+using RestaurantAPI.Services.Hubs;
 using RestaurantAPI.Services.Interface;
 using RestaurantAPI.Services.Interface.IHubs;
 using RestaurantShared.DTOs;
 
 namespace RestaurantAPI.Services.Implement
 {
-    public class ChatService(IChatRepository chatRepo, IChatNotifier chatNotifier) : IChatService
+    public class ChatService(IChatRepository chatRepo, IChatNotifier chatNotifier, ChatPresenceTracker presence) : IChatService
     {
-        public Task<List<ChatContactDto>> GetContactsAsync(int currentStaffId)
-            => chatRepo.GetChatContactsAsync(currentStaffId);
+        public async Task<List<ChatContactDto>> GetContactsAsync(int currentStaffId)
+        {
+            var contacts = await chatRepo.GetChatContactsAsync(currentStaffId);
+            presence.ApplyTo(contacts);
+            return contacts;
+        }
 
         public async Task<ErrorOr<List<ChatMessageDto>>> GetConversationAsync(int currentStaffId, int peerStaffId)
         {
