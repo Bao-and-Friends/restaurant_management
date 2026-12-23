@@ -67,6 +67,7 @@ public interface IApiService
     Task<BillWithDetailsResponse> AddOrderItemsAsync(int hoaDonId, List<OrderItemRequest> items);
     Task<BillWithDetailsResponse> UpdateOrderItemAsync(int chiTietId, UpdateOrderItemRequest request);
     Task<BillWithDetailsResponse> RemoveOrderItemAsync(int chiTietId, string? lyDo = null);
+    Task<ApiResponse> CreatePromotionAsync(CreatePromotionRequest request);
     Task<IReadOnlyList<PromotionDto>> GetPromotionsAsync();
     Task<CheckoutResponse> CheckoutAsync(CheckoutRequest request);
     Task<RevenueReportResponse> GetRevenueReportAsync(DateTime? fromDate = null, DateTime? toDate = null);

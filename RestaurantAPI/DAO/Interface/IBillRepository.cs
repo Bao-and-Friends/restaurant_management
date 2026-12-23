@@ -14,6 +14,7 @@ namespace RestaurantAPI.DAO.Interface
         Task<int> ResolvePaymentMethodIdAsync(string methodName);
         Task<int?> GetLatestShiftAssignmentIdAsync(int nhanVienId);
         Task<IEnumerable<PromotionDto>> GetPromotionsAsync(string? code = null);
+        Task<bool> TryCreatePromotionAsync(CreatePromotionRequest request);
         Task<bool> TryRedeemPromotionAsync(int id);
         Task MarkBillAsPaidAsync(
             int hoaDonId,
@@ -22,7 +23,7 @@ namespace RestaurantAPI.DAO.Interface
             decimal giamGia,
             decimal thueVat,
             decimal tongThanhToan,
-            string? ghiChu, int? khuyenMaiId);
+            string? ghiChu, int? khuyenMaiId, int? khuyenMaiTangId);
         Task InsertPaymentTransactionAsync(
             int hoaDonId,
             int phuongThucId,

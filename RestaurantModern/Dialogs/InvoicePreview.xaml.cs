@@ -70,6 +70,8 @@ public partial class InvoicePreview : Window
             foreach (var item in Invoice.BillItems)
             {
                 Line(item.TenMon, true);
+                if (item.DonGia == 0 && item.GhiChu.StartsWith("Quà tặng · ", StringComparison.Ordinal))
+                    Line(item.GhiChu);
                 Line($"{item.SoLuong} × {item.DonGia:N0} đ = {item.ThanhTien:N0} đ");
             }
             Line("----------------------------------------", false, true);

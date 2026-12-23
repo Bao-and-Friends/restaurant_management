@@ -7,7 +7,7 @@
   <TextBlock Text="Kiểm tra lại thông tin trước khi xác nhận." Foreground="{StaticResource Brush.Text.Secondary}" Margin="0,4,0,16"/>
   <Border Background="{StaticResource Brush.Surface.Subtle}" Padding="16" CornerRadius="10"><StackPanel>
    <TextBlock x:Name="InvoiceText" TextWrapping="Wrap" FontWeight="Bold"/>
-   <TextBlock x:Name="MethodText" Margin="0,8,0,0"/>
+   <TextBlock x:Name="MethodText" TextWrapping="Wrap" Margin="0,8,0,0"/>
    <TextBlock x:Name="AmountText" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Brush.Accent.Primary}" Margin="0,10,0,0"/>
    <TextBlock x:Name="CashText" TextWrapping="Wrap" Margin="0,8,0,0"/>
   </StackPanel></Border>

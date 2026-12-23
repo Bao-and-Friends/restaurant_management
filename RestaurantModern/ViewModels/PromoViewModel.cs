@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using RestaurantModern.Models;
 using RestaurantModern.Services;
+using RestaurantShared.DTOs;
 using RestaurantModern.ViewModels.Common;
 
 namespace RestaurantModern.ViewModels;
@@ -18,55 +19,54 @@ public class PromoViewModel : ViewModelBase
         set { if (SetProperty(ref _searchText, value)) ApplyFilters(); }
     }
 
-    public RelayCommand AddPromoCommand { get; }
+    private readonly IApiService _api;
+    private IReadOnlyList<PromotionDto> _catalog = [];
+    private bool _loading;
+    public bool IsManager => _api.CurrentStaff?.VaiTro?.Trim() == "Quản lý";
+    public bool CanCreate => IsManager && !_loading;
+    public PromotionEditorViewModel CreateEditor() => new(_api, _catalog);
 
     private string _status = "Đang tải khuyến mãi…";
     public string Status { get => _status; private set => SetProperty(ref _status, value); }
 
     public PromoViewModel(IApiService api)
     {
-        AddPromoCommand = new RelayCommand(() =>
-        {
-            _allPromos.Add(new PromoItemModel
-            {
-                MaVoucher = $"VC{_allPromos.Count + 1:D3}",
-                TenChuongTrinh = "Chương trình ưu đãi mới",
-                HinhThuc = "Giảm 5%",
-                DieuKien = "Mọi hóa đơn",
-                HanDung = DateTime.Now.AddMonths(1).ToString("dd/MM/yyyy"),
-                TrangThai = "Bản nháp"
-            });
-            ApplyFilters();
-        });
-
-        _ = LoadPromosAsync(api);
+        _api = api;
+        _ = LoadPromosAsync();
     }
 
-    private async Task LoadPromosAsync(IApiService api)
+    public async Task LoadPromosAsync(string? createdCode = null)
     {
+        if (_loading) return;
+        _loading = true;
+        OnPropertyChanged(nameof(CanCreate));
         try
         {
-            var promotions = await api.GetPromotionsAsync();
-            _allPromos.AddRange(promotions.Select(p => new PromoItemModel
+            _catalog = await _api.GetPromotionsAsync();
+            _allPromos.Clear();
+            _allPromos.AddRange(_catalog.OrderByDescending(p => p.MaKM == createdCode).Select(p => new PromoItemModel
             {
                 MaVoucher = p.MaKM,
                 TenChuongTrinh = p.TenKM,
-                HinhThuc = p.LoaiKM switch
-                {
-                    "Phần trăm" => $"Giảm {p.GiaTri:0.##}%",
-                    "Tiền mặt" => $"Giảm {p.GiaTri:N0} đ",
-                    _ => p.LoaiKM
-                },
+                HinhThuc = p.Describe(),
                 DieuKien = $"Từ {p.DieuKienToiThieu:N0} đ",
                 HanDung = p.NgayKetThuc.ToString("dd/MM/yyyy"),
                 TrangThai = p.TrangThai
             }));
-            Status = promotions.Count == 0 ? "Chưa có mã trên máy chủ." : "Chương trình khuyến mãi";
+            if (createdCode != null) SearchText = "";
+            Status = createdCode != null ? $"Đã tạo mã {createdCode}."
+                : _catalog.Count == 0 ? "Chưa có mã trên máy chủ." : "Chương trình khuyến mãi";
             ApplyFilters();
         }
         catch
         {
-            Status = "Không tải được danh sách khuyến mãi.";
+            Status = createdCode == null ? "Không tải được danh sách khuyến mãi."
+                : $"Đã tạo mã {createdCode}. Chưa tải lại được danh sách.";
+        }
+        finally
+        {
+            _loading = false;
+            OnPropertyChanged(nameof(CanCreate));
         }
     }
 

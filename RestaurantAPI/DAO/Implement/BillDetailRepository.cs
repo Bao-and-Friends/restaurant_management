@@ -95,6 +95,35 @@ namespace RestaurantAPI.DAO.Implement
                 session.Transaction);
         }
 
+        public async Task<bool> ApplyGiftAsync(BillDetailDATA item, int freeUnits, string marker)
+        {
+            if (freeUnits <= 0 || freeUnits > item.SoLuong) return false;
+            var note = string.IsNullOrWhiteSpace(item.GhiChu) ? marker : $"{marker} · {item.GhiChu}";
+            // Giữ nguyên ghi chú dài, mã quà vẫn được lưu trên HOADON.
+            if (note.Length > 500) note = item.GhiChu;
+            const string sql = @"
+                UPDATE dbo.CHITIET_HOADON
+                SET SoLuong = CASE WHEN SoLuong > @Free THEN SoLuong - @Free ELSE SoLuong END,
+                    DonGia = CASE WHEN SoLuong = @Free THEN 0 ELSE DonGia END,
+                    GhiChu = CASE WHEN SoLuong = @Free THEN @Note ELSE GhiChu END
+                WHERE ChiTietID = @ChiTietID AND HoaDonID = @HoaDonID AND MonID = @MonID
+                  AND SoLuong = @SoLuong AND DonGia = @DonGia;
+                IF @@ROWCOUNT <> 1
+                BEGIN
+                    SELECT CAST(0 AS bit);
+                    RETURN;
+                END;
+                IF @Free < @SoLuong
+                    INSERT INTO dbo.CHITIET_HOADON (HoaDonID, MonID, SoLuong, DonGia, GhiChu, ThoiGianGoi)
+                    SELECT HoaDonID, MonID, @Free, 0, @Note, ThoiGianGoi
+                    FROM dbo.CHITIET_HOADON WHERE ChiTietID = @ChiTietID;
+                SELECT CAST(1 AS bit);";
+            return await session.Connect.ExecuteScalarAsync<bool>(sql, new
+            {
+                item.ChiTietID, item.HoaDonID, item.MonID, item.SoLuong, item.DonGia, Free = freeUnits, Note = note
+            }, session.Transaction);
+        }
+
         public async Task UpdateOrderItemAsync(int chiTietId, int soLuong, string? ghiChu, bool refreshTime)
         {
             string query = refreshTime

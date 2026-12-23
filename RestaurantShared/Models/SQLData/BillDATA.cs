@@ -20,6 +20,8 @@ namespace RestaurantShared.Models.SQLData
         public int? ThuNganID { get; set; }
         public string? TenThuNgan { get; set; }
         public int? KhuyenMaiID { get; set; }
+        public int? KhuyenMaiTangID { get; set; }
+        public string? TenKMTang { get; set; }
         public string? TenKM { get; set; }
         public DateTime ThoiGianVao { get; set; }
         public DateTime? ThoiGianRa { get; set; }

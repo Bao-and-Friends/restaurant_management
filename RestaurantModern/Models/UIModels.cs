@@ -56,8 +56,15 @@ public class TableItem : ISearchSuggestion
     };
 }
 
-public class OrderDetailItem
+public class OrderDetailItem : IPromotionLine
 {
+    public OrderDetailItem WithQuantity(int quantity)
+    {
+        var copy = (OrderDetailItem)MemberwiseClone();
+        copy.SoLuong = quantity;
+        return copy;
+    }
+
     public int ChiTietID { get; set; }
     public int MonID { get; set; }
     public string MaMon { get; set; } = string.Empty;

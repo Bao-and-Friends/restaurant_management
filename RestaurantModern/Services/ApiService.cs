@@ -696,6 +696,12 @@ public class ApiService : IApiService
         return SendBillRequestAsync(() => _http.DeleteAsync($"api/bill/items/{chiTietId}{query}"), isWrite: true);
     }
 
+    public Task<ApiResponse> CreatePromotionAsync(CreatePromotionRequest request)
+        => SendTypedActionAsync(
+            () => _http.PostAsJsonAsync("api/payment/promotions", request),
+            message => new ApiResponse(false, message),
+            "Chỉ quản lý được tạo khuyến mãi.", checkWriteOutcome: true);
+
     public Task<IReadOnlyList<PromotionDto>> GetPromotionsAsync()
         => GetListAsync<PromotionDto>("api/payment/promotions");
 

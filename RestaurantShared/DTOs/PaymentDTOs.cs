@@ -12,7 +12,8 @@ public record CheckoutRequest(
     string? MaGiaoDich = null,
     string? GhiChu = null,
     string? MaKM = null,
-    decimal? TongDuKien = null
+    decimal? TongDuKien = null,
+    string? MaKMTang = null
 );
 
 public record CheckoutResponse(

@@ -2,7 +2,7 @@ using System;
 
 namespace RestaurantShared.Models.SQLData
 {
-    public class BillDetailDATA
+    public class BillDetailDATA : RestaurantShared.DTOs.IPromotionLine
     {
         public int ChiTietID { get; set; }
         public int HoaDonID { get; set; }

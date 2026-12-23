@@ -21,7 +21,9 @@ namespace RestaurantAPI.DAO.Implement
                 pt.NhanVienID AS ThuNganID,
                 tn.HoTen AS TenThuNgan,
                 hd.KhuyenMaiID,
+                hd.KhuyenMaiTangID,
                 km.TenKM,
+                gift.TenKM AS TenKMTang,
                 hd.ThoiGianVao,
                 hd.ThoiGianRa,
                 hd.TongTienHang,
@@ -36,6 +38,7 @@ namespace RestaurantAPI.DAO.Implement
             LEFT JOIN BAN b ON hd.BanID = b.BanID
             LEFT JOIN NHANVIEN nv ON hd.NhanVienID = nv.NhanVienID
             LEFT JOIN KHUYENMAI km ON hd.KhuyenMaiID = km.KhuyenMaiID
+            LEFT JOIN KHUYENMAI gift ON hd.KhuyenMaiTangID = gift.KhuyenMaiID
             OUTER APPLY (
                 SELECT TOP 1 p.TenPTTT, tt.NhanVienID
                 FROM THANHTOAN tt
@@ -183,18 +186,39 @@ namespace RestaurantAPI.DAO.Implement
             var sql = $@"
                 DECLARE @now datetime2 = DATEADD(hour, 7, SYSUTCDATETIME());
                 SELECT KhuyenMaiID, MaKM, TenKM, LoaiKM, GiaTri, ISNULL(DieuKienToiThieu,0) AS DieuKienToiThieu,
-                       NgayKetThuc, CASE
+                       NgayKetThuc, MonTangID, SoLuongTang, gift.TenMonTang, CASE
                          WHEN TrangThai <> N'Đang áp dụng' THEN TrangThai
                          WHEN CONVERT(date,@now) < NgayBatDau THEN N'Chưa bắt đầu'
                          WHEN CONVERT(date,@now) > NgayKetThuc THEN N'Hết hạn'
                          WHEN DaSuDung >= SoLuongToiDa THEN N'Hết lượt'
+                         WHEN MonTangID IS NOT NULL AND ISNULL(gift.TrangThaiMon, N'') <> N'Đang bán' THEN N'Hết món'
+                         WHEN LoaiKM = N'Tặng món' AND MonTangID IS NULL THEN N'Thiếu món tặng'
                          -- Khung giờ của mã mẫu hiện chỉ có trong MoTa (Insert_Data.sql).
                          WHEN MaKM = 'TRUANHAU' AND (CONVERT(time,@now) < '11:00' OR CONVERT(time,@now) >= '13:00')
                            THEN N'Ngoài giờ'
                          ELSE TrangThai END AS TrangThai
-                FROM {source} " + (code == null ? "ORDER BY MaKM" : "WHERE MaKM = @Code");
+                FROM {source}
+                OUTER APPLY (
+                    SELECT m.TenMon AS TenMonTang, m.TrangThai AS TrangThaiMon
+                    FROM dbo.MONAN m WITH (HOLDLOCK) WHERE m.MonID = MonTangID
+                ) gift " + (code == null ? "ORDER BY MaKM" : "WHERE MaKM = @Code");
             return session.Connect.QueryAsync<PromotionDto>(sql, new { Code = new DbString
                 { Value = code, IsAnsi = true, Length = 10 } }, session.Transaction);
+        }
+
+        public async Task<bool> TryCreatePromotionAsync(CreatePromotionRequest request)
+        {
+            const string sql = @"
+                INSERT INTO dbo.KHUYENMAI (MaKM, TenKM, LoaiKM, GiaTri, DieuKienToiThieu,
+                    NgayBatDau, NgayKetThuc, SoLuongToiDa, MonTangID, SoLuongTang)
+                SELECT @MaKM, @TenKM, @LoaiKM, @GiaTri, @DieuKienToiThieu,
+                    @NgayBatDau, @NgayKetThuc, @SoLuongToiDa, @MonTangID, @SoLuongTang
+                WHERE NOT EXISTS (SELECT 1 FROM dbo.KHUYENMAI WITH (UPDLOCK, HOLDLOCK) WHERE MaKM = @MaKM);";
+            var args = new DynamicParameters(request);
+            args.Add("MaKM", request.MaKM, System.Data.DbType.AnsiString, size: 10);
+            args.Add("NgayBatDau", request.NgayBatDau.Date, System.Data.DbType.Date);
+            args.Add("NgayKetThuc", request.NgayKetThuc.Date, System.Data.DbType.Date);
+            return await session.Connect.ExecuteAsync(sql, args, session.Transaction) == 1;
         }
 
         public async Task<bool> TryRedeemPromotionAsync(int id) =>
@@ -210,11 +234,12 @@ namespace RestaurantAPI.DAO.Implement
             decimal giamGia,
             decimal thueVat,
             decimal tongThanhToan,
-            string? ghiChu, int? khuyenMaiId)
+            string? ghiChu, int? khuyenMaiId, int? khuyenMaiTangId)
         {
             string sql = @"
                 UPDATE HOADON
                 SET KhuyenMaiID = @KhuyenMaiID,
+                    KhuyenMaiTangID = @KhuyenMaiTangID,
                     TongTienHang = @TongTienHang,
                     PhuThu = @PhuThu,
                     GiamGia = @GiamGia,
@@ -231,6 +256,7 @@ namespace RestaurantAPI.DAO.Implement
                 TongTienHang = tongTienHang,
                 PhuThu = phuThu,
                 KhuyenMaiID = khuyenMaiId,
+                KhuyenMaiTangID = khuyenMaiTangId,
                 GiamGia = giamGia,
                 ThueVAT = thueVat,
                 TongThanhToan = tongThanhToan,
