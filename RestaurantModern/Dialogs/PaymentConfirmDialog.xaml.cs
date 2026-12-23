@@ -8,7 +8,7 @@ public partial class PaymentConfirmDialog : Window
 {
     public AsyncRelayCommand ConfirmCommand { get; }
 
-    public PaymentConfirmDialog(InvoiceItemModel invoice, string method, decimal cash, decimal change, bool isDemoOffline,
+    public PaymentConfirmDialog(InvoiceItemModel invoice, RestaurantShared.DTOs.CheckoutRequest request, decimal change, bool isDemoOffline,
                                 Func<Task> savePayment)
     {
         InitializeComponent();
@@ -22,8 +22,11 @@ public partial class PaymentConfirmDialog : Window
         DataContext = this;
         Closing += (_, args) => args.Cancel = ConfirmCommand.IsExecuting && !confirmed;
         InvoiceText.Text = $"{invoice.MaHD} • {invoice.TenBan}";
+        string method = request.PhuongThucThanhToan;
+        decimal cash = request.TienKhachDua;
         MethodText.Text = $"Phương thức: {method}";
-        AmountText.Text = $"{invoice.TongTien:N0} đ";
+        if (request.MaKM != null) MethodText.Text += $"\nMã {request.MaKM} · Giảm {request.GiamGia:N0} đ";
+        AmountText.Text = $"{request.TongDuKien:N0} đ";
         CashText.Text = method.Contains("Tiền mặt", StringComparison.OrdinalIgnoreCase)
             ? $"Khách đưa: {cash:N0} đ\nTiền thừa: {change:N0} đ"
             : "Đã đối soát giao dịch chuyển khoản ngân hàng / quét mã VietQR.";

@@ -12,6 +12,10 @@ namespace RestaurantAPI.Controllers
     [Route("api/[controller]")]
     public class PaymentController(IBillService billService, IStaffRepository staffRepo) : ControllerBase
     {
+        [Authorize(Roles = "Quản lý,Thu ngân")]
+        [HttpGet("promotions")]
+        public async Task<IActionResult> GetPromotions() => Ok(await billService.GetPromotionsAsync());
+
         [HttpPost("checkout")]
         public async Task<IActionResult> Checkout([FromBody] CheckoutRequest request)
         {

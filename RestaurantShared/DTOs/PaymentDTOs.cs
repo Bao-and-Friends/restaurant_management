@@ -10,7 +10,9 @@ public record CheckoutRequest(
     decimal GiamGia = 0,
     decimal VatRate = 0.08m,
     string? MaGiaoDich = null,
-    string? GhiChu = null
+    string? GhiChu = null,
+    string? MaKM = null,
+    decimal? TongDuKien = null
 );
 
 public record CheckoutResponse(

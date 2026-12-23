@@ -1,5 +1,6 @@
 ﻿using Dapper;
 using RestaurantAPI.DAO.Interface;
+using RestaurantShared.DTOs;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantAPI.DAO.Implement
@@ -175,6 +176,33 @@ namespace RestaurantAPI.DAO.Implement
                 sql, new { NhanVienID = nhanVienId }, session.Transaction);
         }
 
+        public Task<IEnumerable<PromotionDto>> GetPromotionsAsync(string? code = null)
+        {
+            // Khi thanh toán, giữ khóa đến hết transaction để hai máy không dùng chung lượt cuối.
+            var source = code == null ? "dbo.KHUYENMAI" : "dbo.KHUYENMAI WITH (UPDLOCK, HOLDLOCK)";
+            var sql = $@"
+                DECLARE @now datetime2 = DATEADD(hour, 7, SYSUTCDATETIME());
+                SELECT KhuyenMaiID, MaKM, TenKM, LoaiKM, GiaTri, ISNULL(DieuKienToiThieu,0) AS DieuKienToiThieu,
+                       NgayKetThuc, CASE
+                         WHEN TrangThai <> N'Đang áp dụng' THEN TrangThai
+                         WHEN CONVERT(date,@now) < NgayBatDau THEN N'Chưa bắt đầu'
+                         WHEN CONVERT(date,@now) > NgayKetThuc THEN N'Hết hạn'
+                         WHEN DaSuDung >= SoLuongToiDa THEN N'Hết lượt'
+                         -- Khung giờ của mã mẫu hiện chỉ có trong MoTa (Insert_Data.sql).
+                         WHEN MaKM = 'TRUANHAU' AND (CONVERT(time,@now) < '11:00' OR CONVERT(time,@now) >= '13:00')
+                           THEN N'Ngoài giờ'
+                         ELSE TrangThai END AS TrangThai
+                FROM {source} " + (code == null ? "ORDER BY MaKM" : "WHERE MaKM = @Code");
+            return session.Connect.QueryAsync<PromotionDto>(sql, new { Code = new DbString
+                { Value = code, IsAnsi = true, Length = 10 } }, session.Transaction);
+        }
+
+        public async Task<bool> TryRedeemPromotionAsync(int id) =>
+            await session.Connect.ExecuteAsync(@"
+                UPDATE dbo.KHUYENMAI SET DaSuDung = DaSuDung + 1
+                WHERE KhuyenMaiID = @id AND (SoLuongToiDa IS NULL OR DaSuDung < SoLuongToiDa)",
+                new { id }, session.Transaction) == 1;
+
         public async Task MarkBillAsPaidAsync(
             int hoaDonId,
             decimal tongTienHang,
@@ -182,11 +210,12 @@ namespace RestaurantAPI.DAO.Implement
             decimal giamGia,
             decimal thueVat,
             decimal tongThanhToan,
-            string? ghiChu)
+            string? ghiChu, int? khuyenMaiId)
         {
             string sql = @"
                 UPDATE HOADON
-                SET TongTienHang = @TongTienHang,
+                SET KhuyenMaiID = @KhuyenMaiID,
+                    TongTienHang = @TongTienHang,
                     PhuThu = @PhuThu,
                     GiamGia = @GiamGia,
                     ThueVAT = @ThueVAT,
@@ -201,6 +230,7 @@ namespace RestaurantAPI.DAO.Implement
                 HoaDonID = hoaDonId,
                 TongTienHang = tongTienHang,
                 PhuThu = phuThu,
+                KhuyenMaiID = khuyenMaiId,
                 GiamGia = giamGia,
                 ThueVAT = thueVat,
                 TongThanhToan = tongThanhToan,

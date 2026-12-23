@@ -34,9 +34,6 @@
         <DataTemplate DataType="{x:Type vm:StockViewModel}">
             <views:StockView />
         </DataTemplate>
-        <DataTemplate DataType="{x:Type vm:ShiftsViewModel}">
-            <views:ShiftsView />
-        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:PromoViewModel}">
             <views:PromoView />
         </DataTemplate>

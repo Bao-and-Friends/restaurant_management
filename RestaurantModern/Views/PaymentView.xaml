@@ -151,8 +151,16 @@
                 <StackPanel Grid.Row="2" Margin="0,14,0,0">
                     <Separator Background="{StaticResource Brush.Divider}" Margin="0,0,0,12"/>
                     <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Subtotal, StringFormat='{}{0:N0} đ'}"/>
+                            <TextBlock Text="Tạm tính"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Discount, StringFormat='−{0:N0} đ'}" Foreground="{StaticResource Brush.Status.Empty}"/>
+                            <TextBlock Text="Giảm giá"/>
+                        </DockPanel>
                         <TextBlock Text="TỔNG TIỀN PHẢI THU" FontSize="12" FontWeight="Bold"/>
-                        <TextBlock Text="{Binding SelectedInvoice.TongTien, StringFormat='{}{0:N0} đ'}" Foreground="{StaticResource Brush.Accent.Primary}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding AmountDue, StringFormat='{}{0:N0} đ'}" Foreground="{StaticResource Brush.Accent.Primary}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0"/>
                     </StackPanel>
                 </StackPanel>
             </Grid>
@@ -162,6 +170,68 @@
         <Border Grid.Column="2" Style="{StaticResource Card}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
              <StackPanel>
+                <StackPanel IsEnabled="{Binding CanEditPayment}" Margin="0,0,0,14">
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Command="{Binding TogglePromosCommand}"
+                                Visibility="{Binding HasOffers, Converter={StaticResource BoolToVis}}" Height="30" Padding="8,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                    <Setter Property="Content" Value="Chọn mã khác"/>
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ShowPromos}" Value="True">
+                                            <Setter Property="Content" Value="Thu gọn"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <TextBlock Text="Khuyến mãi" FontWeight="Bold" VerticalAlignment="Center" FontSize="16"/>
+                    </DockPanel>
+                    <Border Visibility="{Binding HasOffers, Converter={StaticResource BoolToVis}}"
+                            Background="{StaticResource Brush.Status.EmptyBg}" CornerRadius="10" Padding="10">
+                        <StackPanel>
+                            <TextBlock Text="{Binding OfferLabel}" Foreground="#087849" FontWeight="SemiBold" FontSize="12"/>
+                            <DockPanel Margin="0,5,0,0">
+                                <Button DockPanel.Dock="Right" Content="{Binding ApplyLabel}" Command="{Binding ToggleBestCommand}"
+                                        Style="{StaticResource PrimaryButton}" Background="#087849" Foreground="White"
+                                        Padding="9,0" Height="36" FontSize="13"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Suggested.Code}" FontWeight="Bold" FontSize="15"/>
+                                    <TextBlock Text="{Binding Suggested.Discount, StringFormat='Giảm {0:N0} đ'}" TextWrapping="Wrap" Foreground="#087849"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Visibility="{Binding ShowPromos, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Nhập mã khuyến mãi" Margin="0,10,0,4" FontSize="12"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Áp dụng" Command="{Binding ApplyPromoCommand}"
+                                    Style="{StaticResource SecondaryButton}" Padding="8,0" Height="36" Margin="6,0,0,0"/>
+                            <TextBox Text="{Binding PromoInput, UpdateSourceTrigger=PropertyChanged}" Height="36" MaxLength="10"
+                                     AutomationProperties.Name="Mã khuyến mãi">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding ApplyPromoCommand}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Offers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.ApplyPromoCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource SecondaryButton}"
+                                            Height="Auto" Padding="8,6" Margin="0,6,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Description}" FontWeight="Bold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Condition}" FontSize="12" Foreground="{StaticResource Brush.Text.Secondary}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <TextBlock Text="{Binding PromoMessage}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Brush.Text.Secondary}"/>
+                </StackPanel>
                 <TextBlock Text="Phương thức thanh toán" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
                 <ComboBox IsEnabled="{Binding CanEditPayment}" Height="42"
           Margin="0,0,0,12"

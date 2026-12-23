@@ -61,7 +61,7 @@ public class MainViewModel : ViewModelBase, IDisposable
     {
         return tag.ToLowerInvariant() switch
         {
-            "home" or "tables" or "table-detail" or "menu" or "shifts" or "chat" or "profile" => true,
+            "home" or "tables" or "table-detail" or "menu" or "chat" or "profile" => true,
             "payment" or "invoices" or "promo" or "reports" => IsManager || IsCashier,
             "stock" or "staff" or "logs" => IsManager,
             _ => IsManager
@@ -245,7 +245,6 @@ public class MainViewModel : ViewModelBase, IDisposable
             new() { Tag = "menu", Title = "Thực đơn", Icon = "🍲", Subtitle = "Danh sách món ăn và giá bán" },
             new() { Tag = "stock", Title = "Quản lý kho", Icon = "📦", Subtitle = "Tồn kho nguyên vật liệu và cảnh báo" },
             new() { Tag = "staff", Title = "Nhân viên", Icon = "👥", Subtitle = "Danh sách nhân sự và tài khoản" },
-            new() { Tag = "shifts", Title = "Ca làm việc", Icon = "⏱", Subtitle = "Phân chia ca trực nhân viên" },
             new() { Tag = "promo", Title = "Khuyến mãi", Icon = "🎁", Subtitle = "Chương trình ưu đãi và giảm giá" },
             new() { Tag = "reports", Title = "Thống kê", Icon = "📊", Subtitle = "Báo cáo doanh thu & hóa đơn" },
             new() { Tag = "chat", Title = "Chat nội bộ", Icon = "💬", Subtitle = "Trao đổi công việc giữa các nhân viên" },
@@ -326,15 +325,10 @@ public class MainViewModel : ViewModelBase, IDisposable
                 ActivePageSubtitle = "Quản lý danh sách nhân sự, phân quyền và cấp tài khoản.";
                 CurrentViewModel = new StaffViewModel(_api);
                 break;
-            case "shifts":
-                ActivePageTitle = "Ca làm việc";
-                ActivePageSubtitle = "Phân công ca trực cho nhân viên các bộ phận.";
-                CurrentViewModel = new ShiftsViewModel();
-                break;
             case "promo":
                 ActivePageTitle = "Chương trình khuyến mãi";
                 ActivePageSubtitle = "Theo dõi chương trình ưu đãi, mã giảm giá và áp dụng cho khách.";
-                CurrentViewModel = new PromoViewModel();
+                CurrentViewModel = new PromoViewModel(_api);
                 break;
             case "reports":
                 ActivePageTitle = "Thống kê doanh thu";

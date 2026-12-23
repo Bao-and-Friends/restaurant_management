@@ -343,7 +343,7 @@ public class ApiService : IApiService
         }
     }
 
-    private async Task<IReadOnlyList<T>> GetMenuListAsync<T>(string path)
+    private async Task<IReadOnlyList<T>> GetListAsync<T>(string path)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
@@ -352,7 +352,7 @@ public class ApiService : IApiService
     }
 
     public Task<IReadOnlyList<DishCategoryDATA>> GetDishCategoriesAsync()
-        => GetMenuListAsync<DishCategoryDATA>("api/dish/categories");
+        => GetListAsync<DishCategoryDATA>("api/dish/categories");
 
     public async Task<DishCatalogResult> GetDishesAsync()
     {
@@ -361,7 +361,7 @@ public class ApiService : IApiService
 
         try
         {
-            var dishes = GetMenuListAsync<DishDATA>("api/dish");
+            var dishes = GetListAsync<DishDATA>("api/dish");
             var categories = GetDishCategoriesAsync();
             await Task.WhenAll(dishes, categories);
             IsServerConnected = true;
@@ -695,6 +695,9 @@ public class ApiService : IApiService
         var query = string.IsNullOrWhiteSpace(lyDo) ? "" : $"?lyDo={Uri.EscapeDataString(lyDo.Trim())}";
         return SendBillRequestAsync(() => _http.DeleteAsync($"api/bill/items/{chiTietId}{query}"), isWrite: true);
     }
+
+    public Task<IReadOnlyList<PromotionDto>> GetPromotionsAsync()
+        => GetListAsync<PromotionDto>("api/payment/promotions");
 
     public async Task<CheckoutResponse> CheckoutAsync(CheckoutRequest request)
     {

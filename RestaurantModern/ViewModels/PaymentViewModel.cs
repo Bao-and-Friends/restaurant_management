@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using RestaurantModern.Models;
+using RestaurantShared.DTOs;
 using RestaurantModern.Services;
 using RestaurantModern.ViewModels.Common;
 
@@ -19,6 +20,88 @@ public class PaymentViewModel : ViewModelBase
     private bool _isLoading;
     private bool _isLoadingBillItems;
     private bool _reloadInvoices;
+
+    public sealed record Offer(string Code, decimal Discount, decimal Minimum, bool IsBest = false)
+    {
+        public string Description => $"{Code} · Giảm {Discount:N0} đ";
+        public string Condition => (IsBest ? "Tốt nhất · " : "") + $"Đơn từ {Minimum:N0} đ";
+    }
+
+    private readonly Dictionary<int, Offer> _selections = [];
+    private Offer? _applied;
+    private string _promoInput = "";
+    private string _promoMessage = "";
+    private bool _showPromos;
+    public IReadOnlyList<Offer> Offers { get; private set; } = [];
+    public Offer? Suggested => _applied ?? Offers.FirstOrDefault();
+    public bool HasOffers => Suggested != null;
+    public string OfferLabel => _applied == null ? "Gợi ý giảm nhiều nhất" : "Đã áp dụng";
+    public string ApplyLabel => _applied == null ? "Áp mã" : "Gỡ mã";
+    public bool ShowPromos { get => _showPromos; set => SetProperty(ref _showPromos, value); }
+    public string PromoInput { get => _promoInput; set => SetProperty(ref _promoInput, value); }
+    public string PromoMessage { get => _promoMessage; private set => SetProperty(ref _promoMessage, value); }
+    public decimal Subtotal => SelectedInvoice switch
+    {
+        null => 0,
+        { HoaDonID: <= 0 } demo => demo.TongTien + demo.GiamGia,
+        var bill => bill.TongTienHang + bill.PhuThu
+    };
+    public decimal Discount => _applied?.Discount ?? SelectedInvoice?.GiamGia ?? 0;
+    public decimal AmountDue => Math.Max(0, Subtotal - Discount);
+    public RelayCommand TogglePromosCommand { get; }
+    public RelayCommand ApplyPromoCommand { get; }
+    public RelayCommand ToggleBestCommand { get; }
+
+    private void UpdateOffer(Offer? offer)
+    {
+        _applied = offer;
+        ShowPromos = false;
+        PromoInput = "";
+        foreach (var property in new[] { nameof(Offers), nameof(Suggested), nameof(HasOffers), nameof(OfferLabel),
+            nameof(ApplyLabel), nameof(Subtotal), nameof(Discount), nameof(AmountDue) })
+            OnPropertyChanged(property);
+        CalculateChange();
+    }
+
+    private void ChooseOffer(Offer? offer)
+    {
+        if (!CanEditPayment || SelectedInvoice is not { HoaDonID: > 0 } bill) return;
+        if (offer == null) _selections.Remove(bill.HoaDonID);
+        else if (Offers.Contains(offer)) _selections[bill.HoaDonID] = offer;
+        else return;
+        PromoMessage = "";
+        UpdateOffer(offer);
+    }
+
+    private async Task LoadOffersAsync(InvoiceItemModel bill)
+    {
+        try
+        {
+            var codes = await _api.GetPromotionsAsync();
+            if (!ReferenceEquals(SelectedInvoice, bill)) return;
+            var eligible = codes.Select(p => new Offer(p.MaKM, p.DiscountFor(bill.TongTienHang), p.DieuKienToiThieu))
+                .Where(o => o.Discount > 0 && o.Discount < Subtotal && bill.GiamGia == 0)
+                .OrderByDescending(o => o.Discount).ThenBy(o => o.Code, StringComparer.Ordinal).ToList();
+
+            if (eligible.Count > 0) eligible[0] = eligible[0] with { IsBest = true };
+            Offers = eligible;
+            _selections.TryGetValue(bill.HoaDonID, out var previous);
+            var current = Offers.FirstOrDefault(o => o.Code == previous?.Code && o.Discount == previous.Discount);
+            if (previous != null && current == null)
+            {
+                _selections.Remove(bill.HoaDonID);
+                PromoMessage = "Ưu đãi đã thay đổi. Vui lòng chọn lại mã.";
+            }
+            else if (Offers.Count == 0) PromoMessage = "Không có mã đủ điều kiện.";
+            UpdateOffer(current);
+        }
+        catch
+        {
+            if (!ReferenceEquals(SelectedInvoice, bill)) return;
+            _selections.Remove(bill.HoaDonID);
+            PromoMessage = "Không tải được ưu đãi. Chưa áp mã giảm giá.";
+        }
+    }
 
     public bool IsLoading
     {
@@ -50,6 +133,9 @@ public class PaymentViewModel : ViewModelBase
         {
             if (SetProperty(ref _selectedInvoice, value))
             {
+                Offers = [];
+                PromoMessage = "";
+                UpdateOffer(null);
                 _ = LoadBillItemsAsync(value);
                 CashInput = string.Empty;
                 CalculateChange();
@@ -83,8 +169,8 @@ public class PaymentViewModel : ViewModelBase
         ? "Chọn hóa đơn trước."
         : !TryParseCash(out var cash)
             ? "Nhập số tiền nguyên không dấu phân cách."
-            : cash < SelectedInvoice.TongTien
-                ? $"Còn thiếu: {SelectedInvoice.TongTien - cash:N0} đ"
+            : cash < AmountDue
+                ? $"Còn thiếu: {AmountDue - cash:N0} đ"
                 : "Số tiền khách đưa đủ.";
 
     public decimal CustomerCash
@@ -117,6 +203,15 @@ public class PaymentViewModel : ViewModelBase
         _api = api;
         _navigate = navigate;
 
+        TogglePromosCommand = new RelayCommand(() => ShowPromos = !ShowPromos);
+        ToggleBestCommand = new RelayCommand(() => ChooseOffer(_applied == null ? Suggested : null));
+        ApplyPromoCommand = new RelayCommand(parameter =>
+        {
+            var offer = parameter as Offer ?? Offers.FirstOrDefault(o =>
+                o.Code.Equals(PromoInput.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (offer == null) PromoMessage = "Mã không hợp lệ hoặc không đủ điều kiện.";
+            else ChooseOffer(offer);
+        });
         SelectMethodCommand = new RelayCommand(p => { if (p is string m) PaymentMethod = m; });
         BackToTablesCommand = new RelayCommand(() => _navigate("tables", null));
         CompletePaymentCommand = new AsyncRelayCommand(CompletePaymentAsync, () => CanEditPayment);
@@ -149,17 +244,18 @@ public class PaymentViewModel : ViewModelBase
         }
 
         bool cashMethod = PaymentMethod == "Tiền mặt";
-        if (cashMethod && (!TryParseCash(out var cash) || cash < invoice.TongTien))
+        if (cashMethod && (!TryParseCash(out var cash) || cash < AmountDue))
         {
             NotificationMessage = "Tiền khách đưa không hợp lệ hoặc chưa đủ.";
             return Task.CompletedTask;
         }
 
         var request = new RestaurantShared.DTOs.CheckoutRequest(
-            invoice.HoaDonID, PaymentMethod, CustomerCash, invoice.PhuThu, invoice.GiamGia, VatRate: 0m);
+            invoice.HoaDonID, PaymentMethod, cashMethod ? CustomerCash : 0, invoice.PhuThu, Discount,
+            VatRate: 0m, MaKM: _applied?.Code, TongDuKien: AmountDue);
         bool isDemo = invoice.HoaDonID <= 0;
         var confirmation = new RestaurantModern.Dialogs.PaymentConfirmDialog(
-            invoice, request.PhuongThucThanhToan, request.TienKhachDua, ChangeAmount, isDemo,
+            invoice, request, ChangeAmount, isDemo,
             () => SavePaymentAsync(invoice, request, isDemo));
         var owner = System.Windows.Application.Current.MainWindow;
         if (owner != null && owner.IsVisible) confirmation.Owner = owner;
@@ -181,6 +277,7 @@ public class PaymentViewModel : ViewModelBase
                 var result = await _api.CheckoutAsync(request);
                 if (!result.IsSuccess)
                 {
+                    _reloadInvoices = _api.IsServerConnected;
                     NotificationMessage = result.Message ?? "Thanh toán thất bại.";
                     return;
                 }
@@ -199,6 +296,7 @@ public class PaymentViewModel : ViewModelBase
 
         invoice.PhuongThuc = request.PhuongThucThanhToan;
         invoice.TrangThai = "Đã thanh toán";
+        _selections.Remove(invoice.HoaDonID);
         PendingInvoices.Remove(invoice);
         SelectedInvoice = isDemo ? PendingInvoices.FirstOrDefault() : null;
         NotificationMessage = successMessage;
@@ -223,6 +321,13 @@ public class PaymentViewModel : ViewModelBase
                 return;
             }
 
+            var previousId = SelectedInvoice?.HoaDonID;
+            if (_api.IsServerConnected)
+            {
+                var openIds = bills.Where(b => b.TrangThai.Trim() == "Chưa thanh toán").Select(b => b.HoaDonID).ToHashSet();
+                foreach (var id in _selections.Keys.Where(id => !openIds.Contains(id)).ToArray())
+                    _selections.Remove(id);
+            }
             PendingInvoices.Clear();
             if (_api.IsServerConnected)
             {
@@ -263,7 +368,7 @@ public class PaymentViewModel : ViewModelBase
                 if (match == null) NotificationMessage = "Chưa có hóa đơn chờ thanh toán cho bàn này.";
                 return;
             }
-            SelectedInvoice = PendingInvoices.FirstOrDefault();
+            SelectedInvoice = PendingInvoices.FirstOrDefault(i => i.HoaDonID == previousId) ?? PendingInvoices.FirstOrDefault();
         }
         catch (Exception ex)
         {
@@ -316,6 +421,10 @@ public class PaymentViewModel : ViewModelBase
                 }
             }
             if (!ReferenceEquals(SelectedInvoice, invoice)) return;
+            UpdateOffer(null);
+            if (invoice.HoaDonID > 0 && invoice.BillItems.Count > 0)
+                await LoadOffersAsync(invoice);
+            if (!ReferenceEquals(SelectedInvoice, invoice)) return;
             foreach (var item in invoice.BillItems)
                 SelectedBillItems.Add(item);
         }
@@ -339,6 +448,6 @@ public class PaymentViewModel : ViewModelBase
             ChangeAmount = 0;
             return;
         }
-        ChangeAmount = Math.Max(0, CustomerCash - SelectedInvoice.TongTien);
+        ChangeAmount = Math.Max(0, CustomerCash - AmountDue);
     }
 }

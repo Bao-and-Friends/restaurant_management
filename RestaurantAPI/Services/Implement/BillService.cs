@@ -429,6 +429,8 @@ namespace RestaurantAPI.Services.Implement
             return Error.Conflict("Dish.Unavailable", $"Món '{dish.TenMon}' ({dish.MaMon}) hiện ở trạng thái '{status}', không thể gọi thêm.");
         }
 
+        public Task<IEnumerable<PromotionDto>> GetPromotionsAsync() => billRepo.GetPromotionsAsync();
+
         public async Task<ErrorOr<CheckoutResponse>> CheckoutAsync(int hoaDonId, int nhanVienId, CheckoutRequest request)
         {
             if (hoaDonId <= 0)
@@ -456,7 +458,24 @@ namespace RestaurantAPI.Services.Implement
 
                 decimal tongTienHang = items.Sum(x => x.SoLuong * x.DonGia);
                 decimal thueVat = Math.Round(tongTienHang * request.VatRate, 0, MidpointRounding.AwayFromZero);
-                decimal tongThanhToan = Math.Max(0, tongTienHang + request.PhuThu + thueVat - request.GiamGia);
+                var code = request.MaKM?.Trim();
+                var discount = bill.GiamGia;
+                int? promotionId = bill.KhuyenMaiID;
+                if (!string.IsNullOrEmpty(code))
+                {
+                    if (code.Length > 10 || discount != 0 || promotionId != null)
+                        return Error.Validation("Promo.Invalid", "Mã không hợp lệ hoặc hóa đơn đã có giảm giá.");
+                    var promo = (await billRepo.GetPromotionsAsync(code)).SingleOrDefault();
+                    discount = promo?.DiscountFor(tongTienHang) ?? 0;
+                    if (promo == null || discount <= 0)
+                        return Error.Conflict("Promo.Unavailable", "Mã đã hết lượt, hết hạn hoặc không đủ điều kiện. Vui lòng chọn lại.");
+                    promotionId = promo.KhuyenMaiID;
+                }
+
+                // Không chấp nhận số tiền giảm tùy ý từ client.
+                decimal tongThanhToan = Math.Max(0, tongTienHang + request.PhuThu + thueVat - discount);
+                if (request.GiamGia != discount || (request.TongDuKien is decimal expected && expected != tongThanhToan))
+                    return Error.Conflict("Payment.TotalChanged", "Hóa đơn hoặc mức giảm đã thay đổi. Vui lòng kiểm tra lại.");
                 if (tongThanhToan <= 0)
                     return Error.Validation("Payment.ZeroTotal", "Tổng thanh toán phải lớn hơn 0!");
 
@@ -479,14 +498,18 @@ namespace RestaurantAPI.Services.Implement
                 int phuongThucId = await billRepo.ResolvePaymentMethodIdAsync(method);
                 int? phanCongId = await billRepo.GetLatestShiftAssignmentIdAsync(nhanVienId);
 
+                if (!string.IsNullOrEmpty(code) && promotionId is int id && !await billRepo.TryRedeemPromotionAsync(id))
+                    return Error.Conflict("Promo.Exhausted", "Mã khuyến mãi đã hết lượt.");
+
                 await billRepo.MarkBillAsPaidAsync(
                     hoaDonId,
                     tongTienHang,
                     request.PhuThu,
-                    request.GiamGia,
+                    discount,
                     thueVat,
                     tongThanhToan,
-                    normalizedNote);
+                    normalizedNote,
+                    promotionId);
 
                 await billRepo.InsertPaymentTransactionAsync(
                     hoaDonId,

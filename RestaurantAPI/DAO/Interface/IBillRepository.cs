@@ -1,4 +1,5 @@
-﻿using RestaurantShared.Models.SQLData;
+﻿using RestaurantShared.DTOs;
+using RestaurantShared.Models.SQLData;
 
 namespace RestaurantAPI.DAO.Interface
 {
@@ -12,6 +13,8 @@ namespace RestaurantAPI.DAO.Interface
         Task RecalculateBillTotalsAsync(int hoaDonId);
         Task<int> ResolvePaymentMethodIdAsync(string methodName);
         Task<int?> GetLatestShiftAssignmentIdAsync(int nhanVienId);
+        Task<IEnumerable<PromotionDto>> GetPromotionsAsync(string? code = null);
+        Task<bool> TryRedeemPromotionAsync(int id);
         Task MarkBillAsPaidAsync(
             int hoaDonId,
             decimal tongTienHang,
@@ -19,7 +22,7 @@ namespace RestaurantAPI.DAO.Interface
             decimal giamGia,
             decimal thueVat,
             decimal tongThanhToan,
-            string? ghiChu);
+            string? ghiChu, int? khuyenMaiId);
         Task InsertPaymentTransactionAsync(
             int hoaDonId,
             int phuongThucId,

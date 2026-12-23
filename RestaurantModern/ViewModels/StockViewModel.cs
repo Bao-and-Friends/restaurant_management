@@ -138,24 +138,3 @@ public class StockViewModel : ViewModelBase
         }
     }
 }
-
-public class ShiftItemModel
-{
-    public string Ca { get; set; } = string.Empty;
-    public string Gio { get; set; } = string.Empty;
-    public string NhanVien { get; set; } = string.Empty;
-    public string ViTri { get; set; } = string.Empty;
-    public string GhiChu { get; set; } = string.Empty;
-}
-
-public class ShiftsViewModel : ViewModelBase
-{
-    public ObservableCollection<ShiftItemModel> Shifts { get; } = [];
-
-    public ShiftsViewModel()
-    {
-        Shifts.Add(new ShiftItemModel { Ca = "Ca Sáng", Gio = "08:00 - 14:00", NhanVien = "Trần Quốc Huy (Quản lý), Nguyễn Thu Hà (Thu ngân)", ViTri = "Khu vực sảnh chính", GhiChu = "Kiểm kê đầu ngày" });
-        Shifts.Add(new ShiftItemModel { Ca = "Ca Chiều / Tối", Gio = "14:00 - 23:00", NhanVien = "Lê Hoàng Long, Đỗ Quỳnh Mai (Phục vụ)", ViTri = "Khu vực tầng 1 & VIP", GhiChu = "Đông khách cuối tuần" });
-        Shifts.Add(new ShiftItemModel { Ca = "Ca Bếp", Gio = "09:00 - 22:00", NhanVien = "Phạm Đình Bảo (Bếp trưởng)", ViTri = "Khu vực bếp nấu", GhiChu = "Nhận nguyên liệu 10h" });
-    }
-}

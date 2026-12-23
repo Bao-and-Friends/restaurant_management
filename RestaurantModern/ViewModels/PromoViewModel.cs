@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using RestaurantModern.Models;
+using RestaurantModern.Services;
 using RestaurantModern.ViewModels.Common;
 
 namespace RestaurantModern.ViewModels;
@@ -19,7 +20,10 @@ public class PromoViewModel : ViewModelBase
 
     public RelayCommand AddPromoCommand { get; }
 
-    public PromoViewModel()
+    private string _status = "Đang tải khuyến mãi…";
+    public string Status { get => _status; private set => SetProperty(ref _status, value); }
+
+    public PromoViewModel(IApiService api)
     {
         AddPromoCommand = new RelayCommand(() =>
         {
@@ -30,25 +34,40 @@ public class PromoViewModel : ViewModelBase
                 HinhThuc = "Giảm 5%",
                 DieuKien = "Mọi hóa đơn",
                 HanDung = DateTime.Now.AddMonths(1).ToString("dd/MM/yyyy"),
-                TrangThai = "Đang áp dụng"
+                TrangThai = "Bản nháp"
             });
             ApplyFilters();
         });
 
-        LoadDemoPromos();
+        _ = LoadPromosAsync(api);
     }
 
-    private void LoadDemoPromos()
+    private async Task LoadPromosAsync(IApiService api)
     {
-        _allPromos.Clear();
-        _allPromos.AddRange([
-            new() { MaVoucher = "KM10", TenChuongTrinh = "Giảm 10% tổng hóa đơn", HinhThuc = "Giảm 10%", DieuKien = "Hóa đơn từ 500.000 đ", HanDung = "31/12/2026", TrangThai = "Đang áp dụng" },
-            new() { MaVoucher = "FREEKHOAI", TenChuongTrinh = "Tặng 1 đĩa Khoai tây chiên", HinhThuc = "Tặng món", DieuKien = "Bàn đi từ 4 khách", HanDung = "15/12/2026", TrangThai = "Đang áp dụng" },
-            new() { MaVoucher = "TRUANHAU", TenChuongTrinh = "Giảm 50.000 đ giờ vàng trưa", HinhThuc = "Giảm tiền mặt", DieuKien = "Khung giờ 11:00 - 13:00", HanDung = "30/11/2026", TrangThai = "Đang áp dụng" },
-            new() { MaVoucher = "SINHNHAT", TenChuongTrinh = "Ưu đãi tiệc sinh nhật", HinhThuc = "Giảm 15%", DieuKien = "CCCD trùng ngày sinh nhật", HanDung = "Không thời hạn", TrangThai = "Đang áp dụng" },
-            new() { MaVoucher = "BEERFEST", TenChuongTrinh = "Uống 4 tặng 1 lon Tiger", HinhThuc = "Tặng đồ uống", DieuKien = "Gọi từ 4 lon bia", HanDung = "01/12/2026", TrangThai = "Đang áp dụng" }
-        ]);
-        ApplyFilters();
+        try
+        {
+            var promotions = await api.GetPromotionsAsync();
+            _allPromos.AddRange(promotions.Select(p => new PromoItemModel
+            {
+                MaVoucher = p.MaKM,
+                TenChuongTrinh = p.TenKM,
+                HinhThuc = p.LoaiKM switch
+                {
+                    "Phần trăm" => $"Giảm {p.GiaTri:0.##}%",
+                    "Tiền mặt" => $"Giảm {p.GiaTri:N0} đ",
+                    _ => p.LoaiKM
+                },
+                DieuKien = $"Từ {p.DieuKienToiThieu:N0} đ",
+                HanDung = p.NgayKetThuc.ToString("dd/MM/yyyy"),
+                TrangThai = p.TrangThai
+            }));
+            Status = promotions.Count == 0 ? "Chưa có mã trên máy chủ." : "Chương trình khuyến mãi";
+            ApplyFilters();
+        }
+        catch
+        {
+            Status = "Không tải được danh sách khuyến mãi.";
+        }
     }
 
     private void ApplyFilters()
