@@ -10,6 +10,7 @@ public partial class PasswordField : UserControl, IPasswordInput
     public PasswordField()
     {
         InitializeComponent();
+        MaskedInput.PasswordChanged += (_, _) => UpdateHint();
         IsVisibleChanged += (_, _) => { if (!IsVisible) Clear(); };
         IsEnabledChanged += (_, _) => { if (!IsEnabled) HidePassword(); };
         DataContextChanged += (_, _) => Clear();
@@ -17,6 +18,40 @@ public partial class PasswordField : UserControl, IPasswordInput
     }
 
     public string ReadPassword() => MaskedInput.Password;
+
+    // Các màn hình không tùy chỉnh tiếp tục dùng kiểu mặc định của PasswordField.
+    public Thickness InputPadding
+    {
+        get => MaskedInput.Padding;
+        set => MaskedInput.Padding = VisibleInput.Padding = Hint.Margin = value;
+    }
+
+    public Style RevealButtonStyle
+    {
+        get => RevealButton.Style;
+        set => RevealButton.Style = value;
+    }
+
+    public string Placeholder
+    {
+        get => Hint.Text;
+        set
+        {
+            Hint.Text = value;
+            UpdateHint();
+        }
+    }
+
+    private void UpdateHint()
+    {
+        if (string.IsNullOrEmpty(Hint.Text))
+        {
+            Hint.Visibility = Visibility.Collapsed;
+            return;
+        }
+        using var password = MaskedInput.SecurePassword;
+        Hint.Visibility = password.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     public void Clear()
     {
@@ -50,7 +85,7 @@ public partial class PasswordField : UserControl, IPasswordInput
             MaskedInput.Password = VisibleInput.Text;
     }
 
-    private void HidePassword()
+    public void HidePassword()
     {
         RevealButton.IsChecked = false;
         VisibleInput.Visibility = Visibility.Collapsed;

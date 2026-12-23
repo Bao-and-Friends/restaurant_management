@@ -1,0 +1,471 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Minh họa gốc trên hệ tọa độ 480 × 600. Các điểm xoay dùng cùng hệ tọa độ. -->
+    <LinearGradientBrush x:Key="Sky" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#122741"/>
+        <GradientStop Offset=".32" Color="#183657"/>
+        <GradientStop Offset=".62" Color="#386389"/>
+        <GradientStop Offset="1" Color="#203B55"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Floor" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#273F59"/>
+        <GradientStop Offset="1" Color="#0B1D36"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Room" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#B65B2D"/>
+        <GradientStop Offset=".46" Color="#FFC373"/>
+        <GradientStop Offset="1" Color="#FF923C"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Doorlight" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#FFBD6B"/>
+        <GradientStop Offset=".7" Color="#FFE2A5"/>
+        <GradientStop Offset="1" Color="#FFB258"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Shine" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#DBFFC16C"/>
+        <GradientStop Offset="1" Color="#00F78C39"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Wood" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#AA5732"/>
+        <GradientStop Offset="1" Color="#70392E"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Awning" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#ED6020"/>
+        <GradientStop Offset="1" Color="#FF8B33"/>
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="Halo">
+        <GradientStop Offset="0" Color="#ADFFAD4D"/>
+        <GradientStop Offset=".46" Color="#4AFF8E36"/>
+        <GradientStop Offset="1" Color="#00FF8133"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Moonlight">
+        <GradientStop Offset="0" Color="#2EBAD9FF"/>
+        <GradientStop Offset="1" Color="#0099C8FF"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Silk">
+        <GradientStop Offset="0" Color="#FFE29C"/>
+        <GradientStop Offset=".66" Color="#FF9D3E"/>
+        <GradientStop Offset="1" Color="#EF6020"/>
+    </RadialGradientBrush>
+    <DrawingBrush x:Key="Brick" TileMode="Tile" Viewport="0,0,32,14" ViewportUnits="Absolute"
+                  Viewbox="0,0,32,14" ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Geometry="M0 0H32M0 7H32M8 0V7M24 7V14">
+                    <GeometryDrawing.Pen><Pen Brush="#1C98B7CF" Thickness=".9"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <DrawingBrush x:Key="Slats" TileMode="Tile" Viewport="0,0,11,80" ViewportUnits="Absolute"
+                  Viewbox="0,0,11,80" ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#B76132" Geometry="M0,0 H7 V80 H0 Z"/>
+                <GeometryDrawing Geometry="M1 0V80">
+                    <GeometryDrawing.Pen><Pen Brush="#DE8B46" Thickness="1.2"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <DrawingBrush x:Key="Flats" TileMode="Tile" Viewport="0,0,25,32" ViewportUnits="Absolute"
+                  Viewbox="0,0,25,32" ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Geometry="M0 0v6m12 10v6M0 16v6">
+                    <GeometryDrawing.Pen><Pen Brush="#2EA3C7E1" Thickness="4"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M12 0v6">
+                    <GeometryDrawing.Pen><Pen Brush="#9EF2C786" Thickness="4"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <Geometry x:Key="StarShape">M0 -5 Q.6 -.7 4 0 Q.6 .7 0 5 Q-.6 .7 -4 0 Q-.6 -.7 0 -5</Geometry>
+
+    <ControlTemplate x:Key="Pendant" TargetType="Control">
+        <Canvas>
+            <Path Data="M0 0V25" Stroke="#532F28" StrokeThickness="2"/>
+            <Path Opacity=".52" Data="M-10 31l-21 48h62L10 31" Fill="{StaticResource Shine}"/>
+            <Ellipse Canvas.Left="-5" Canvas.Top="27" Width="10" Height="10" Fill="#FFF7CE"/>
+            <Path Data="M-14 32Q-11 21 -4 21V17H4V21Q11 21 14 32Z" Fill="#263543"/>
+            <Path Data="M-14 32H14" Stroke="#FFE49E" StrokeThickness="2.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        </Canvas>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="Jar" TargetType="Control">
+        <Canvas>
+            <Path Data="M-2 0v6q-3 1-3 5v12H5V11q0-4-3-5V0Z" Fill="{TemplateBinding Foreground}"/>
+            <Path Data="M-3 1h6" Stroke="#FFC790" StrokeThickness="2"/>
+            <Rectangle Opacity=".82" Canvas.Left="-4" Canvas.Top="13" Width="8" Height="6" RadiusX=".7" RadiusY=".7" Fill="#FFD38D"/>
+        </Canvas>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="Plant" TargetType="Control">
+        <Canvas>
+            <Ellipse Opacity=".68" Canvas.Left="-30" Canvas.Top="-4" Width="60" Height="10" Fill="#101E31"/>
+            <Path Data="M0-21Q-43-40 -28-66Q-10-62 0-21M2-30Q9-71 34-76Q41-49 2-30" Fill="#227274"/>
+            <Path Data="M0-23Q-23-71 -5-93Q11-79 0-23M0-22Q-17-52 -44-48Q-34-23 0-22" Fill="#439483"/>
+            <Path Data="M1-22Q19-59 44-47Q33-28 1-22M2-28Q-4-65 15-75Q24-59 2-28" Fill="#32847A"/>
+            <Path Data="M0-14L-5-81M1-20l26-45M-2-24l-21-34M1-15l32-26" Stroke="#19525B" StrokeThickness="2.4"/>
+            <Path Data="M-21-31H21L15-2Q0 2 -15-2Z" Fill="#B95833"/>
+            <Path Data="M-21-31H7L2-1L-15-2Z" Fill="#EB8344"/>
+            <Path Data="M-23-31h46" Stroke="#FFAC62" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        </Canvas>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="Chair" TargetType="Control">
+        <Canvas>
+            <Path Data="M-11-21L-15 0M10-21L14 0M-13-21L-18-49M10-21L6-49M-11-9H12" Stroke="#12263A" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            <Rectangle Canvas.Left="-21" Canvas.Top="-49" Width="30" Height="13" RadiusX="3" RadiusY="3" Fill="#B3623A"/>
+            <Path Data="M-19-47H7" Stroke="#FFA34E" StrokeThickness="2"/>
+            <Rectangle Canvas.Left="-16" Canvas.Top="-26" Width="33" Height="7" RadiusX="2" RadiusY="2" Fill="#764230"/>
+            <Rectangle Canvas.Left="-16" Canvas.Top="-28" Width="33" Height="5" RadiusX="2" RadiusY="2" Fill="#E98D49"/>
+        </Canvas>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="LoginScene" TargetType="Control">
+        <Canvas Width="480" Height="600" ClipToBounds="True">
+            <Path Data="M0 0H480V600H0Z" Fill="{StaticResource Sky}"/>
+            <Canvas>
+                <Ellipse Canvas.Left="301" Canvas.Top="19" Width="178" Height="178" Fill="{StaticResource Moonlight}"/>
+                <Path Data="M399 79a24 24 0 1 0 17 35A27 27 0 0 1 399 79" Fill="#FFE2AD"/>
+                <Path x:Name="Star1" Canvas.Left="338" Canvas.Top="80" Data="{StaticResource StarShape}" Fill="#FFE1A5"/>
+                <Path x:Name="Star2" Canvas.Left="373" Canvas.Top="162" Data="{StaticResource StarShape}" Fill="#FFE1A5"/>
+                <Path x:Name="Star3" Canvas.Left="439" Canvas.Top="59" Data="{StaticResource StarShape}" Fill="#FFE1A5"/>
+                <Ellipse Canvas.Left="313.2" Canvas.Top="156.2" Width="3.6" Height="3.6" Fill="#9CBBD3"/>
+                <Ellipse Canvas.Left="425.5" Canvas.Top="170.5" Width="3" Height="3" Fill="#9CBBD3"/>
+                <Ellipse Canvas.Left="316" Canvas.Top="42" Width="2" Height="2" Fill="#9CBBD3"/>
+                <Ellipse Canvas.Left="440" Canvas.Top="117" Width="2" Height="2" Fill="#9CBBD3"/>
+                <Ellipse Canvas.Left="351.8" Canvas.Top="120.8" Width="2.4" Height="2.4" Fill="#9CBBD3"/>
+                <Path Opacity=".22" Data="M344 185h53m-33 6h47M279 151h26" Stroke="#83B0CB" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            </Canvas>
+            <Path Data="M0 254h33v25h26v-57h16v-6h24v6h12v48h56v-27h43v29h64v-63h39v19h21v-32h35v44h30v-24h22v-22h33v10h26v197H0Z" Fill="#294A6A"/>
+            <Path Opacity=".65" Data="M0 254h33v25h26v-57h52v48h163v-61h39v19h21v-32h35v44h30v-24h22v-22h33v10h26v197H0Z" Fill="{StaticResource Flats}"/>
+            <Path Data="M0 305h23v-37h41v45h34v31h267v-69h44v-21h35v27h36v241H0Z" Fill="#1A354F"/>
+            <Path Data="M0 211Q54 257 124 238M480 168Q445 234 372 241" Stroke="#25415B" StrokeThickness="2"/>
+            <Ellipse Canvas.Left="4.9" Canvas.Top="213.9" Width="4.2" Height="4.2" Fill="#FFCF82"/>
+            <Ellipse Canvas.Left="24.4" Canvas.Top="226.4" Width="5.2" Height="5.2" Fill="#FFCF82"/>
+            <Ellipse Canvas.Left="47" Canvas.Top="235" Width="4" Height="4" Fill="#FFCF82"/>
+            <Ellipse Canvas.Left="71.4" Canvas.Top="238.4" Width="5.2" Height="5.2" Fill="#FFCF82"/>
+            <Ellipse Canvas.Left="463.5" Canvas.Top="187.5" Width="5" Height="5" Fill="#FFCF82"/>
+            <Ellipse Canvas.Left="448" Canvas.Top="206" Width="4" Height="4" Fill="#FFCF82"/>
+            <Ellipse Canvas.Left="426.5" Canvas.Top="220.5" Width="5" Height="5" Fill="#FFCF82"/>
+            <Ellipse Canvas.Left="405" Canvas.Top="232" Width="4" Height="4" Fill="#FFCF82"/>
+            <Path Data="M0 530V315q18-18 29 5q22-2 17 23q24 4 13 28l29 140M480 527V291q-25-8-25 17q-19-1-18 24q-21 6-15 43l-35 125" Fill="#112C41"/>
+            <Path Data="M0 510H480V600H0Z" Fill="{StaticResource Floor}"/>
+            <Path Opacity=".19" Data="M0 543H480M0 559H480M0 565H480M0 590H480M75 521L0 580M179 526L139 600M303 520l40 80M397 519l83 75" Stroke="#6383A0"/>
+            <Path Opacity=".5" Data="M0 560H480" Stroke="#0D1C30" StrokeThickness="5"/>
+            <!-- Mặt tiền, biển hiệu và cửa ra vào -->
+            <Canvas x:Name="Shop">
+                <Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
+                <Ellipse Opacity=".75" Canvas.Left="17" Canvas.Top="504" Width="448" Height="38" Fill="#0A192D"/>
+                <Rectangle Canvas.Left="59" Canvas.Top="267" Width="362" Height="249" Fill="#294360"/>
+                <Rectangle Canvas.Left="59" Canvas.Top="267" Width="362" Height="249" Fill="{StaticResource Brick}"/>
+                <Rectangle Canvas.Left="66" Canvas.Top="243" Width="348" Height="62" Fill="#10273F"/>
+                <Rectangle Canvas.Left="77" Canvas.Top="248" Width="326" Height="42" RadiusX="4" RadiusY="4" Fill="#1D3B57" Stroke="#466179"/>
+                <Path Data="M58 243H422" Stroke="#0D2035" StrokeThickness="14" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Path Data="M57 237H423" Stroke="#597995" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Path Data="M90 269h92M298 269h92" Stroke="#C98A56" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Path Data="M107 275h75M298 275h75" Stroke="#966945" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Ellipse Canvas.Left="197" Canvas.Top="217" Width="86" Height="86" Fill="#0B2138"/>
+                <Ellipse Canvas.Left="201.5" Canvas.Top="221.5" Width="77" Height="77" Fill="#193854" Stroke="#FFAD5A" StrokeThickness="2.3"/>
+                <Ellipse x:Name="Signshine" Opacity="0" Canvas.Left="165" Canvas.Top="185" Width="150" Height="150" Fill="{StaticResource Halo}"/>
+                <Path Data="M220 262h40c-3 11-10 16-20 16s-17-5-20-16Z" Fill="#FD7C2A" Stroke="#FFB45B" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Path Data="M219 261h42M232 281h16" Stroke="#FFDB98" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Path x:Name="Steam1" Data="M230 255c5-6-5-6 0-13" Stroke="#FFDB98" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                    <Path.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform CenterY="255"/>
+                                <TranslateTransform/>
+                            </TransformGroup>
+                        </Path.RenderTransform>
+                </Path>
+                <Path x:Name="Steam2" Data="M240 255c7-6-6-9 0-16" Stroke="#FFDB98" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                    <Path.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform CenterY="255"/>
+                                <TranslateTransform/>
+                            </TransformGroup>
+                        </Path.RenderTransform>
+                </Path>
+                <Path x:Name="Steam3" Data="M250 255c5-6-5-6 0-13" Stroke="#FFDB98" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                    <Path.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform CenterY="255"/>
+                                <TranslateTransform/>
+                            </TransformGroup>
+                        </Path.RenderTransform>
+                </Path>
+                <Rectangle Canvas.Left="77" Canvas.Top="335" Width="326" Height="181" Fill="#112439"/>
+                <Path Data="M85 344H286V470H85Z" Fill="{StaticResource Room}"/>
+                <Canvas Opacity=".42">
+                    <Path Data="M95 349v91h12v-91m8 0v91h7v-91m119 0v91h5v-91m10 0v91h8v-91" Fill="#A85631"/>
+                </Canvas>
+                <Rectangle Opacity=".86" Canvas.Left="136" Canvas.Top="378" Width="105" Height="54" RadiusX="2" RadiusY="2" Fill="#8F4728"/>
+                <Path Data="M134 404h110M134 431h110" Stroke="#522F2A" StrokeThickness="4"/>
+                <Control Canvas.Left="147" Canvas.Top="380" Foreground="#2A4A43" Template="{StaticResource Jar}" Focusable="False" IsTabStop="False"/>
+                <Control Canvas.Left="159" Canvas.Top="380" Foreground="#422F31" Template="{StaticResource Jar}" Focusable="False" IsTabStop="False"/>
+                <Control Canvas.Left="176" Canvas.Top="380" Foreground="#B45D22" Template="{StaticResource Jar}" Focusable="False" IsTabStop="False"/>
+                <Control Canvas.Left="205" Canvas.Top="380" Foreground="#563934" Template="{StaticResource Jar}" Focusable="False" IsTabStop="False"/>
+                <Control Canvas.Left="217" Canvas.Top="380" Foreground="#2A4A43" Template="{StaticResource Jar}" Focusable="False" IsTabStop="False"/>
+                <Control Canvas.Left="229" Canvas.Top="380" Foreground="#433238" Template="{StaticResource Jar}" Focusable="False" IsTabStop="False"/>
+                <Control Canvas.Left="154" Canvas.Top="405" Foreground="#924120" Template="{StaticResource Jar}" Focusable="False" IsTabStop="False"/>
+                <Control Canvas.Left="167" Canvas.Top="405" Foreground="#2A4A43" Template="{StaticResource Jar}" Focusable="False" IsTabStop="False"/>
+                <Path Data="M183 413h24l-5 6h-14zm0 6h24l-5 6h-14zm30-4h21l-4 10h-13z" Fill="#FFDFA8"/>
+                <Control Canvas.Left="116" Canvas.Top="346" Template="{StaticResource Pendant}" Focusable="False" IsTabStop="False"/>
+                <Control Canvas.Left="185" Canvas.Top="346" Template="{StaticResource Pendant}" Focusable="False" IsTabStop="False"/>
+                <Control Canvas.Left="254" Canvas.Top="346" Template="{StaticResource Pendant}" Focusable="False" IsTabStop="False"/>
+                <Rectangle Canvas.Left="84" Canvas.Top="430" Width="203" Height="41" Fill="{StaticResource Wood}"/>
+                <Path Data="M84 430h203" Stroke="#522E2B" StrokeThickness="6"/>
+                <Path Data="M84 427h203" Stroke="#FFE1A2" StrokeThickness="2.5"/>
+                <Rectangle Canvas.Left="96" Canvas.Top="441" Width="36" Height="12" RadiusX="4" RadiusY="4" Fill="#3B3031"/>
+                <Rectangle Canvas.Left="166" Canvas.Top="441" Width="36" Height="12" RadiusX="4" RadiusY="4" Fill="#3B3031"/>
+                <Rectangle Canvas.Left="236" Canvas.Top="441" Width="36" Height="12" RadiusX="4" RadiusY="4" Fill="#3B3031"/>
+                <Path Data="M105 451l-3 18m22-18 3 18m48-18-3 18m22-18 3 18m48-18-3 18m22-18 3 18" Stroke="#42302B" StrokeThickness="4"/>
+                <Path Opacity=".13" Data="M86 406l40-60h16l-56 84zm73 61 80-121h7l-80 121zm91-19 36-58v30l-30 47z" Fill="#FFF3D0"/>
+                <Path Data="M151 342v130M220 342v130M83 396h207" Stroke="#2C3036" StrokeThickness="6"/>
+                <Path Data="M83 397h207" Stroke="#70482E" StrokeThickness="1.3"/>
+                <Rectangle Canvas.Left="79" Canvas.Top="468" Width="213" Height="9" RadiusX="1" RadiusY="1" Fill="#0C1C30"/>
+                <Rectangle Canvas.Left="76" Canvas.Top="466" Width="217" Height="5" RadiusX="1" RadiusY="1" Fill="#98613E"/>
+                <Path Data="M85 477H286V514H85Z" Fill="{StaticResource Slats}"/>
+                <Rectangle Canvas.Left="294" Canvas.Top="343" Width="103" Height="174" Fill="#644031"/>
+                <Rectangle Canvas.Left="302" Canvas.Top="347" Width="80" Height="166" Fill="{StaticResource Doorlight}"/>
+                <Path Opacity=".26" Data="M317 346v168m10-168v168m44-168v168" Stroke="#DE803C" StrokeThickness="3"/>
+                <Canvas x:Name="Door">
+                    <Canvas.RenderTransform>
+                        <TransformGroup>
+                            <SkewTransform CenterX="378" CenterY="435"/>
+                            <ScaleTransform CenterX="378" CenterY="435"/>
+                        </TransformGroup>
+                    </Canvas.RenderTransform>
+                    <Rectangle Canvas.Left="300" Canvas.Top="347" Width="83" Height="168" Fill="#813F29"/>
+                    <Rectangle Canvas.Left="307" Canvas.Top="354" Width="69" Height="117" RadiusX="1" RadiusY="1" Fill="{StaticResource Room}"/>
+                    <Path Opacity=".21" Data="M308 457l55-103h13v13l-56 104h-12zM336 471l40-74v10l-34 64z" Fill="#FFF2BD"/>
+                    <Path Data="M341 352v121M304 392h73" Stroke="#643224" StrokeThickness="5"/>
+                    <Path Data="M307 480h68v26h-68z" Fill="#713723" Stroke="#B56A3E" StrokeThickness="2"/>
+                    <Path Data="M315 424v19" Stroke="#FFD682" StrokeThickness="4.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    <Path Data="M329 410l13-14 13 14" Stroke="#51352A" StrokeThickness="1.6"/>
+                    <Rectangle Canvas.Left="324" Canvas.Top="409" Width="36" Height="17" RadiusX="2" RadiusY="2" Fill="#24405A" Stroke="#FFDB94"/>
+                    <Path Data="M330 415h24m-19 5h14" Stroke="#FCE3AF" StrokeThickness="1.6"/>
+                </Canvas>
+                <Path Data="M387 347v169" Stroke="#B97546" StrokeThickness="3"/>
+                <Path Data="M291 512h108v9H291z" Fill="#3F5267"/>
+                <Path Data="M288 512h114" Stroke="#B47C54" StrokeThickness="3.6"/>
+                <Path x:Name="Spill" Opacity="0" Data="M302 511h78l73 89H268Z" Fill="{StaticResource Shine}"/>
+                <Rectangle Opacity=".28" Canvas.Left="58" Canvas.Top="331" Width="364" Height="28" Fill="#522714"/>
+                <Path Data="M60 299H420L435 338H45Z" Fill="#FFE3AF"/>
+                <Path Data="M60 299h28l-13 39H45Zm55.5 0h27.7L135 338h-30Zm55.4 0h27.6L195 338h-30Zm55.3 0h27.6L255 338h-30Zm55.3 0h27.6L315 338h-30Zm55.3 0h27.7l10.5 39h-30Zm55.2 0h28l15 39h-30Z" Fill="{StaticResource Awning}"/>
+                <Path Data="M57 298h366" Stroke="#212C3D" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Path Data="M45 337h390" Stroke="#FFCD82" StrokeThickness="2"/>
+                <Path Data="M45 337v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4" Fill="#DA521E"/>
+                <Path Data="M75 337v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4m30 0v4a15 12 0 0 0 30 0v-4" Fill="#F9CF91"/>
+                <Canvas RenderTransform="1,0,0,1,57,350">
+                    <Canvas x:Name="Lantern1">
+                        <Canvas.RenderTransform><RotateTransform/></Canvas.RenderTransform>
+                        <Path Data="M0 0V22" Stroke="#222C3F" StrokeThickness="2"/>
+                        <Ellipse x:Name="Halo1" Canvas.Left="-48" Canvas.Top="-8" Width="96" Height="104" Fill="{StaticResource Halo}"/>
+                        <Path Data="M0 61v17" Stroke="#DB6126" StrokeThickness="3"/>
+                        <Path Data="M0 64v6" Stroke="#FFB338" StrokeThickness="5"/>
+                        <Rectangle Canvas.Left="-13" Canvas.Top="22" Width="26" Height="41" RadiusX="12" RadiusY="12" Fill="{StaticResource Silk}"/>
+                        <Path Opacity=".5" Data="M-9 26h18M-12 32h24M-13 39h26M-13 46h26M-12 53h24M-9 59h18" Stroke="#E76722"/>
+                        <Rectangle Canvas.Left="-7" Canvas.Top="20" Width="14" Height="4" RadiusX="1.5" RadiusY="1.5" Fill="#482F2D"/>
+                        <Rectangle Canvas.Left="-7" Canvas.Top="61" Width="14" Height="4" RadiusX="1.5" RadiusY="1.5" Fill="#482F2D"/>
+                    </Canvas>
+                </Canvas>
+                <Canvas RenderTransform="1,0,0,1,423,350">
+                    <Canvas x:Name="Lantern2">
+                        <Canvas.RenderTransform><RotateTransform/></Canvas.RenderTransform>
+                        <Path Data="M0 0V22" Stroke="#222C3F" StrokeThickness="2"/>
+                        <Ellipse x:Name="Halo2" Canvas.Left="-48" Canvas.Top="-8" Width="96" Height="104" Fill="{StaticResource Halo}"/>
+                        <Path Data="M0 61v17" Stroke="#DB6126" StrokeThickness="3"/>
+                        <Path Data="M0 64v6" Stroke="#FFB338" StrokeThickness="5"/>
+                        <Rectangle Canvas.Left="-13" Canvas.Top="22" Width="26" Height="41" RadiusX="12" RadiusY="12" Fill="{StaticResource Silk}"/>
+                        <Path Opacity=".5" Data="M-9 26h18M-12 32h24M-13 39h26M-13 46h26M-12 53h24M-9 59h18" Stroke="#E76722"/>
+                        <Rectangle Canvas.Left="-7" Canvas.Top="20" Width="14" Height="4" RadiusX="1.5" RadiusY="1.5" Fill="#482F2D"/>
+                        <Rectangle Canvas.Left="-7" Canvas.Top="61" Width="14" Height="4" RadiusX="1.5" RadiusY="1.5" Fill="#482F2D"/>
+                    </Canvas>
+                </Canvas>
+                <Control RenderTransform="0.99,0,0,0.99,48,526" Template="{StaticResource Plant}" Focusable="False" IsTabStop="False"/>
+                <Control RenderTransform="-1.08,0,0,1.08,425,526" Template="{StaticResource Plant}" Focusable="False" IsTabStop="False"/>
+                <Control RenderTransform="0.52,0,0,0.52,392,532" Template="{StaticResource Plant}" Focusable="False" IsTabStop="False"/>
+                <Ellipse Opacity=".5" Canvas.Left="71" Canvas.Top="527" Width="180" Height="14" Fill="#091827"/>
+                <Path Data="M161 479v51m-18 2h36" Stroke="#132537" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Rectangle Canvas.Left="117" Canvas.Top="473" Width="89" Height="9" RadiusX="4.5" RadiusY="4.5" Fill="#5B3729"/>
+                <Rectangle Canvas.Left="116" Canvas.Top="471" Width="91" Height="6" RadiusX="3" RadiusY="3" Fill="#EB9554"/>
+                <Path Data="M146 471v-10h-9v10m37-10h15q-2 10-7.5 10t-7.5-10" Fill="#FFF1CE"/>
+                <Path Data="M141 462l-5-10m6 10 6-12m-8 12v-15" Stroke="#305855" StrokeThickness="2.6"/>
+                <Control RenderTransform="1,0,0,1,109,533" Template="{StaticResource Chair}" Focusable="False" IsTabStop="False"/>
+                <Control RenderTransform="-1,0,0,1,212,533" Template="{StaticResource Chair}" Focusable="False" IsTabStop="False"/>
+                <Canvas RenderTransform="1,0,0,1,269,467">
+                    <Path Data="M-12 1H18L38 66H4Z" Fill="#412B29"/>
+                    <Path Data="M15 0l22 66" Stroke="#BD6938" StrokeThickness="5"/>
+                    <Path Data="M-28 66L-14 1H20L6 66M-26 56H7" Stroke="#F4AF68" StrokeThickness="5" StrokeLineJoin="Round"/>
+                    <Path Data="M-23 54L-13 4H17L6 54Z" Fill="#193049"/>
+                    <Path Data="M-10 14H10M-12 23H-2M2 23H7M-14 29H-1M2 29H6M-15 35H-5M0 35H5M-16 41H-5M-1 41H4" Stroke="#FFDCAA" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Canvas>
+                <Path Opacity=".36" Data="M41 550h23m35 20h47m-21 6h60m130-31h15m13 34h43m-60 6h26m50-38h14" Stroke="#FFAE5F" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Path Opacity=".29" Data="M72 581h34m129-28h27m129 21h18m-231 16h22" Stroke="#7DABC7" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            </Canvas>
+            <StackPanel x:Name="Brand" Canvas.Left="46" Canvas.Top="30">
+                <StackPanel.RenderTransform><TranslateTransform/></StackPanel.RenderTransform>
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="36" Height="36" Background="#F97316" CornerRadius="11">
+                        <Viewbox Width="26" Height="26">
+                            <Canvas Width="32" Height="32">
+                                <Path Stroke="White" StrokeThickness="2.2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M4 22h24m-22 0a10 10 0 0 1 20 0M9 26h14M16 12V8m-2.1 0h4.2M10 18a7 7 0 0 1 3-2.5"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                    <TextBlock Text="HỆ THỐNG NỘI BỘ" Foreground="#C0D2E6" FontWeight="Bold" FontSize="12"
+                               Margin="12,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Margin="0,16,0,0" Foreground="White" FontSize="47" FontWeight="Bold"
+                           LineHeight="53" LineStackingStrategy="BlockLineHeight">Quản lý<LineBreak/>nhà hàng<Run Foreground="#F97316">.</Run></TextBlock>
+            </StackPanel>
+        </Canvas>
+        <ControlTemplate.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True"/>
+                    <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
+                </MultiDataTrigger.Conditions>
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard x:Name="NightMotion">
+                        <Storyboard Timeline.DesiredFrameRate="60">
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Brand" Storyboard.TargetProperty="Opacity">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.65" Value="1" KeySpline="0,0 0.58,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Brand" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="9"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.65" Value="0" KeySpline="0,0 0.58,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Shop" Storyboard.TargetProperty="Opacity">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.9" Value="1" KeySpline="0.15,0.72 0.24,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Shop" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="14"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.9" Value="0" KeySpline="0.15,0.72 0.24,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Star1" Storyboard.TargetProperty="Opacity" Duration="0:0:3.8" AutoReverse="True" RepeatBehavior="Forever">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0.23"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:0.38" Value="0.23"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:3.42" Value="1" KeySpline="0.42,0 0.58,1"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:3.8" Value="1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Star2" Storyboard.TargetProperty="Opacity" BeginTime="-0:0:2" Duration="0:0:3.8" AutoReverse="True" RepeatBehavior="Forever">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0.23"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:0.38" Value="0.23"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:3.42" Value="1" KeySpline="0.42,0 0.58,1"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:3.8" Value="1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Star3" Storyboard.TargetProperty="Opacity" BeginTime="-0:0:1.1" Duration="0:0:3.8" AutoReverse="True" RepeatBehavior="Forever">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0.23"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:0.38" Value="0.23"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:3.42" Value="1" KeySpline="0.42,0 0.58,1"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:3.8" Value="1"/>
+                            </DoubleAnimationUsingKeyFrames>
+
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Lantern1" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" Duration="0:0:5.7" AutoReverse="True" RepeatBehavior="Forever">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="-3"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:5.7" Value="4" KeySpline="0.42,0 0.58,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Halo1" Storyboard.TargetProperty="Opacity" Duration="0:0:3.5" AutoReverse="True" RepeatBehavior="Forever">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0.59"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:3.5" Value="1" KeySpline="0.42,0 0.58,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Lantern2" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" BeginTime="-0:0:3.4" Duration="0:0:6.1" AutoReverse="True" RepeatBehavior="Forever">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="-3"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:6.1" Value="4" KeySpline="0.42,0 0.58,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Halo2" Storyboard.TargetProperty="Opacity" Duration="0:0:3.5" AutoReverse="True" RepeatBehavior="Forever">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0.59"/>
+                                <SplineDoubleKeyFrame KeyTime="0:0:3.5" Value="1" KeySpline="0.42,0 0.58,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Steam1" Storyboard.TargetProperty="Opacity" BeginTime="-0:0:1" Duration="0:0:3.1" RepeatBehavior="Forever">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:0.775" Value="1"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:1.705" Value="1"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:3.1" Value="0"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimation Storyboard.TargetName="Steam1" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)" BeginTime="-0:0:1" From="0.55" To="1.12" Duration="0:0:3.1" RepeatBehavior="Forever"/>
+                            <DoubleAnimation Storyboard.TargetName="Steam1" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)" BeginTime="-0:0:1" From="4" To="-6" Duration="0:0:3.1" RepeatBehavior="Forever"/>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Steam2" Storyboard.TargetProperty="Opacity" BeginTime="-0:0:2.3" Duration="0:0:3.1" RepeatBehavior="Forever">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:0.775" Value="1"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:1.705" Value="1"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:3.1" Value="0"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimation Storyboard.TargetName="Steam2" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)" BeginTime="-0:0:2.3" From="0.55" To="1.12" Duration="0:0:3.1" RepeatBehavior="Forever"/>
+                            <DoubleAnimation Storyboard.TargetName="Steam2" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)" BeginTime="-0:0:2.3" From="4" To="-6" Duration="0:0:3.1" RepeatBehavior="Forever"/>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Steam3" Storyboard.TargetProperty="Opacity" BeginTime="-0:0:1.65" Duration="0:0:3.1" RepeatBehavior="Forever">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:0.775" Value="1"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:1.705" Value="1"/>
+                                <LinearDoubleKeyFrame KeyTime="0:0:3.1" Value="0"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimation Storyboard.TargetName="Steam3" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)" BeginTime="-0:0:1.65" From="0.55" To="1.12" Duration="0:0:3.1" RepeatBehavior="Forever"/>
+                            <DoubleAnimation Storyboard.TargetName="Steam3" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)" BeginTime="-0:0:1.65" From="4" To="-6" Duration="0:0:3.1" RepeatBehavior="Forever"/>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions>
+                    <RemoveStoryboard BeginStoryboardName="NightMotion"/>
+                </MultiDataTrigger.ExitActions>
+            </MultiDataTrigger>
+            <!-- Chỉ mở cửa cho yêu cầu đăng nhập. Các bước OTP dùng chung trạng thái IsLoading. -->
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding CurrentStep}" Value="Login"/>
+                    <Condition Binding="{Binding IsLoading}" Value="True"/>
+                    <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
+                </MultiDataTrigger.Conditions>
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Door" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(SkewTransform.AngleY)">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.88" Value="-12" KeySpline="0.28,0.62 0.32,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Door" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleX)">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.88" Value="0.19" KeySpline="0.28,0.62 0.32,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Door" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleY)">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.88" Value="0.95" KeySpline="0.28,0.62 0.32,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Spill" Storyboard.TargetProperty="Opacity">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.8" Value="1" KeySpline="0.25,0.1 0.25,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Signshine" Storyboard.TargetProperty="Opacity">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.8" Value="1" KeySpline="0.25,0.1 0.25,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Door" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(SkewTransform.AngleY)">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.88" Value="0" KeySpline="0.28,0.62 0.32,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Door" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleX)">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.88" Value="1" KeySpline="0.28,0.62 0.32,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Door" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleY)">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.88" Value="1" KeySpline="0.28,0.62 0.32,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Spill" Storyboard.TargetProperty="Opacity">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.8" Value="0" KeySpline="0.25,0.1 0.25,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Signshine" Storyboard.TargetProperty="Opacity">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.8" Value="0" KeySpline="0.25,0.1 0.25,1"/>
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.ExitActions>
+            </MultiDataTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+</ResourceDictionary>

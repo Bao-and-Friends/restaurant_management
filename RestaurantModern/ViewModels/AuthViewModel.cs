@@ -9,7 +9,7 @@ public class AuthViewModel : ViewModelBase
     private const int OtpExpirySeconds = 120;
 
     private readonly IApiService _api;
-    private readonly Action _onLoginSuccess;
+    private readonly Func<Task> _onLoginSuccessAsync;
     private readonly DispatcherTimer _otpTimer;
 
     private string _currentStep = "Login"; // "Login", "Forgot", "Otp", "Reset", "Success"
@@ -18,6 +18,7 @@ public class AuthViewModel : ViewModelBase
     private string _errorMessage = "";
     private bool _isSuccessMessage;
     private bool _isLoading;
+    private bool _loginSucceeded;
     private int _otpSecondsRemaining;
 
     public string CurrentStep
@@ -99,6 +100,12 @@ public class AuthViewModel : ViewModelBase
 
     public bool CanEditForm => !IsLoading;
 
+    public bool LoginSucceeded
+    {
+        get => _loginSucceeded;
+        private set => SetProperty(ref _loginSucceeded, value);
+    }
+
     public bool IsLoading
     {
         get => _isLoading;
@@ -121,10 +128,10 @@ public class AuthViewModel : ViewModelBase
     public RelayCommand SwitchStepCommand { get; }
     public RelayCommand FillDemoCommand { get; }
 
-    public AuthViewModel(IApiService api, Action onLoginSuccess)
+    public AuthViewModel(IApiService api, Func<Task> onLoginSuccessAsync)
     {
         _api = api;
-        _onLoginSuccess = onLoginSuccess;
+        _onLoginSuccessAsync = onLoginSuccessAsync;
 
         _otpTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _otpTimer.Tick += (_, _) =>
@@ -183,28 +190,36 @@ public class AuthViewModel : ViewModelBase
             }
 
             IsLoading = true;
+            IsSuccessMessage = false;
             ErrorMessage = string.Empty;
             try
             {
                 var res = await _api.LoginAsync(Username, password);
-                if (res.IsSuccess)
+                if (!res.IsSuccess)
                 {
-                    input?.Clear();
-                    _onLoginSuccess();
-                }
-                else
-                {
-                    IsSuccessMessage = false;
                     ErrorMessage = res.Message ?? "Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản hoặc mật khẩu.";
+                    return;
                 }
+                if (string.IsNullOrWhiteSpace(res.Token) || res.Staff == null || !_api.IsLoggedIn || _api.IsSessionExpired)
+                {
+                    _api.Logout();
+                    ErrorMessage = "Không thể khởi tạo phiên đăng nhập. Vui lòng thử lại.";
+                    return;
+                }
+
+                input?.Clear();
+                LoginSucceeded = true;
+                // Giữ lệnh và biểu mẫu ở trạng thái bận cho tới khi chuyển cửa sổ.
+                await _onLoginSuccessAsync();
             }
             catch (Exception ex)
             {
-                IsSuccessMessage = false;
+                if (LoginSucceeded) _api.Logout();
                 ErrorMessage = GetRequestError(ex);
             }
             finally
             {
+                LoginSucceeded = false;
                 IsLoading = false;
             }
         }, _ => !IsLoading && CurrentStep == "Login");

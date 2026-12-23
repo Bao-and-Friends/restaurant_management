@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using RestaurantModern.Services;
 using RestaurantModern.ViewModels;
 using RestaurantModern.ViewModels.Common;
@@ -15,8 +17,10 @@ public partial class AuthWindow : Window
     public AuthWindow(IApiService api)
     {
         InitializeComponent();
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         _api = api;
-        _vm = new AuthViewModel(_api, OnLoginSuccess);
+        _vm = new AuthViewModel(_api, OnLoginSuccessAsync);
         DataContext = _vm;
         ResetPasswordButton.CommandParameter = new PasswordChangeInputs(TxtNewPassword, TxtConfirmPassword);
 
@@ -28,7 +32,34 @@ public partial class AuthWindow : Window
             }
         };
 
+        LoginUsername.TextChanged += ClearInputError;
+        ForgotUsername.TextChanged += ClearInputError;
+        TxtPassword.AddHandler(PasswordBox.PasswordChangedEvent, new RoutedEventHandler(ClearInputError));
+        Loaded += (_, _) => LoginUsername.Focus();
         Closed += (_, _) => _vm.StopOtpTimer();
+    }
+
+    private void AuthLayout_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // Khi cửa sổ rộng, dành phần chiều ngang dư cho form để hình luôn giữ đúng tỉ lệ.
+        if (e.HeightChanged)
+            SceneColumn.MaxWidth = e.NewSize.Height * Scene.Width / Scene.Height;
+    }
+
+    private void ClearInputError(object sender, RoutedEventArgs e)
+    {
+        if (!_vm.IsLoading && _vm.CurrentStep is "Login" or "Forgot")
+            _vm.ErrorMessage = string.Empty;
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (e.Key != Key.Escape || _vm.IsLoading) return;
+        if (_vm.CurrentStep == "Forgot") GoLogin_Click(this, e);
+        else if (_vm.CurrentStep == "Login") TxtPassword.HidePassword();
+        else return;
+        e.Handled = true;
     }
 
     private void UpdateStepVisibility(string step)
@@ -40,14 +71,25 @@ public partial class AuthWindow : Window
         SuccessPanel.Visibility = step == "Success" ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void OnLoginSuccess()
+    private async Task OnLoginSuccessAsync()
     {
-        Dispatcher.Invoke(() =>
+        // Dành thời gian đọc thông báo mà vẫn cho phép đóng cửa sổ.
+        if (IsVisible) await Task.Delay(TimeSpan.FromMilliseconds(1800));
+        if (!IsVisible)
         {
-            var mainWindow = new MainWindow(_api);
-            mainWindow.Show();
-            Close();
-        });
+            _api.Logout();
+            return;
+        }
+        if (!_api.IsLoggedIn || _api.IsSessionExpired)
+        {
+            _api.Logout();
+            _vm.ErrorMessage = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+            return;
+        }
+
+        var mainWindow = new MainWindow(_api);
+        mainWindow.Show();
+        Close();
     }
 
     private void GoForgot_Click(object sender, RoutedEventArgs e)
@@ -56,6 +98,7 @@ public partial class AuthWindow : Window
 
         _vm.CurrentStep = "Forgot";
         _vm.ErrorMessage = string.Empty;
+        ForgotUsername.Focus();
     }
 
     private void GoLogin_Click(object sender, RoutedEventArgs e)
@@ -64,6 +107,7 @@ public partial class AuthWindow : Window
 
         _vm.CurrentStep = "Login";
         _vm.ErrorMessage = string.Empty;
+        LoginUsername.Focus();
     }
 
 }

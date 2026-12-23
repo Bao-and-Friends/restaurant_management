@@ -2,183 +2,181 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:RestaurantModern.Styles"
-        Title="Quản Lý Nhà Hàng - Xác thực" 
-        Height="880" Width="1380" MinHeight="700" MinWidth="1050"
-        WindowStartupLocation="CenterScreen" 
-        Background="{StaticResource Brush.Auth.Background}">
+        Title="Quản lý nhà hàng - Xác thực" FontFamily="{StaticResource AppFont}"
+        Height="742" Width="1180" MinHeight="495" MinWidth="760"
+        WindowStartupLocation="CenterScreen" Background="White" UseLayoutRounding="True">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles/LoginScene.xaml"/>
+                <ResourceDictionary Source="Styles/LoginForm.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="FormStep" TargetType="StackPanel">
+                <Setter Property="RenderTransform">
+                    <Setter.Value><TranslateTransform/></Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True"/>
+                            <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
+                        </MultiDataTrigger.Conditions>
+                        <MultiDataTrigger.EnterActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="Opacity" FillBehavior="Stop">
+                                        <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0"/>
+                                        <DiscreteDoubleKeyFrame KeyTime="0:0:0.06" Value="0"/>
+                                        <SplineDoubleKeyFrame KeyTime="0:0:0.54" Value="1" KeySpline="0.22,0.7 0.25,1"/>
+                                    </DoubleAnimationUsingKeyFrames>
+                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                     BeginTime="0:0:0.06" Duration="0:0:0.48" From="9" To="0" DecelerationRatio="0.9" FillBehavior="Stop"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </MultiDataTrigger.EnterActions>
+                    </MultiDataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="InlineError" TargetType="TextBlock">
+                <Setter Property="Text" Value="{Binding ErrorMessage}"/>
+                <Setter Property="Visibility" Value="{Binding HasAlert, Converter={StaticResource BoolToVis}}"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="Foreground" Value="#AE3129"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="AutomationProperties.LiveSetting" Value="Assertive"/>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
 
-    <Grid>
-        <!-- Center Auth Shell Container with CornerRadius=26 (Khớp Figma 5:12) -->
-        <Border Background="{StaticResource Brush.Auth.Shell}" 
-                CornerRadius="26" 
-                MaxWidth="1200" MaxHeight="750" 
-                Margin="30"
-                HorizontalAlignment="Center" VerticalAlignment="Center">
-            
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="35" Direction="-90" RenderingBias="Quality" ShadowDepth="4" Opacity="0.14" Color="#102038"/>
-            </Border.Effect>
-
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <!-- Left Brand Column (Figma 5:13: width=480, bg=#FAFCFF) -->
-                    <ColumnDefinition Width="480"/>
-                    <!-- Right Form Column (Figma 5:17: width=*, bg=White) -->
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- 1. LEFT COLUMN: Auth / Brand (Figma 5:13) -->
-                <Border Grid.Column="0" Background="{StaticResource Brush.Auth.Brand}" CornerRadius="26,0,0,26" Padding="40">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <!-- Logo Icon (CornerRadius=28, Khớp Figma 5:14) -->
-                        <Border Background="{StaticResource Brush.Auth.LogoBg}" CornerRadius="28" Width="140" Height="140" HorizontalAlignment="Center" Margin="0,0,0,28">
-                            <TextBlock Text="🍽" FontSize="56" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-
-                       
-                        <TextBlock Text="Quản Lý" FontSize="42" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Nhà Hàng" FontSize="42" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}" HorizontalAlignment="Center" Margin="0,-6,0,16"/>
-
-                       
-                    </StackPanel>
-                </Border>
-
-                <!-- 2. RIGHT COLUMN: Auth / Form Surface (Figma 5:17) -->
-                <Border Grid.Column="1" Background="{StaticResource Brush.Auth.Shell}" CornerRadius="0,26,26,0" Padding="50">
-                    <Grid VerticalAlignment="Center" MaxWidth="440" HorizontalAlignment="Center">
-                        <Grid.RowDefinitions>
-                            <!-- Row 0: Feedback Alert Banner (FIX: Separate row, NEVER overlaps form elements) -->
-                            <RowDefinition Height="Auto"/>
-                            <!-- Row 1: Active Form Step -->
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <!-- FEEDBACK ALERT BANNER (Fixes text overlay bug) -->
-                        <Border Grid.Row="0" x:Name="AlertBanner" 
-                                Background="{Binding AlertBackground}" 
-                                BorderBrush="{Binding AlertBorder}" 
-                                BorderThickness="1" 
-                                CornerRadius="9" 
-                                Padding="14,10" 
-                                Margin="0,0,0,16" 
-                                Visibility="{Binding HasAlert, Converter={StaticResource BoolToVis}}">
-                            <DockPanel>
-                                <TextBlock Text="{Binding AlertIcon}" FontWeight="Bold" FontSize="14" Foreground="{Binding AlertForeground}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ErrorMessage}" Foreground="{Binding AlertForeground}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                            </DockPanel>
-                        </Border>
-
-                        <!-- FORM PANELS CONTAINER (Row 1) -->
-                        <Grid Grid.Row="1">
-                            <!-- 1. LOGIN STEP (Figma 5:11) -->
-                            <StackPanel x:Name="LoginPanel" Visibility="Visible">
-                                <TextBlock Text="Đăng nhập" FontSize="32" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}"/>
-                                <TextBlock Text="Sử dụng tài khoản nhân viên đã được cấp bởi quản lý." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13.5" Margin="0,6,0,24"/>
-
-                                <TextBlock Text="Tên đăng nhập" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                                <TextBox IsEnabled="{Binding CanEditForm}" Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" Height="46" Margin="0,0,0,14" ToolTip="Ví dụ: QL01, TN01, NV01"/>
-
-                                <TextBlock Text="Mật khẩu"
-                                   FontWeight="Bold"
-                                   FontSize="12.5"
-                                   Foreground="{StaticResource Brush.Text.Dark}"
-                                   Margin="0,0,0,6"/>
-
-                                <ui:PasswordField x:Name="TxtPassword" IsEnabled="{Binding CanEditForm}"
-                                                        AutomationProperties.Name="Mật khẩu" Height="46" Margin="0,0,0,6"/>
-
-                                <Button Content="Quên mật khẩu?"
-                                    Click="GoForgot_Click" IsEnabled="{Binding CanEditForm}"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Foreground="{StaticResource Brush.Accent.Secondary}"
-                                    FontWeight="Bold"
-                                    FontSize="12.5"
-                                    Cursor="Hand"
-                                    HorizontalAlignment="Right"
-                                    Padding="0"
-                                    Margin="0,0,0,20"
-                                 />
-
-                                <Button ui:ButtonProgress.BusyText="Đang đăng nhập…" Content="Đăng nhập" Command="{Binding LoginCommand}"
-                                        CommandParameter="{Binding ElementName=TxtPassword}" IsDefault="True"
-                                        Style="{StaticResource RequestPrimaryButton}" Height="48" Margin="0,0,0,12"/>
-
-                                </StackPanel>
-
-                            <!-- 2. FORGOT PASSWORD STEP (Figma 5:64) -->
-                            <StackPanel x:Name="ForgotPanel" Visibility="Collapsed">
-                                <TextBlock Text="Quên mật khẩu" FontSize="30" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}"/>
-                                <TextBlock Text="Nhập tên đăng nhập để nhận mã xác thực OTP gửi về email." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,6,0,20"/>
-
-                                <TextBlock Text="Tên đăng nhập" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                                <TextBox IsEnabled="{Binding CanEditForm}" Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" Height="46" Margin="0,0,0,20" ToolTip="Tên tài khoản của bạn"/>
-
-                                <Button ui:ButtonProgress.BusyText="Đang gửi mã…" Content="Gửi mã OTP qua Email" Command="{Binding SendOtpCommand}" Style="{StaticResource RequestPrimaryButton}" Height="48" Margin="0,0,0,12"/>
-                                <Button Content="← Quay lại đăng nhập" Click="GoLogin_Click" IsEnabled="{Binding CanEditForm}" Style="{StaticResource SecondaryButton}" Height="42"/>
-                            </StackPanel>
-
-                            <!-- 3. OTP STEP (Figma 5:82) -->
-                            <StackPanel x:Name="OtpPanel" Visibility="Collapsed">
-                                <TextBlock Text="Nhập mã OTP" FontSize="30" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}"/>
-                                <TextBlock Text="Mã gồm 6 chữ số, có hiệu lực trong 2 phút." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,6,0,20"/>
-
-                                <TextBlock Text="Mã xác thực gồm 6 số" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                                <TextBox IsEnabled="{Binding CanEditForm}" Text="{Binding OtpCode, UpdateSourceTrigger=PropertyChanged}" MaxLength="6" Height="52" FontSize="22" FontWeight="Bold" TextAlignment="Center" Margin="0,0,0,10"/>
-
-                                <!-- OTP Countdown & Resend (Figma 5:107) -->
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
-                                    <TextBlock Text="{Binding OtpStatusText}" Foreground="{Binding OtpStatusColor}" FontSize="12.5" VerticalAlignment="Center"/>
-                                    <Button ui:ButtonProgress.BusyText="Đang gửi mã…" ContentTemplate="{StaticResource RequestButtonContent}" ui:ButtonProgress.IsBusy="{Binding Command.IsExecuting, RelativeSource={RelativeSource Self}}" Content="Gửi lại mã" Command="{Binding ResendOtpCommand}"
-                                            Foreground="{Binding ResendOtpColor}" FontWeight="Bold" FontSize="12.5"
-                                            Cursor="Hand" Margin="14,0,0,0" VerticalAlignment="Center">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border Background="Transparent" Padding="4,2">
-                                                    <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
-                                </StackPanel>
-
-                                <Button ui:ButtonProgress.BusyText="Đang xác minh…" Content="Xác minh OTP" Command="{Binding VerifyOtpCommand}" Style="{StaticResource RequestPrimaryButton}" Height="48" Margin="0,0,0,12"/>
-                                <Button Content="← Quay lại đăng nhập" Click="GoLogin_Click" IsEnabled="{Binding CanEditForm}" Style="{StaticResource SecondaryButton}" Height="42"/>
-                            </StackPanel>
-
-                            <!-- 4. RESET PASSWORD STEP (Figma 5:114) -->
-                            <StackPanel x:Name="ResetPanel" Visibility="Collapsed">
-                                <TextBlock Text="Đặt lại mật khẩu" FontSize="30" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}"/>
-                                <TextBlock Text="Thiết lập mật khẩu mới cho tài khoản của bạn (tối thiểu 6 ký tự)." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,6,0,20"/>
-
-                                <TextBlock Text="Mật khẩu mới" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                                <ui:PasswordField x:Name="TxtNewPassword" IsEnabled="{Binding CanEditForm}"
-                                                        AutomationProperties.Name="Mật khẩu mới" Height="46" Margin="0,0,0,12"/>
-
-                                <TextBlock Text="Xác nhận mật khẩu mới" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
-                                <ui:PasswordField x:Name="TxtConfirmPassword" IsEnabled="{Binding CanEditForm}"
-                                                        AutomationProperties.Name="Xác nhận mật khẩu mới" Height="46" Margin="0,0,0,20"/>
-
-                                <Button x:Name="ResetPasswordButton" ui:ButtonProgress.BusyText="Đang lưu…" Content="Hoàn tất đặt lại mật khẩu" Command="{Binding ResetPasswordCommand}" Style="{StaticResource RequestPrimaryButton}" Height="48" Margin="0,0,0,12"/>
-                                <Button Content="← Quay lại đăng nhập" Click="GoLogin_Click" IsEnabled="{Binding CanEditForm}" Style="{StaticResource SecondaryButton}" Height="42"/>
-                            </StackPanel>
-
-                            <!-- 5. SUCCESS STEP (Khớp Figma 52:3 Frame / Đổi mật khẩu thành công) -->
-                            <StackPanel x:Name="SuccessPanel" Visibility="Collapsed" HorizontalAlignment="Center">
-                                <Border Background="#DCFCE7" CornerRadius="38" Width="76" Height="76" HorizontalAlignment="Center" Margin="0,0,0,22">
-                                    <TextBlock Text="✓" FontSize="38" FontWeight="Bold" Foreground="#16A34A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-
-                                <TextBlock Text="Đổi mật khẩu thành công!" FontSize="25" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}" HorizontalAlignment="Center" TextAlignment="Center"/>
-                                <TextBlock Text="Mật khẩu của bạn đã được cập nhật thành công. Vui lòng đăng nhập lại với mật khẩu mới." 
-                                           Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13.5" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,26" MaxWidth="360"/>
-
-                                <Button Content="Đăng nhập ngay" Click="GoLogin_Click" IsEnabled="{Binding CanEditForm}" Style="{StaticResource PrimaryButton}" Height="48" Width="360"/>
-                            </StackPanel>
-                        </Grid>
-                    </Grid>
-                </Border>
-            </Grid>
+    <Grid SizeChanged="AuthLayout_SizeChanged">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SceneColumn" Width="46*"/>
+            <ColumnDefinition Width="54*"/>
+        </Grid.ColumnDefinitions>
+        <Border Background="#122741" ClipToBounds="True">
+            <Viewbox Stretch="Uniform" VerticalAlignment="Bottom">
+                <Control x:Name="Scene" Width="480" Height="600" Template="{StaticResource LoginScene}"
+                         Focusable="False" IsTabStop="False" IsHitTestVisible="False"/>
+            </Viewbox>
         </Border>
+        <Viewbox Grid.Column="1" Stretch="Uniform" MaxWidth="460" Margin="36,24"
+                 HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid Width="395">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Border Background="{Binding AlertBackground}" BorderBrush="{Binding AlertBorder}"
+                        BorderThickness="1" CornerRadius="9" Padding="14,10" Margin="0,0,0,16">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="{Binding HasAlert, Converter={StaticResource BoolToVis}}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CurrentStep}" Value="Login"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding CurrentStep}" Value="Forgot"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <TextBlock Text="{Binding AlertIcon}" FontWeight="Bold" FontSize="14" Foreground="{Binding AlertForeground}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding ErrorMessage}" Foreground="{Binding AlertForeground}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+
+                <StackPanel Grid.Row="1" x:Name="LoginPanel" Style="{StaticResource FormStep}">
+                    <TextBlock Style="{StaticResource AuthHeading}" Text="Đăng nhập"/>
+                    <TextBlock Style="{StaticResource AuthDescription}" Text="Sử dụng tài khoản nhân viên do quản lý cấp."/>
+                    <TextBlock Style="{StaticResource AuthLabel}" Text="Tên đăng nhập"/>
+                    <TextBox x:Name="LoginUsername" Style="{StaticResource AuthUsername}" IsEnabled="{Binding CanEditForm}"
+                             Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,19"/>
+                    <TextBlock Style="{StaticResource AuthLabel}" Text="Mật khẩu"/>
+                    <Grid>
+                        <Border BorderBrush="#142867BB" BorderThickness="3" Margin="-3" CornerRadius="13"
+                                Visibility="{Binding IsKeyboardFocusWithin, ElementName=TxtPassword, Converter={StaticResource BoolToVis}}"/>
+                        <ui:PasswordField x:Name="TxtPassword" Height="49" InputPadding="44,0,44,0"
+                                          IsEnabled="{Binding CanEditForm}" RevealButtonStyle="{StaticResource LoginEye}"
+                                          Placeholder="Nhập mật khẩu" AutomationProperties.Name="Mật khẩu"/>
+                        <Path Style="{StaticResource AuthFieldIcon}" Data="{StaticResource LockOutline}"/>
+                    </Grid>
+                    <Button Content="Quên mật khẩu?" Style="{StaticResource AuthLink}" Click="GoForgot_Click"
+                            IsEnabled="{Binding CanEditForm}" HorizontalAlignment="Right" Margin="0,7,0,18"/>
+                    <TextBlock Style="{StaticResource InlineError}" Margin="0,0,0,13"/>
+                    <Button Content="Đăng nhập" ui:ButtonProgress.BusyText="Đang đăng nhập…" Style="{StaticResource AuthAction}"
+                            Command="{Binding LoginCommand}" CommandParameter="{Binding ElementName=TxtPassword}" IsDefault="True"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" x:Name="ForgotPanel" Style="{StaticResource FormStep}" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource AuthHeading}" Text="Quên mật khẩu"/>
+                    <TextBlock Style="{StaticResource AuthDescription}" Text="Nhập tên đăng nhập để nhận mã xác thực qua email."/>
+                    <TextBlock Style="{StaticResource AuthLabel}" Text="Tên đăng nhập"/>
+                    <TextBox x:Name="ForgotUsername" Style="{StaticResource AuthUsername}" IsEnabled="{Binding CanEditForm}"
+                             Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Style="{StaticResource InlineError}" Margin="0,12,0,0"/>
+                    <Button Content="Gửi mã OTP" ui:ButtonProgress.BusyText="Đang gửi mã…" Style="{StaticResource AuthAction}"
+                            Command="{Binding SendOtpCommand}" IsDefault="True" Margin="0,24,0,0"/>
+                    <Button Content="←  Quay lại đăng nhập" Style="{StaticResource AuthLink}" Click="GoLogin_Click"
+                            IsEnabled="{Binding CanEditForm}" HorizontalAlignment="Center" Height="38" Margin="0,15,0,0"/>
+                </StackPanel>
+
+                <!-- 3. OTP STEP (Figma 5:82) -->
+                <StackPanel Grid.Row="1" x:Name="OtpPanel" Visibility="Collapsed">
+                    <TextBlock Text="Nhập mã OTP" Style="{StaticResource AuthHeading}"/>
+                    <TextBlock Text="Mã gồm 6 chữ số, có hiệu lực trong 2 phút." Style="{StaticResource AuthDescription}"/>
+
+                    <TextBlock Text="Mã xác thực gồm 6 số" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                    <TextBox IsEnabled="{Binding CanEditForm}" Text="{Binding OtpCode, UpdateSourceTrigger=PropertyChanged}" MaxLength="6" Height="52" FontSize="22" FontWeight="Bold" TextAlignment="Center" Margin="0,0,0,10"/>
+
+                    <!-- OTP Countdown & Resend (Figma 5:107) -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                        <TextBlock Text="{Binding OtpStatusText}" Foreground="{Binding OtpStatusColor}" FontSize="12.5" VerticalAlignment="Center"/>
+                        <Button ui:ButtonProgress.BusyText="Đang gửi mã…" ContentTemplate="{StaticResource RequestButtonContent}" ui:ButtonProgress.IsBusy="{Binding Command.IsExecuting, RelativeSource={RelativeSource Self}}" Content="Gửi lại mã" Command="{Binding ResendOtpCommand}"
+                                Foreground="{Binding ResendOtpColor}" FontWeight="Bold" FontSize="12.5"
+                                Cursor="Hand" Margin="14,0,0,0" VerticalAlignment="Center">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="Transparent" Padding="4,2">
+                                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </StackPanel>
+
+                    <Button ui:ButtonProgress.BusyText="Đang xác minh…" Content="Xác minh OTP" Command="{Binding VerifyOtpCommand}" Style="{StaticResource RequestPrimaryButton}" Height="48" Margin="0,0,0,12"/>
+                    <Button Content="← Quay lại đăng nhập" Click="GoLogin_Click" IsEnabled="{Binding CanEditForm}" Style="{StaticResource AuthLink}" Height="42"/>
+                </StackPanel>
+
+                <!-- 4. RESET PASSWORD STEP (Figma 5:114) -->
+                <StackPanel Grid.Row="1" x:Name="ResetPanel" Visibility="Collapsed">
+                    <TextBlock Text="Đặt lại mật khẩu" Style="{StaticResource AuthHeading}"/>
+                    <TextBlock Text="Thiết lập mật khẩu mới cho tài khoản của bạn (tối thiểu 6 ký tự)." Style="{StaticResource AuthDescription}"/>
+
+                    <TextBlock Text="Mật khẩu mới" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                    <ui:PasswordField x:Name="TxtNewPassword" IsEnabled="{Binding CanEditForm}"
+                                            AutomationProperties.Name="Mật khẩu mới" Height="46" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Xác nhận mật khẩu mới" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,6"/>
+                    <ui:PasswordField x:Name="TxtConfirmPassword" IsEnabled="{Binding CanEditForm}"
+                                            AutomationProperties.Name="Xác nhận mật khẩu mới" Height="46" Margin="0,0,0,20"/>
+
+                    <Button x:Name="ResetPasswordButton" ui:ButtonProgress.BusyText="Đang lưu…" Content="Hoàn tất đặt lại mật khẩu" Command="{Binding ResetPasswordCommand}" Style="{StaticResource RequestPrimaryButton}" Height="48" Margin="0,0,0,12"/>
+                    <Button Content="← Quay lại đăng nhập" Click="GoLogin_Click" IsEnabled="{Binding CanEditForm}" Style="{StaticResource AuthLink}" Height="42"/>
+                </StackPanel>
+
+                <!-- 5. SUCCESS STEP (Khớp Figma 52:3 Frame / Đổi mật khẩu thành công) -->
+                <StackPanel Grid.Row="1" x:Name="SuccessPanel" Visibility="Collapsed" HorizontalAlignment="Center">
+                    <Border Background="#DCFCE7" CornerRadius="38" Width="76" Height="76" HorizontalAlignment="Center" Margin="0,0,0,22">
+                        <TextBlock Text="✓" FontSize="38" FontWeight="Bold" Foreground="#16A34A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <TextBlock Text="Đổi mật khẩu thành công!" FontSize="25" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Primary}" HorizontalAlignment="Center" TextAlignment="Center"/>
+                    <TextBlock Text="Mật khẩu của bạn đã được cập nhật thành công. Vui lòng đăng nhập lại với mật khẩu mới."
+                               Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13.5" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,26" MaxWidth="360"/>
+
+                    <Button Content="Đăng nhập ngay" Click="GoLogin_Click" IsEnabled="{Binding CanEditForm}" Style="{StaticResource PrimaryButton}" Height="48" Width="360"/>
+                </StackPanel>
+            </Grid>
+        </Viewbox>
     </Grid>
 </Window>
