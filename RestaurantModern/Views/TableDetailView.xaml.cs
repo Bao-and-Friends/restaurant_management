@@ -12,6 +12,12 @@ public partial class TableDetailView : UserControl
         InitializeComponent();
     }
 
+    private void OrderHistory_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is TableDetailViewModel { CurrentBill: { } bill } && Window.GetWindow(this) is MainWindow main)
+            main.ShowOrderHistory(bill.HoaDonID, main);
+    }
+
     private void OpenOrderModal_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not TableDetailViewModel vm || vm.IsLoading)

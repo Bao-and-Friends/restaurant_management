@@ -13,6 +13,9 @@ public class SignalRService
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
 
     public event Action<TableStatusNotification>? TableStatusChanged;
+    public event Action<OrderNotice>? NewOrder;
+    public event Action<int>? OrderRead;
+    public event Action? PromotionsChanged;
     public event Action<BillOrderUpdatedNotification>? BillOrderUpdated;
     public event Action? DishCatalogChanged;
     public event Action<NewAccountNotification>? NewAccountCreated;
@@ -59,6 +62,9 @@ public class SignalRService
         _connection = connection;
 
         connection.On<TableStatusNotification>("TableStatusChanged", n => TableStatusChanged?.Invoke(n));
+        connection.On<OrderNotice>("NewOrder", n => NewOrder?.Invoke(n));
+        connection.On<int>("OrderRead", id => OrderRead?.Invoke(id));
+        connection.On<bool>("PromotionsChanged", _ => PromotionsChanged?.Invoke());
         connection.On<BillOrderUpdatedNotification>("BillOrderUpdated", n => BillOrderUpdated?.Invoke(n));
         connection.On("DishCatalogChanged", () => DishCatalogChanged?.Invoke());
         connection.On<NewAccountNotification>("NewAccCreated", n => NewAccountCreated?.Invoke(n));

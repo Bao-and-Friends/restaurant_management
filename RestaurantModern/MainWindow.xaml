@@ -49,6 +49,23 @@
         <DataTemplate DataType="{x:Type vm:ProfileViewModel}">
             <views:ProfileView />
         </DataTemplate>
+        <Style x:Key="NoticeAction" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Opacity" Value="0.8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -126,6 +143,87 @@
 
                 <!-- Page Header (Khớp Figma 6:35) -->
                 <DockPanel Grid.Row="0" Margin="0,0,0,24">
+                    <Grid DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center"
+                          Visibility="{Binding IsCashier, Converter={StaticResource BoolToVis}}">
+                        <ToggleButton x:Name="Bell" Width="44" Height="44" ToolTip="Thông báo gọi món" Cursor="Hand"
+                                      AutomationProperties.Name="Thông báo gọi món">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Ring" Background="White" BorderBrush="{StaticResource Brush.Border}"
+                                            BorderThickness="1" CornerRadius="12">
+                                        <Path Data="M2,17 Q5,14 5,9 A7,7 0 0 1 19,9 Q19,14 22,17 Z M9,20 Q12,24 15,20"
+                                              Stroke="{StaticResource Brush.Text.Dark}" StrokeThickness="1.8"
+                                              StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Ring" Property="Background" Value="#DBEAFE"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <Border IsHitTestVisible="False" Background="#1264DB" CornerRadius="10" MinWidth="20" Height="20"
+                                VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,-6,-6,0" Padding="5,0"
+                                Visibility="{Binding Inbox.HasUnread, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding Inbox.UnreadCount}" FontSize="11" FontWeight="Bold" Foreground="White"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <Popup x:Name="InboxPopup" PlacementTarget="{Binding ElementName=Bell}" StaysOpen="False"
+                               IsOpen="{Binding IsChecked, ElementName=Bell, Mode=TwoWay}" Opened="Inbox_Opened"
+                               Placement="Bottom" HorizontalOffset="-326" VerticalOffset="8" AllowsTransparency="True">
+                            <Border Width="370" Background="White" BorderBrush="{StaticResource Brush.Border}"
+                                    BorderThickness="1" Padding="12" CornerRadius="14">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Margin="6,4,6,10">
+                                        <TextBlock Text="Thông báo gọi món" FontWeight="Bold" FontSize="18"
+                                                   Foreground="{StaticResource Brush.Text.Dark}"/>
+                                        <TextBlock Text="{Binding Inbox.Status}" Foreground="{StaticResource Brush.Text.Secondary}" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <Trigger Property="Text" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <ListBox ItemsSource="{Binding Inbox.Items}" MaxHeight="425" BorderThickness="0"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource NoticeAction}" Click="OrderDetails_Click">
+                                                    <Border x:Name="Entry" CornerRadius="10" Padding="10" Margin="0,2">
+                                                        <DockPanel>
+                                                            <Ellipse x:Name="UnreadDot" DockPanel.Dock="Right" Width="9" Height="9" Fill="#1976E8" Visibility="Hidden"/>
+                                                            <Border Width="38" Height="38" Background="#DBEAFE" CornerRadius="19" Margin="0,0,10,0">
+                                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7ED;" Foreground="#1264DB" FontSize="17"
+                                                                           VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                                            </Border>
+                                                            <StackPanel>
+                                                                <TextBlock x:Name="NoticeTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                                                                           Foreground="{StaticResource Brush.Text.Dark}" FontSize="14"/>
+                                                                <TextBlock Text="{Binding Caption}" FontSize="12" Foreground="{StaticResource Brush.Text.Secondary}" Margin="0,3,0,0"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Border>
+                                                </Button>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding Unread}" Value="True">
+                                                        <Setter TargetName="Entry" Property="Background" Value="#EFF6FF"/>
+                                                        <Setter TargetName="UnreadDot" Property="Visibility" Value="Visible"/>
+                                                        <Setter TargetName="NoticeTitle" Property="FontWeight" Value="Bold"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
                     <StackPanel DockPanel.Dock="Left">
                         <TextBlock Text="QUẢN LÝ NHÀ HÀNG" Foreground="{StaticResource Brush.Accent.Primary}" FontWeight="Bold" FontSize="11" Margin="0,0,0,4"/>
                         <TextBlock Text="{Binding ActivePageTitle}" Foreground="{StaticResource Brush.Text.Dark}" FontWeight="Bold" FontSize="28"/>
@@ -159,6 +257,82 @@
                 <ContentControl Grid.Row="1" Content="{Binding CurrentViewModel}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
             </Grid>
         </Border>
+
+        <ItemsControl AlternationCount="4" ItemsSource="{Binding Inbox.Toasts}" Grid.Column="1" Panel.ZIndex="11" Width="362"
+                      HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,96,20,0">
+            <ItemsControl.ItemContainerStyle>
+                <Style TargetType="ContentPresenter">
+                    <Style.Triggers>
+                        <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                            <Setter Property="Panel.ZIndex" Value="3"/>
+                        </Trigger>
+                        <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                            <Setter Property="Panel.ZIndex" Value="2"/>
+                        </Trigger>
+                        <Trigger Property="ItemsControl.AlternationIndex" Value="2">
+                            <Setter Property="Panel.ZIndex" Value="1"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </ItemsControl.ItemContainerStyle>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border x:Name="Card" Background="#34373E" CornerRadius="12" Margin="8,-10,8,0"
+                            Padding="0,10,0,0" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding Message}">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.24"/>
+                        </Border.Effect>
+                        <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                        <Border.Triggers>
+                            <EventTrigger RoutedEvent="Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.18"/>
+                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                         From="-10" To="0" Duration="0:0:0.18"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </Border.Triggers>
+                        <StackPanel>
+                            <DockPanel Margin="14,9,10,8">
+                                <Button DockPanel.Dock="Right" Click="DismissOrder_Click" Style="{StaticResource NoticeAction}"
+                                        ToolTip="Đóng thông báo" AutomationProperties.Name="Đóng thông báo" Padding="8" VerticalAlignment="Top">
+                                    <Path Data="M0,0 L11,11 M11,0 L0,11" Stroke="White" StrokeThickness="1.7"/>
+                                </Button>
+                                <Button Click="OrderDetails_Click" Style="{StaticResource NoticeAction}" ToolTip="Xem chi tiết">
+                                    <DockPanel>
+                                        <Border Width="34" Height="34" CornerRadius="17" Background="#254B70" VerticalAlignment="Top" Margin="0,0,10,0">
+                                            <Path Data="M1,17 H23 M3,14 A9,9 0 0 1 21,14 Z M12,5 V2 M10,2 H14"
+                                                  Stroke="#88CBFF" StrokeThickness="1.8" StrokeLineJoin="Round" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock x:Name="Arrow" DockPanel.Dock="Right" Text="→" FontSize="18" Foreground="#89CEFF" VerticalAlignment="Center"/>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="16" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                            <StackPanel x:Name="Body" Visibility="Collapsed">
+                                                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Foreground="#F2F3F6" FontSize="13" Margin="0,4,0,6"/>
+                                                <TextBlock Text="Xem chi tiết →" FontWeight="SemiBold" FontSize="13" Foreground="#89CEFF"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </DockPanel>
+                            <Border Background="#55585F" CornerRadius="3" Height="4" Margin="12,0,12,8">
+                                <Border Background="#56ADFF" CornerRadius="3" Loaded="OrderCountdown_Loaded"/>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Top}" Value="True">
+                            <Setter TargetName="Body" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Card" Property="Margin" Value="0"/>
+                            <Setter TargetName="Card" Property="Padding" Value="0,4,0,0"/>
+                            <Setter TargetName="Arrow" Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
         <Border x:Name="StockToast" Grid.Column="1" Panel.ZIndex="10" Visibility="Collapsed"
                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,18,20,0"

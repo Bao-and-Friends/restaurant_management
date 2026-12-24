@@ -225,6 +225,7 @@ namespace RestaurantAPI.Services.Implement
             }
 
             BillDATA? bill;
+            OrderNotice? notice = null;
             bool stockChanged = false;
             await uow.BeginTransactionAsync();
             try
@@ -250,6 +251,7 @@ namespace RestaurantAPI.Services.Implement
                 }
 
                 await recipes.LockOrderStockAsync(distinctMonIds);
+                var lines = new List<OrderLineChange>();
                 var portions = new List<OrderedPortions>();
                 foreach (var item in items)
                 {
@@ -258,6 +260,9 @@ namespace RestaurantAPI.Services.Implement
 
                     // Gộp tăng số lượng nếu trùng cả MonID và GhiChu; khác GhiChu thì tách dòng mới
                     var existing = await billDetailRepo.FindMatchingOrderItemAsync(bill.HoaDonID, item.MonID, normalizedNote);
+                    int before = existing?.SoLuong ?? 0;
+                    lines.Add(new(item.MonID, dish.TenMon, before, checked(before + item.SoLuong),
+                        existing?.DonGia ?? dish.DonGia, normalizedNote));
                     if (existing is not null)
                     {
                         await billDetailRepo.UpdateOrderItemAsync(
@@ -281,6 +286,9 @@ namespace RestaurantAPI.Services.Implement
                 stockChanged = await recipes.ConsumeAsync(hoaDonId, portions);
 
                 await billRepo.RecalculateBillTotalsAsync(bill.HoaDonID);
+                notice = await adjustmentLogRepo.RecordOrderAsync(hoaDonId, nhanVienId,
+                    bill.TongTienHang == 0 ? "Gọi món lần đầu" : "Gọi thêm món",
+                    new(bill.TenBan ?? "Mang về", bill.TongTienHang, lines));
                 await uow.CommitAsync();
             }
             catch (InsufficientStockException)
@@ -295,6 +303,7 @@ namespace RestaurantAPI.Services.Implement
             {
                 await uow.RollbackAsync();
             }
+            if (notice != null) await billNotifier.NotifyNewOrderAsync(notice);
             if (stockChanged) await dishNotifier.NotifyDishCatalogChangedAsync();
 
             return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "AddItems");
@@ -317,6 +326,7 @@ namespace RestaurantAPI.Services.Implement
             BillDATA? bill;
             string? normalizedReason = string.IsNullOrWhiteSpace(request.LyDo) ? null : request.LyDo.Trim();
 
+            OrderNotice? notice = null;
             bool stockChanged = false;
             await uow.BeginTransactionAsync();
             try
@@ -348,31 +358,14 @@ namespace RestaurantAPI.Services.Implement
                     ? existing.GhiChu
                     : (string.IsNullOrWhiteSpace(request.GhiChu) ? null : request.GhiChu.Trim());
                 if (request.SoLuong == 0)
-                {
                     await billDetailRepo.DeleteOrderItemAsync(chiTietId);
-                    await adjustmentLogRepo.InsertAdjustmentLogAsync(
-                        bill.HoaDonID,
-                        nhanVienId,
-                        "Xóa món",
-                        $"{existing.TenMon} x{existing.SoLuong}",
-                        "Đã xóa",
-                        normalizedReason);
-                }
                 else
-                {
                     await billDetailRepo.UpdateOrderItemAsync(chiTietId, request.SoLuong, normalizedNote, refreshTime: false);
 
-                    // Chỉ ghi lịch sử điều chỉnh khi giảm số lượng hoặc xóa món để phục vụ hậu kiểm
-                    if (request.SoLuong < existing.SoLuong)
-                    {
-                        await adjustmentLogRepo.InsertAdjustmentLogAsync(
-                            bill.HoaDonID,
-                            nhanVienId,
-                            "Giảm số lượng món",
-                            $"{existing.TenMon} x{existing.SoLuong}",
-                            $"{existing.TenMon} x{request.SoLuong}",
-                            normalizedReason);
-                    }
+                if (request.SoLuong != existing.SoLuong)
+                {
+                    var activity = await RecordQuantityAsync(bill, nhanVienId, existing, request.SoLuong, normalizedNote, normalizedReason);
+                    if (request.SoLuong > existing.SoLuong) notice = activity;
                 }
 
                 await billRepo.RecalculateBillTotalsAsync(bill.HoaDonID);
@@ -390,6 +383,7 @@ namespace RestaurantAPI.Services.Implement
             {
                 await uow.RollbackAsync();
             }
+            if (notice != null) await billNotifier.NotifyNewOrderAsync(notice);
             if (stockChanged) await dishNotifier.NotifyDishCatalogChangedAsync();
 
             return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "UpdateItem");
@@ -425,13 +419,7 @@ namespace RestaurantAPI.Services.Implement
 
                 stockChanged = await recipes.ReturnAsync(hoaDonId, chiTietId, 0);
                 await billDetailRepo.DeleteOrderItemAsync(chiTietId);
-                await adjustmentLogRepo.InsertAdjustmentLogAsync(
-                    bill.HoaDonID,
-                    nhanVienId,
-                    "Xóa món",
-                    $"{existing.TenMon} x{existing.SoLuong}",
-                    "Đã xóa",
-                    normalizedReason);
+                await RecordQuantityAsync(bill, nhanVienId, existing, 0, existing.GhiChu, normalizedReason);
 
                 await billRepo.RecalculateBillTotalsAsync(bill.HoaDonID);
                 await uow.CommitAsync();
@@ -455,7 +443,27 @@ namespace RestaurantAPI.Services.Implement
             return Error.Conflict("Dish.Unavailable", $"Món '{dish.TenMon}' ({dish.MaMon}) hiện ở trạng thái '{status}', không thể gọi thêm.");
         }
 
-        public async Task<ErrorOr<Success>> CreatePromotionAsync(CreatePromotionRequest request)
+        public Task<ErrorOr<Success>> CreatePromotionAsync(CreatePromotionRequest request)
+            => SavePromotionAsync(null, request);
+
+        public Task<ErrorOr<Success>> UpdatePromotionAsync(int id, CreatePromotionRequest request)
+            => SavePromotionAsync(id, request);
+
+        public async Task<bool> DeletePromotionAsync(int id)
+        {
+            if (!await billRepo.TryDeletePromotionAsync(id)) return false;
+            await billNotifier.NotifyPromotionsChangedAsync();
+            return true;
+        }
+
+        public async Task<bool> SetPromotionPausedAsync(int id, bool paused)
+        {
+            if (!await billRepo.SetPromotionPausedAsync(id, paused)) return false;
+            await billNotifier.NotifyPromotionsChangedAsync();
+            return true;
+        }
+
+        private async Task<ErrorOr<Success>> SavePromotionAsync(int? promotionId, CreatePromotionRequest request)
         {
             if (request.Validate() is { } error)
                 return Error.Validation("Promo.Invalid", error);
@@ -470,9 +478,15 @@ namespace RestaurantAPI.Services.Implement
                         return Error.Conflict("Promo.DishUnavailable", "Món tặng không còn phục vụ. Vui lòng chọn món khác.");
                 }
                 var normalized = request with { MaKM = request.MaKM.ToUpperInvariant(), TenKM = request.TenKM.Trim() };
-                if (!await billRepo.TryCreatePromotionAsync(normalized))
+                if (promotionId.HasValue)
+                {
+                    if (!await billRepo.TryUpdatePromotionAsync(promotionId.Value, normalized))
+                        return Error.Conflict("Promo.Locked", "Mã đã được sử dụng, đã bị xóa hoặc trùng mã khác.");
+                }
+                else if (!await billRepo.TryCreatePromotionAsync(normalized))
                     return Error.Conflict("Promo.Duplicate", "Mã khuyến mãi đã tồn tại.");
                 await uow.CommitAsync();
+                await billNotifier.NotifyPromotionsChangedAsync();
                 return Result.Success;
             }
             finally
@@ -691,6 +705,25 @@ namespace RestaurantAPI.Services.Implement
             ));
 
             return (updatedBill, updatedItems);
+        }
+
+        private Task<OrderNotice> RecordQuantityAsync(BillDATA bill, int staffId, BillDetailDATA item, int quantity,
+            string? note, string? reason)
+        {
+            string action = quantity == 0 ? "Xóa món" : quantity < item.SoLuong ? "Giảm số lượng món" : "Tăng số lượng món";
+            var line = new OrderLineChange(item.MonID, item.TenMon, item.SoLuong, quantity, item.DonGia, note);
+            return adjustmentLogRepo.RecordOrderAsync(bill.HoaDonID, staffId, action,
+                new(bill.TenBan ?? "Mang về", bill.TongTienHang, [line]), reason);
+        }
+
+        public Task<IEnumerable<OrderHistoryDto>> GetHistoryAsync(int hoaDonId) => adjustmentLogRepo.GetHistoryAsync(hoaDonId);
+        public Task<IEnumerable<OrderNotice>> GetNotificationsAsync(int staffId) => adjustmentLogRepo.GetNotificationsAsync(staffId);
+
+        public async Task<bool> MarkReadAsync(int staffId, int id, string userId)
+        {
+            if (!await adjustmentLogRepo.MarkReadAsync(staffId, id)) return false;
+            await billNotifier.NotifyOrderReadAsync(userId, id);
+            return true;
         }
     }
 }

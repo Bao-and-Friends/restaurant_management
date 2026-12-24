@@ -6,5 +6,8 @@ namespace RestaurantAPI.Services.Interface.IHubs
     {
         Task NotifyTableStatusChangedAsync(TableStatusNotification notification);
         Task NotifyBillOrderUpdatedAsync(BillOrderUpdatedNotification notification);
+        Task NotifyNewOrderAsync(OrderNotice notice);
+        Task NotifyOrderReadAsync(string userId, int id);
+        Task NotifyPromotionsChangedAsync();
     }
 }

@@ -18,5 +18,11 @@ namespace RestaurantAPI.Services.Interface
         Task<ErrorOr<Success>> CreatePromotionAsync(CreatePromotionRequest request);
         Task<IEnumerable<PromotionDto>> GetPromotionsAsync();
         Task<ErrorOr<CheckoutResponse>> CheckoutAsync(int hoaDonId, int nhanVienId, CheckoutRequest request);
+        Task<IEnumerable<OrderHistoryDto>> GetHistoryAsync(int hoaDonId);
+        Task<IEnumerable<OrderNotice>> GetNotificationsAsync(int staffId);
+        Task<bool> MarkReadAsync(int staffId, int id, string userId);
+        Task<ErrorOr<Success>> UpdatePromotionAsync(int id, CreatePromotionRequest request);
+        Task<bool> DeletePromotionAsync(int id);
+        Task<bool> SetPromotionPausedAsync(int id, bool paused);
     }
 }

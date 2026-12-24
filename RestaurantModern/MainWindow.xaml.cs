@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using RestaurantModern.Dialogs;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using RestaurantModern.Services;
@@ -23,7 +25,7 @@ public partial class MainWindow : Window
         StockToast.DataContext = null;
         DataContext = _vm;
         _vm.StockAlerts.Changed += OnStockAlert;
-        Loaded += async (_, _) => await _vm.StockAlerts.RefreshAsync();
+        Loaded += async (_, _) => await Task.WhenAll(_vm.StockAlerts.RefreshAsync(), _vm.Inbox.RefreshAsync());
         Activated += (_, _) => ShowPendingAlert();
         Closed += (_, _) =>
         {
@@ -32,6 +34,37 @@ public partial class MainWindow : Window
             _vm.Dispose();
             if (_api.IsLoggedIn) _api.Logout();
         };
+    }
+
+    private async void Inbox_Opened(object sender, EventArgs e) => await _vm.Inbox.RefreshAsync();
+
+    private void OrderCountdown_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Border { DataContext: OrderNoticeItem item } bar) return;
+        bar.Loaded -= OrderCountdown_Loaded;
+        var scale = new ScaleTransform();
+        bar.RenderTransform = scale;
+        var timer = new DoubleAnimation(1, 0, TimeSpan.FromSeconds(5));
+        timer.Completed += (_, _) => _vm.Inbox.Dismiss(item);
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, timer);
+    }
+
+    private void DismissOrder_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: OrderNoticeItem item }) _vm.Inbox.Dismiss(item);
+    }
+
+    private void OrderDetails_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: OrderNoticeItem item }) return;
+        Bell.IsChecked = false;
+        ShowOrderHistory(item.Notice.HoaDonID, this, item.Notice.LichSuID);
+    }
+
+    internal void ShowOrderHistory(int billId, Window owner, int? focusId = null)
+    {
+        if (billId < 1) return;
+        new OrderHistoryModal(_api, _vm.Inbox, billId, focusId) { Owner = owner }.ShowDialog();
     }
 
     private void OnStockAlert(StockAlert? alert)

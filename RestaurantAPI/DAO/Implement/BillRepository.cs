@@ -182,11 +182,13 @@ namespace RestaurantAPI.DAO.Implement
         public Task<IEnumerable<PromotionDto>> GetPromotionsAsync(string? code = null)
         {
             // Khi thanh toán, giữ khóa đến hết transaction để hai máy không dùng chung lượt cuối.
-            var source = code == null ? "dbo.KHUYENMAI" : "dbo.KHUYENMAI WITH (UPDLOCK, HOLDLOCK)";
+            var source = code == null ? "dbo.KHUYENMAI km" : "dbo.KHUYENMAI km WITH (UPDLOCK, HOLDLOCK)";
+            var usage = code == null ? $"CASE WHEN {Unreferenced} THEN 0 ELSE 1 END" : "0";
             var sql = $@"
                 DECLARE @now datetime2 = DATEADD(hour, 7, SYSUTCDATETIME());
                 SELECT KhuyenMaiID, MaKM, TenKM, LoaiKM, GiaTri, ISNULL(DieuKienToiThieu,0) AS DieuKienToiThieu,
-                       NgayKetThuc, MonTangID, SoLuongTang, gift.TenMonTang,
+                       NgayBatDau, NgayKetThuc, SoLuongToiDa, DaSuDung, CAST({usage} AS bit) AS HasBills,
+                       MonTangID, SoLuongTang, gift.TenMonTang,
                        (SELECT FLOOR(MIN(n.SoLuongTon / r.SoLuongCan))
                         FROM dbo.DINHLUONG_MONAN r JOIN dbo.NGUYENLIEU n ON n.NguyenLieuID = r.NguyenLieuID
                         WHERE r.MonID = MonTangID) AS SoPhanTangConLai, CASE
@@ -217,11 +219,51 @@ namespace RestaurantAPI.DAO.Implement
                 SELECT @MaKM, @TenKM, @LoaiKM, @GiaTri, @DieuKienToiThieu,
                     @NgayBatDau, @NgayKetThuc, @SoLuongToiDa, @MonTangID, @SoLuongTang
                 WHERE NOT EXISTS (SELECT 1 FROM dbo.KHUYENMAI WITH (UPDLOCK, HOLDLOCK) WHERE MaKM = @MaKM);";
+            return await session.Connect.ExecuteAsync(sql, PromotionArgs(request), session.Transaction) == 1;
+        }
+
+        private const string Unreferenced = @"NOT EXISTS (SELECT 1 FROM dbo.HOADON h
+            WHERE h.KhuyenMaiID = km.KhuyenMaiID OR h.KhuyenMaiTangID = km.KhuyenMaiID)";
+
+        private static DynamicParameters PromotionArgs(CreatePromotionRequest request)
+        {
             var args = new DynamicParameters(request);
             args.Add("MaKM", request.MaKM, System.Data.DbType.AnsiString, size: 10);
             args.Add("NgayBatDau", request.NgayBatDau.Date, System.Data.DbType.Date);
             args.Add("NgayKetThuc", request.NgayKetThuc.Date, System.Data.DbType.Date);
-            return await session.Connect.ExecuteAsync(sql, args, session.Transaction) == 1;
+            return args;
+        }
+
+        public async Task<bool> TryUpdatePromotionAsync(int id, CreatePromotionRequest request)
+        {
+            var args = PromotionArgs(request);
+            args.Add("id", id);
+            return await session.Connect.ExecuteAsync($@"
+                UPDATE km SET MaKM=@MaKM, TenKM=@TenKM, LoaiKM=@LoaiKM, GiaTri=@GiaTri,
+                    DieuKienToiThieu=@DieuKienToiThieu, NgayBatDau=@NgayBatDau, NgayKetThuc=@NgayKetThuc,
+                    SoLuongToiDa=@SoLuongToiDa, MonTangID=@MonTangID, SoLuongTang=@SoLuongTang
+                FROM dbo.KHUYENMAI km WITH (UPDLOCK, HOLDLOCK)
+                WHERE km.KhuyenMaiID=@id AND km.DaSuDung=0 AND {Unreferenced}
+                    AND (km.MaKM <> 'TRUANHAU' OR @MaKM = km.MaKM)
+                    AND NOT EXISTS (SELECT 1 FROM dbo.KHUYENMAI WITH (UPDLOCK, HOLDLOCK)
+                                    WHERE MaKM=@MaKM AND KhuyenMaiID<>@id)",
+                args, session.Transaction) == 1;
+        }
+
+        public async Task<bool> TryDeletePromotionAsync(int id) =>
+            await session.Connect.ExecuteAsync($@"
+                DELETE km FROM dbo.KHUYENMAI km WITH (UPDLOCK, HOLDLOCK)
+                WHERE km.KhuyenMaiID=@id AND km.DaSuDung=0 AND {Unreferenced}",
+                new { id }, session.Transaction) == 1;
+
+        public async Task<bool> SetPromotionPausedAsync(int id, bool paused)
+        {
+            return await session.Connect.ExecuteAsync(@"
+                UPDATE dbo.KHUYENMAI SET TrangThai = CASE WHEN @paused=1 THEN N'Tạm ngưng' ELSE N'Đang áp dụng' END
+                WHERE KhuyenMaiID=@id AND ((@paused=1 AND TrangThai=N'Đang áp dụng')
+                    OR (@paused=0 AND TrangThai=N'Tạm ngưng' AND NgayKetThuc>=CONVERT(date, DATEADD(hour,7,SYSUTCDATETIME()))
+                        AND (SoLuongToiDa IS NULL OR DaSuDung<SoLuongToiDa)))",
+                new { id, paused }, session.Transaction) == 1;
         }
 
         public async Task<bool> TryRedeemPromotionAsync(int id) =>

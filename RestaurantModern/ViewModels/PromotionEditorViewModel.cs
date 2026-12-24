@@ -44,15 +44,38 @@ public sealed class PromotionEditorViewModel : ViewModelBase
     public AsyncRelayCommand SaveCommand { get; }
     public event Action? Created;
 
-    public PromotionEditorViewModel(IApiService api, IReadOnlyList<PromotionDto> catalog)
+    private readonly PromotionDto? _original;
+    public string Title => _original == null ? "Tạo mã khuyến mãi" : "Sửa mã khuyến mãi";
+    public string SaveLabel => _original == null ? "+  Tạo mã" : "Lưu thay đổi";
+    public bool LockCode => _original?.MaKM == "TRUANHAU";
+    public bool IsPercent => _kind == "Phần trăm";
+    public bool IsCash => _kind == "Tiền mặt";
+
+    public PromotionEditorViewModel(IApiService api, IReadOnlyList<PromotionDto> catalog, PromotionDto? original = null)
     {
         _api = api;
-        _catalog = catalog;
+        _original = original;
+        _catalog = catalog.Where(p => p.KhuyenMaiID != original?.KhuyenMaiID).ToList();
+        if (original != null)
+        {
+            _kind = original.LoaiKM;
+            Code = original.MaKM;
+            Name = original.TenKM;
+            Value = original.GiaTri.ToString("0.##", CultureInfo.InvariantCulture);
+            Minimum = original.DieuKienToiThieu.ToString("0", CultureInfo.InvariantCulture);
+            Limit = original.SoLuongToiDa?.ToString() ?? "";
+            Start = original.NgayBatDau;
+            End = original.NgayKetThuc;
+            ExtraGift = HasDiscount && original.HasGift();
+            Quantity = (original.SoLuongTang ?? 1).ToString();
+        }
         SelectKindCommand = new RelayCommand(p =>
         {
             if (p is not string kind || kind == _kind) return;
             _kind = kind;
             Value = kind == "Tiền mặt" ? "50000" : "10";
+            OnPropertyChanged(nameof(IsCash));
+            OnPropertyChanged(nameof(IsPercent));
             OnPropertyChanged(nameof(GiftOnly));
             OnPropertyChanged(nameof(HasDiscount));
             OnPropertyChanged(nameof(ValueLabel));
@@ -77,6 +100,7 @@ public sealed class PromotionEditorViewModel : ViewModelBase
             Dishes = result.Dishes.Where(d => DishDATA.IsAvailableForOrdering(d.TrangThai))
                 .OrderBy(d => d.TenMon).ToList();
             OnPropertyChanged(nameof(Dishes));
+            if (_original?.MonTangID is int giftId) Dish = Dishes.FirstOrDefault(d => d.MonID == giftId);
             DishNote = !result.IsSuccess ? "Không tải được thực đơn. Hãy mở lại cửa sổ."
                 : Dishes.Count == 0 ? "Không có món đang bán." : "";
         }
@@ -108,8 +132,9 @@ public sealed class PromotionEditorViewModel : ViewModelBase
         if (request.Validate() is { } error) { Error = error; return; }
         try
         {
-            var result = await _api.CreatePromotionAsync(request);
-            if (!result.IsSuccess) { Error = result.Message ?? "Không thể tạo mã."; return; }
+            var result = _original == null ? await _api.CreatePromotionAsync(request)
+                : await _api.UpdatePromotionAsync(_original.KhuyenMaiID, request);
+            if (!result.IsSuccess) { Error = result.Message ?? "Không thể lưu mã."; return; }
             Code = request.MaKM;
             Created?.Invoke();
         }

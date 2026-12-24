@@ -34,6 +34,24 @@ public class ApiService : IApiService
         remove => _signalR.TableStatusChanged -= value;
     }
 
+    public event Action<OrderNotice>? NewOrder
+    {
+        add => _signalR.NewOrder += value;
+        remove => _signalR.NewOrder -= value;
+    }
+
+    public event Action<int>? OrderRead
+    {
+        add => _signalR.OrderRead += value;
+        remove => _signalR.OrderRead -= value;
+    }
+
+    public event Action? PromotionsChanged
+    {
+        add => _signalR.PromotionsChanged += value;
+        remove => _signalR.PromotionsChanged -= value;
+    }
+
     public event Action<BillOrderUpdatedNotification>? BillOrderUpdated
     {
         add => _signalR.BillOrderUpdated += value;
@@ -695,6 +713,29 @@ public class ApiService : IApiService
         var query = string.IsNullOrWhiteSpace(lyDo) ? "" : $"?lyDo={Uri.EscapeDataString(lyDo.Trim())}";
         return SendBillRequestAsync(() => _http.DeleteAsync($"api/bill/items/{chiTietId}{query}"), isWrite: true);
     }
+
+    public Task<IReadOnlyList<OrderHistoryDto>> GetOrderHistoryAsync(int billId)
+        => GetListAsync<OrderHistoryDto>($"api/bill/{billId}/history");
+
+    public Task<IReadOnlyList<OrderNotice>> GetNotificationsAsync()
+        => GetListAsync<OrderNotice>("api/bill/notifications");
+
+    public Task<ApiResponse> MarkOrderReadAsync(int id)
+        => SendTypedActionAsync(() => _http.PutAsync($"api/bill/notifications/{id}/read", null),
+            message => new ApiResponse(false, message), "Chỉ thu ngân được cập nhật thông báo.");
+
+    public Task<ApiResponse> UpdatePromotionAsync(int id, CreatePromotionRequest request)
+        => SavePromotionAsync(() => _http.PutAsJsonAsync($"api/payment/promotions/{id}", request));
+
+    public Task<ApiResponse> DeletePromotionAsync(int id)
+        => SavePromotionAsync(() => _http.DeleteAsync($"api/payment/promotions/{id}"));
+
+    public Task<ApiResponse> SetPromotionPausedAsync(int id, bool paused)
+        => SavePromotionAsync(() => _http.PutAsJsonAsync($"api/payment/promotions/{id}/status", paused));
+
+    private Task<ApiResponse> SavePromotionAsync(Func<Task<HttpResponseMessage>> call)
+        => SendTypedActionAsync(call, message => new ApiResponse(false, message),
+            "Chỉ quản lý được cập nhật khuyến mãi.", checkWriteOutcome: true);
 
     public Task<ApiResponse> CreatePromotionAsync(CreatePromotionRequest request)
         => SendTypedActionAsync(

@@ -34,5 +34,8 @@ namespace RestaurantAPI.DAO.Interface
             decimal tienThua,
             string? maGiaoDich,
             string? ghiChu);
+        Task<bool> TryUpdatePromotionAsync(int id, CreatePromotionRequest request);
+        Task<bool> TryDeletePromotionAsync(int id);
+        Task<bool> SetPromotionPausedAsync(int id, bool paused);
     }
 }

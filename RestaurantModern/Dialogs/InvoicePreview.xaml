@@ -4,6 +4,6 @@
  <Grid Margin="20"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
  <StackPanel Margin="0,0,0,12"><TextBlock Text="Xem trước phiếu hóa đơn" FontWeight="Bold" FontSize="22"/><TextBlock Text="Phiếu demo • chưa phải chứng từ thanh toán thực tế" TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}"/></StackPanel>
  <Border Grid.Row="1" Background="White" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="8"><FlowDocumentScrollViewer x:Name="ReceiptViewer" IsToolBarVisible="False" VerticalScrollBarVisibility="Auto"/></Border>
- <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,14,0,0"><Button Content="Đóng" Click="Close_Click" Style="{StaticResource SecondaryButton}" Width="100" Height="42" Margin="0,0,10,0"/><Button Content="In phiếu demo" Click="Print_Click" Style="{StaticResource PrimaryButton}" Width="140" Height="42"/></WrapPanel>
+ <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,14,0,0"><Button x:Name="HistoryButton" Content="Lịch sử gọi món" Click="OrderHistory_Click" Style="{StaticResource SecondaryButton}" Width="145" Height="42" Margin="0,0,10,0"/><Button Content="Đóng" Click="Close_Click" Style="{StaticResource SecondaryButton}" Width="100" Height="42" Margin="0,0,10,0"/><Button Content="In phiếu demo" Click="Print_Click" Style="{StaticResource PrimaryButton}" Width="140" Height="42"/></WrapPanel>
  </Grid>
 </Window>

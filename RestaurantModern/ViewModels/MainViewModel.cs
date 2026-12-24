@@ -11,6 +11,7 @@ public class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly IApiService _api;
     private readonly Action _onLogout;
+    public OrderInboxViewModel Inbox { get; }
     public StockAlertMonitor StockAlerts { get; }
     private bool _disposed;
 
@@ -77,6 +78,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api = api;
         _onLogout = onLogout;
         StockAlerts = new(api);
+        Inbox = new(api);
 
         LogoutCommand = new RelayCommand(() =>
         {
@@ -92,6 +94,9 @@ public class MainViewModel : ViewModelBase, IDisposable
 
         _api.TableStatusChanged += OnTableStatusChanged;
         _api.BillOrderUpdated += OnBillOrderUpdated;
+        _api.NewOrder += OnNewOrder;
+        _api.OrderRead += OnOrderRead;
+        _api.PromotionsChanged += OnPromotionsChanged;
         _api.DishCatalogChanged += OnDishCatalogChanged;
         _api.NewAccountCreated += OnNewAccountCreated;
         _api.StaffUpdated += OnStaffUpdated;
@@ -192,12 +197,33 @@ public class MainViewModel : ViewModelBase, IDisposable
         });
     }
 
+    private void OnNewOrder(OrderNotice notice)
+        => Application.Current?.Dispatcher.InvokeAsync(() => { if (!_disposed) Inbox.Receive(notice); });
+
+    private void OnOrderRead(int id)
+        => Application.Current?.Dispatcher.InvokeAsync(() => { if (!_disposed) Inbox.ReceiveRead(id); });
+
+    private void OnPromotionsChanged()
+    {
+        Application.Current?.Dispatcher.InvokeAsync(async () =>
+        {
+            if (_disposed) return;
+            if (CurrentViewModel is PromoViewModel promo) await promo.LoadPromosAsync();
+            else if (CurrentViewModel is PaymentViewModel payment) await payment.RefreshOffersAsync();
+        });
+    }
+
     private void OnRealtimeConnectionChanged(bool connected)
     {
         Application.Current?.Dispatcher.InvokeAsync(async () =>
         {
             if (_disposed) return;
             OnPropertyChanged(nameof(IsRealtimeConnected));
+            if (connected)
+            {
+                _ = Inbox.RefreshAsync();
+                OnPromotionsChanged();
+            }
             if (CurrentViewModel is ChatViewModel chat)
                 chat.OnRealtimeConnectionChanged(connected);
             else if (connected)
@@ -234,6 +260,9 @@ public class MainViewModel : ViewModelBase, IDisposable
         _disposed = true;
         _api.TableStatusChanged -= OnTableStatusChanged;
         _api.BillOrderUpdated -= OnBillOrderUpdated;
+        _api.NewOrder -= OnNewOrder;
+        _api.OrderRead -= OnOrderRead;
+        _api.PromotionsChanged -= OnPromotionsChanged;
         _api.DishCatalogChanged -= OnDishCatalogChanged;
         _api.NewAccountCreated -= OnNewAccountCreated;
         _api.StaffUpdated -= OnStaffUpdated;

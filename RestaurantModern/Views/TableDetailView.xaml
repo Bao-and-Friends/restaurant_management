@@ -171,6 +171,17 @@
                             Command="{Binding FinishCleaningCommand}"
                             Visibility="{Binding CanFinishCleaning, Converter={StaticResource BoolToVis}}"
                             Style="{StaticResource RequestPrimaryButton}" Width="155" Height="42" Margin="0,4,12,4"/>
+                    <Button Content="Lịch sử gọi món" Click="OrderHistory_Click" Width="148" Height="42" Margin="0,4,12,4">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CurrentBill}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <Button Content="Chuyển bàn" Click="OpenTransferModal_Click" IsEnabled="{Binding CanEditTable}" Style="{StaticResource SecondaryButton}" Width="130" Height="42" Margin="0,4,12,4"/>
                     <Button Content="Gộp bàn" Click="OpenMergeModal_Click" IsEnabled="{Binding CanEditTable}" Style="{StaticResource SecondaryButton}" Width="120" Height="42" Margin="0,4,12,4"/>
                     <Button Content="Yêu cầu thanh toán"

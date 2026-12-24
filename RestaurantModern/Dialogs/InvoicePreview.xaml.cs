@@ -16,6 +16,7 @@ public partial class InvoicePreview : Window
         InitializeComponent();
         _loadDetail = loadDetail;
         Invoice = invoice;
+        HistoryButton.Visibility = invoice.HoaDonID > 0 ? Visibility.Visible : Visibility.Collapsed;
         ReceiptViewer.Document = CreateReceipt();
     }
 
@@ -38,6 +39,12 @@ public partial class InvoicePreview : Window
         {
             if (_pendingDetail == request) _pendingDetail = null;
         }
+    }
+
+    private void OrderHistory_Click(object sender, RoutedEventArgs e)
+    {
+        var main = Owner as MainWindow ?? Application.Current.Windows.OfType<MainWindow>().FirstOrDefault();
+        main?.ShowOrderHistory(Invoice.HoaDonID, this);
     }
 
     private FlowDocument CreateReceipt()

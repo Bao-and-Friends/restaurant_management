@@ -8,6 +8,12 @@ public sealed class PromotionDto
     public string LoaiKM { get; init; } = "";
     public decimal GiaTri { get; init; }
     public decimal DieuKienToiThieu { get; init; }
+    public DateTime NgayBatDau { get; init; }
+    public int? SoLuongToiDa { get; init; }
+    public int DaSuDung { get; init; }
+    public bool HasBills { get; init; }
+    public bool CanModify => DaSuDung == 0 && !HasBills;
+    public bool IsPaused => TrangThai == "Tạm ngưng";
     public DateTime NgayKetThuc { get; init; }
     public string TrangThai { get; init; } = "";
 

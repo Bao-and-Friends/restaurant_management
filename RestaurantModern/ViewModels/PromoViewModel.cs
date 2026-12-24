@@ -21,10 +21,31 @@ public class PromoViewModel : ViewModelBase
 
     private readonly IApiService _api;
     private IReadOnlyList<PromotionDto> _catalog = [];
-    private bool _loading;
+    private bool _loading, _reloadRequested, _writing;
     public bool IsManager => _api.CurrentStaff?.VaiTro?.Trim() == "Quản lý";
-    public bool CanCreate => IsManager && !_loading;
-    public PromotionEditorViewModel CreateEditor() => new(_api, _catalog);
+    public bool CanCreate => IsManager && !_loading && !_writing;
+    public PromotionEditorViewModel CreateEditor(PromotionDto? source = null) => new(_api, _catalog, source);
+
+    public async Task ChangeAsync(PromotionDto source, bool delete)
+    {
+        if (!CanCreate || (delete && !source.CanModify)) return;
+        _writing = true;
+        OnPropertyChanged(nameof(CanCreate));
+        try
+        {
+            var response = delete ? await _api.DeletePromotionAsync(source.KhuyenMaiID)
+                : await _api.SetPromotionPausedAsync(source.KhuyenMaiID, !source.IsPaused);
+            _writing = false;
+            await LoadPromosAsync();
+            if (!response.IsSuccess) Status = response.Message ?? "Không cập nhật được mã.";
+        }
+        catch (Exception ex) { Status = GetRequestError(ex); }
+        finally
+        {
+            _writing = false;
+            OnPropertyChanged(nameof(CanCreate));
+        }
+    }
 
     private string _status = "Đang tải khuyến mãi…";
     public string Status { get => _status; private set => SetProperty(ref _status, value); }
@@ -37,15 +58,20 @@ public class PromoViewModel : ViewModelBase
 
     public async Task LoadPromosAsync(string? createdCode = null)
     {
-        if (_loading) return;
+        if (_loading || _writing) { _reloadRequested = true; return; }
         _loading = true;
         OnPropertyChanged(nameof(CanCreate));
         try
         {
-            _catalog = await _api.GetPromotionsAsync();
+            do
+            {
+                _reloadRequested = false;
+                _catalog = await _api.GetPromotionsAsync();
+            } while (_reloadRequested);
             _allPromos.Clear();
             _allPromos.AddRange(_catalog.OrderByDescending(p => p.MaKM == createdCode).Select(p => new PromoItemModel
             {
+                Source = p,
                 MaVoucher = p.MaKM,
                 TenChuongTrinh = p.TenKM,
                 HinhThuc = p.Describe(),
@@ -54,14 +80,14 @@ public class PromoViewModel : ViewModelBase
                 TrangThai = p.TrangThai
             }));
             if (createdCode != null) SearchText = "";
-            Status = createdCode != null ? $"Đã tạo mã {createdCode}."
+            Status = createdCode != null ? $"Đã lưu mã {createdCode}."
                 : _catalog.Count == 0 ? "Chưa có mã trên máy chủ." : "Chương trình khuyến mãi";
             ApplyFilters();
         }
         catch
         {
             Status = createdCode == null ? "Không tải được danh sách khuyến mãi."
-                : $"Đã tạo mã {createdCode}. Chưa tải lại được danh sách.";
+                : $"Đã lưu mã {createdCode}. Chưa tải lại được danh sách.";
         }
         finally
         {

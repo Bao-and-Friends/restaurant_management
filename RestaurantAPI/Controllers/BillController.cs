@@ -95,5 +95,30 @@ namespace RestaurantAPI.Controllers
                 errors => this.Problem(errors)
             );
         }
+
+        [HttpGet("{hoaDonId:int}/history")]
+        public async Task<IActionResult> History(int hoaDonId) => Ok(await billService.GetHistoryAsync(hoaDonId));
+
+        [Authorize(Roles = "Thu ngân")]
+        [HttpGet("notifications")]
+        public async Task<IActionResult> Notifications()
+        {
+            var staff = await this.ResolveStaffIdAsync(staffRepo);
+            if (staff.IsError) return this.Problem(staff.Errors);
+            return Ok(await billService.GetNotificationsAsync(staff.Value));
+        }
+
+        [Authorize(Roles = "Thu ngân")]
+        [HttpPut("notifications/{id:int}/read")]
+        public async Task<IActionResult> MarkRead(int id)
+        {
+            var staff = await this.ResolveStaffIdAsync(staffRepo);
+            if (staff.IsError) return this.Problem(staff.Errors);
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+            return await billService.MarkReadAsync(staff.Value, id, userId)
+                ? Ok(new ApiResponse(true, "Đã đọc."))
+                : NotFound(new ApiResponse(false, "Không tìm thấy thông báo."));
+        }
     }
 }
