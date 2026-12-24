@@ -9,9 +9,25 @@
             <Setter Property="Height" Value="32"/>
             <Setter Property="Margin" Value="2,0"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
-            <Setter Property="FontSize" Value="14"/>
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+        </Style>
+        <Style x:Key="PromoIcon" TargetType="Path">
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            <Setter Property="StrokeThickness" Value="1.6"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+        </Style>
+        <Style x:Key="PromoToggleIcon" TargetType="Path" BasedOn="{StaticResource PromoIcon}">
+            <Setter Property="Fill" Value="{Binding Stroke, RelativeSource={RelativeSource Self}}"/>
+            <Setter Property="Data" Value="M5,3.5 H7 V14.5 H5 Z M11,3.5 H13 V14.5 H11 Z"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Source.IsPaused}" Value="True">
+                    <Setter Property="Data" Value="M5,3 L15,9 L5,15 Z"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
     </UserControl.Resources>
     <Grid>
@@ -113,12 +129,18 @@
                                             <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center"
                                                         IsEnabled="{Binding DataContext.CanCreate, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                         Visibility="{Binding DataContext.IsManager, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}">
-                                                <Button Content="&#xE70F;" Style="{StaticResource PromoAction}" ToolTip="{Binding EditHint}"
-                                                        IsEnabled="{Binding Source.CanModify}" Click="CreatePromotion_Click"/>
-                                                <Button Content="{Binding ToggleIcon}" Style="{StaticResource PromoAction}" ToolTip="{Binding ToggleHint}"
-                                                        Click="ChangePromotion_Click"/>
-                                                <Button Content="&#xE74D;" Style="{StaticResource PromoAction}" ToolTip="Xóa mã chưa sử dụng"
-                                                        Tag="Delete" Foreground="#C52D36" IsEnabled="{Binding Source.CanModify}" Click="ChangePromotion_Click"/>
+                                                <Button Style="{StaticResource PromoAction}" ToolTip="{Binding EditHint}" AutomationProperties.Name="Sửa mã"
+                                                        IsEnabled="{Binding Source.CanModify}" Click="CreatePromotion_Click">
+                                                    <Path Style="{StaticResource PromoIcon}" Data="M2,16 L3,12 L12.5,2.5 Q13.5,1.5 14.5,2.5 L15.5,3.5 Q16.5,4.5 15.5,5.5 L6,15 Z M11,4 L14,7"/>
+                                                </Button>
+                                                <Button Style="{StaticResource PromoAction}" ToolTip="{Binding ToggleHint}"
+                                                        AutomationProperties.Name="{Binding ToggleHint}" Click="ChangePromotion_Click">
+                                                    <Path Style="{StaticResource PromoToggleIcon}"/>
+                                                </Button>
+                                                <Button Style="{StaticResource PromoAction}" ToolTip="Xóa mã chưa sử dụng" AutomationProperties.Name="Xóa mã"
+                                                        Tag="Delete" Foreground="#C52D36" IsEnabled="{Binding Source.CanModify}" Click="ChangePromotion_Click">
+                                                    <Path Style="{StaticResource PromoIcon}" Data="M2,4.5 H16 M6.5,4.5 V2 H11.5 V4.5 M4,4.5 L5,16 H13 L14,4.5 M7.5,7.5 V13 M10.5,7.5 V13"/>
+                                                </Button>
                                             </StackPanel>
                                         </Grid>
                                     </Border>

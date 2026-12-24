@@ -243,7 +243,6 @@ public class ChatMessageModel
 public class PromoItemModel : ISearchSuggestion
 {
     public PromotionDto Source { get; init; } = new();
-    public string ToggleIcon => Source.IsPaused ? "\uE768" : "\uE769";
     public string ToggleHint => Source.IsPaused ? "Kích hoạt lại" : "Tạm ngưng";
     public string EditHint => Source.CanModify ? "Sửa mã" : "Mã đã dùng chỉ có thể tạm ngưng";
     public string SearchTitle => TenChuongTrinh;
