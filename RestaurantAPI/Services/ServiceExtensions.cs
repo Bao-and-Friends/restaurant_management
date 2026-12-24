@@ -29,6 +29,7 @@ namespace RestaurantAPI.Services
             services.AddScoped<IReportRepository, ReportRepository>();
             services.AddScoped<IChatRepository, ChatRepository>();
             services.AddScoped<IStockRepository, StockRepository>();
+            services.AddScoped<IRecipeRepository, RecipeRepository>();
             services.AddScoped<IBillDetailRepository, BillDetailRepository>();
             services.AddScoped<IReservationRepository, ReservationRepository>();
             services.AddScoped<IAdjustmentLogRepository, AdjustmentLogRepository>();

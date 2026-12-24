@@ -41,6 +41,7 @@ public interface IApiService
     Task<IEnumerable<StaffDATA>> GetStaffAsync();
     Task<IEnumerable<BillDATA>> GetBillsAsync();
     Task<DishCatalogResult> GetDishesAsync();
+    Task<ApiResponse> UpdateRecipeAsync(int monId, UpdateRecipeRequest request);
     Task<ApiResponse> ForgotPasswordAsync(string username);
     Task<ApiResponse> VerifyOtpAsync(string username, string otp);
     Task<ApiResponse> ResetPasswordAsync(string username, string newPassword);

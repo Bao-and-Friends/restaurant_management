@@ -10,6 +10,9 @@
      <ui:SearchBox Text="{Binding SearchText}" ItemsSource="{Binding FilteredDishes}"
          Placeholder="Bạn đang tìm món gì?" Width="260" Height="40" Margin="0,0,12,6" ToolTip="Tìm theo tên hoặc mã món"/>
      <Button ui:ButtonProgress.BusyText="Đang xử lý…" ui:ButtonProgress.IsBusy="{Binding IsLoading}" IsEnabled="{Binding CanManageDishes}" Content="+ Thêm món ăn mới" Click="AddDish_Click" Visibility="{Binding IsManager, Converter={StaticResource BoolToVis}}" Style="{StaticResource RequestPrimaryButton}" Height="40" Padding="16,4" Margin="0,0,0,6"/>
+     <Button Content="Định lượng món ăn" Click="Recipe_Click" IsEnabled="{Binding CanManageDishes}"
+             Visibility="{Binding IsManager, Converter={StaticResource BoolToVis}}" Style="{StaticResource SecondaryButton}"
+             Height="40" Padding="16,4" Margin="10,0,0,6"/>
     </WrapPanel>
     <ItemsControl ItemsSource="{Binding CategoryFilters}">
      <ItemsControl.ItemsPanel>
@@ -51,6 +54,7 @@
      <DataGridTemplateColumn Header="Trạng thái" Width="150"><DataGridTemplateColumn.CellTemplate><DataTemplate>
       <Button ui:ButtonProgress.BusyText="Đang lưu…" Content="{Binding StatusText}" Foreground="{Binding StatusFg}" Command="{Binding DataContext.ToggleAvailabilityCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" IsEnabled="{Binding DataContext.IsManager, RelativeSource={RelativeSource AncestorType=UserControl}}" Style="{StaticResource RequestSecondaryButton}" Height="34" Margin="6,0"/>
      </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+     <DataGridTextColumn Header="Theo tồn kho" Binding="{Binding StockLabel}" Width="145"/>
      <DataGridTemplateColumn Header="Thao tác" Width="85"><DataGridTemplateColumn.CellTemplate><DataTemplate>
       <Button ui:ButtonProgress.BusyText="Đang xử lý…" ui:ButtonProgress.IsBusy="{Binding DataContext.IsLoading, RelativeSource={RelativeSource AncestorType=UserControl}}" Content="Sửa" IsEnabled="{Binding DataContext.CanManageDishes, RelativeSource={RelativeSource AncestorType=UserControl}}" Click="EditDish_Click" Tag="{Binding}" Visibility="{Binding DataContext.IsManager, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" Style="{StaticResource RequestSecondaryButton}" Height="34" Margin="6,0"/>
      </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>

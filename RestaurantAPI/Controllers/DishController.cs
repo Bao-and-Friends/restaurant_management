@@ -14,7 +14,7 @@ namespace RestaurantAPI.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
-            var dishes = await dishService.GetAllDishesAsync();
+            var dishes = await dishService.GetAllDishesAsync(User.IsInRole("Quản lý"));
             return Ok(dishes);
         }
 
@@ -24,6 +24,14 @@ namespace RestaurantAPI.Controllers
         {
             var categories = await dishService.GetCategoriesAsync();
             return Ok(categories);
+        }
+
+        [Authorize(Roles = "Quản lý")]
+        [HttpPut("{monId:int}/recipe")]
+        public async Task<IActionResult> UpdateRecipe(int monId, UpdateRecipeRequest request)
+        {
+            var result = await dishService.UpdateRecipeAsync(monId, request);
+            return result.Match(_ => Ok(new ApiResponse(true, "Đã lưu định lượng.")), errors => this.Problem(errors));
         }
 
         [Authorize(Roles = "Quản lý")]

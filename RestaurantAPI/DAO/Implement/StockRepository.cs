@@ -9,9 +9,15 @@ namespace RestaurantAPI.DAO.Implement
         public async Task<List<IngredientDto>> GetAllIngredientsAsync()
         {
             string sql = @"
-                SELECT NguyenLieuID, MaNL, TenNL, DonViTinh, SoLuongTon, DinhMucToiThieu, TrangThai
-                FROM NGUYENLIEU
-                ORDER BY TenNL ASC;";
+                SELECT n.NguyenLieuID, n.MaNL, n.TenNL, n.DonViTinh, n.SoLuongTon, n.DinhMucToiThieu, n.TrangThai,
+                       ISNULL(b.ThayDoi, 0) AS ThayDoi
+                FROM NGUYENLIEU n
+                LEFT JOIN (
+                    SELECT NguyenLieuID, SUM(ThayDoi) ThayDoi FROM BIENDONG_KHO
+                    WHERE MaLan = (SELECT TOP 1 MaLan FROM BIENDONG_KHO ORDER BY BienDongID DESC)
+                    GROUP BY NguyenLieuID
+                ) b ON b.NguyenLieuID = n.NguyenLieuID
+                ORDER BY n.TenNL ASC;";
 
             var rows = await session.Connect.QueryAsync<IngredientDto>(sql, transaction: session.Transaction);
             return rows.ToList();
@@ -74,9 +80,6 @@ namespace RestaurantAPI.DAO.Implement
                 DECLARE @MaPhieu varchar(20) = 'PN' + FORMAT(@PhieuId, '0000', 'en-US');
                 UPDATE PHIEUNHAP_KHO SET MaPhieu = @MaPhieu WHERE PhieuNhapID = @PhieuId;
 
-                INSERT INTO CHITIET_NHAPKHO (PhieuNhapID, NguyenLieuID, SoLuong, DonGiaNhap)
-                VALUES (@PhieuId, @NguyenLieuID, @SoLuongNhap, @DonGiaNhap);
-
                 UPDATE NGUYENLIEU
                 SET SoLuongTon = SoLuongTon + @SoLuongNhap,
                     TrangThai = CASE
@@ -85,6 +88,12 @@ namespace RestaurantAPI.DAO.Implement
                         ELSE N'Đủ tồn kho'
                     END
                 WHERE NguyenLieuID = @NguyenLieuID;
+
+                INSERT INTO CHITIET_NHAPKHO (PhieuNhapID, NguyenLieuID, SoLuong, DonGiaNhap)
+                VALUES (@PhieuId, @NguyenLieuID, @SoLuongNhap, @DonGiaNhap);
+
+                INSERT INTO BIENDONG_KHO (MaLan, NguyenLieuID, ThayDoi)
+                VALUES (NEWID(), @NguyenLieuID, @SoLuongNhap);
 
                 SELECT NguyenLieuID, MaNL, TenNL, DonViTinh, SoLuongTon, DinhMucToiThieu, TrangThai
                 FROM NGUYENLIEU

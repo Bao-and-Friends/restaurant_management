@@ -146,7 +146,7 @@
                                         <Border.Style>
                                             <Style TargetType="Border">
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding ConMon}" Value="False">
+                                                    <DataTrigger Binding="{Binding CanPick}" Value="False">
                                                         <Setter Property="Opacity" Value="0.55"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
@@ -166,16 +166,11 @@
 
                                             <TextBlock Grid.Row="1" Text="{Binding TenMon}" FontWeight="Bold" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4"/>
 
-                                            <Button Grid.Row="2" Click="PickDish_Click" Tag="{Binding}" IsEnabled="{Binding ConMon}"
+                                            <Button Grid.Row="2" Click="PickDish_Click" Tag="{Binding}" IsEnabled="{Binding CanPick}"
                                                     Height="30" FontSize="12" Padding="8,2" HorizontalAlignment="Stretch">
                                                 <Button.Style>
                                                     <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-                                                        <Setter Property="Content" Value="+ Chọn món"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding ConMon}" Value="False">
-                                                                <Setter Property="Content" Value="{Binding StatusText}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
+                                                        <Setter Property="Content" Value="{Binding PickLabel}"/>
                                                     </Style>
                                                 </Button.Style>
                                             </Button>
@@ -225,7 +220,11 @@
                                                 <!-- Stepper - 1 + -->
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0">
                                                     <Button Content="-" Click="DecreaseQty_Click" Tag="{Binding}" Width="26" Height="26" Style="{StaticResource SecondaryButton}" Padding="0"/>
-                                                    <TextBlock Text="{Binding SoLuong}" FontWeight="Bold" FontSize="13" Width="28" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                    <TextBox Text="{Binding SoLuong, Mode=TwoWay, UpdateSourceTrigger=Explicit}" Width="48" Height="28" Padding="1,0" Margin="4,0"
+                                                             FontWeight="Bold" FontSize="13" TextAlignment="Center" VerticalContentAlignment="Center"
+                                                             AutomationProperties.Name="Số lượng" ToolTip="Nhập số phần, nhập 0 để bỏ món"
+                                                             TextChanged="Quantity_TextChanged"
+                                                             LostKeyboardFocus="Quantity_LostFocus" PreviewKeyDown="Quantity_KeyDown"/>
                                                     <Button Content="+" Click="IncreaseQty_Click" Tag="{Binding}" IsEnabled="{Binding CanIncreaseQuantity}"
                                                             Width="26" Height="26" Style="{StaticResource SecondaryButton}" Padding="0"/>
                                                 </StackPanel>
@@ -242,9 +241,18 @@
 
                         <!-- Bottom Controls -->
                         <StackPanel Grid.Row="2">
+                            <ScrollViewer x:Name="StockPreview" Visibility="Collapsed" MaxHeight="105"
+                                          VerticalScrollBarVisibility="Auto" Margin="0,0,0,8">
+                                <Border Background="{StaticResource Brush.Surface.Subtle}" Padding="10,7" CornerRadius="8">
+                                    <TextBlock x:Name="TxtStockPreview" TextWrapping="Wrap" FontSize="12"
+                                               Foreground="{StaticResource Brush.Text.Dark}"/>
+                                </Border>
+                            </ScrollViewer>
+                            <TextBlock x:Name="QtyError" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Foreground="{StaticResource Brush.Status.Danger}"/>
                             <TextBlock x:Name="TxtOrderStatus" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"
                                        Foreground="{StaticResource Brush.Status.Danger}"
-                                       Text="Có món đã hết hàng hoặc ngừng phục vụ. Vui lòng bỏ món đó trước khi xác nhận."/>
+                                       Text="Có món không còn phục vụ hoặc thiếu nguyên liệu. Vui lòng giảm số lượng hoặc bỏ món."/>
                             <TextBlock Text="Ghi chú cho bếp" FontWeight="Bold" FontSize="12" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,4"/>
                             <TextBox x:Name="TxtOrderNotes" Height="36" ToolTip="Ít cay, không hành, làm nhanh..." Margin="0,0,0,12"/>
 

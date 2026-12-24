@@ -56,24 +56,37 @@ public class TableItem : ISearchSuggestion
     };
 }
 
-public class OrderDetailItem : IPromotionLine
+public class OrderDetailItem : ViewModelBase, IPromotionLine
 {
-    public OrderDetailItem WithQuantity(int quantity)
+    private int _soLuong = 1;
+    private bool _canIncrease = true;
+    private decimal _donGia;
+    private string _tenMon = string.Empty;
+
+    public OrderDetailItem WithQuantity(int quantity) => new()
     {
-        var copy = (OrderDetailItem)MemberwiseClone();
-        copy.SoLuong = quantity;
-        return copy;
-    }
+        ChiTietID = ChiTietID, MonID = MonID, MaMon = MaMon, TenMon = TenMon,
+        SoLuong = quantity, DonGia = DonGia, TrangThai = TrangThai,
+        CanIncreaseQuantity = CanIncreaseQuantity, GhiChu = GhiChu
+    };
 
     public int ChiTietID { get; set; }
     public int MonID { get; set; }
     public string MaMon { get; set; } = string.Empty;
-    public string TenMon { get; set; } = string.Empty;
-    public int SoLuong { get; set; } = 1;
-    public decimal DonGia { get; set; }
+    public string TenMon { get => _tenMon; set => SetProperty(ref _tenMon, value); }
+    public int SoLuong
+    {
+        get => _soLuong;
+        set { if (SetProperty(ref _soLuong, value)) OnPropertyChanged(nameof(ThanhTien)); }
+    }
+    public decimal DonGia
+    {
+        get => _donGia;
+        set { if (SetProperty(ref _donGia, value)) OnPropertyChanged(nameof(ThanhTien)); }
+    }
     public decimal ThanhTien => SoLuong * DonGia;
     public string TrangThai { get; set; } = "Đang phục vụ";
-    public bool CanIncreaseQuantity { get; set; } = true;
+    public bool CanIncreaseQuantity { get => _canIncrease; set => SetProperty(ref _canIncrease, value); }
     public string GhiChu { get; set; } = string.Empty;
 }
 
@@ -90,6 +103,22 @@ public class MenuItemModel : ISearchSuggestion
     public string DonViTinh { get; set; } = "Đĩa";
     public string? TrangThai { get; init; }
     public bool ConMon => DishDATA.IsAvailableForOrdering(TrangThai);
+    public IReadOnlyList<RecipeIngredient> DinhLuong { get; init; } = [];
+    public decimal? Capacity => DinhLuong.Min(r => (decimal?)r.Capacity());
+    public decimal? Remaining { get; set; }
+    public bool CanPick => ConMon && Remaining != 0;
+    public string PickLabel => !ConMon ? StatusText : Remaining switch
+    {
+        null => "+ Chọn món",
+        0 => Capacity == 0 ? "Thiếu nguyên liệu" : "Đã chọn tối đa",
+        _ => $"+ Chọn · còn {Remaining:0} {DonViTinh}"
+    };
+    public string StockLabel => !ConMon ? StatusText : Capacity switch
+    {
+        null => "Chưa định lượng",
+        0 => "Thiếu nguyên liệu",
+        _ => $"Còn {Capacity:0} {DonViTinh}"
+    };
     public bool HetMon => string.Equals(TrangThai?.Trim(), "Hết món", StringComparison.OrdinalIgnoreCase);
     public string Icon { get; set; } = "🍲";
     public string MoTa { get; set; } = string.Empty;

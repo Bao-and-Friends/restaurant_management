@@ -19,7 +19,7 @@ public class PaymentViewModel : ViewModelBase
     private string _notificationMessage = string.Empty;
     private bool _isLoading;
     private bool _isLoadingBillItems;
-    private bool _reloadInvoices;
+    private bool _reloadInvoices, _reloadOffers;
 
     public sealed record Offer(PromotionDto Promo, PromotionQuote Quote, bool Applied, string? BlockReason, bool IsBest = false)
     {
@@ -92,7 +92,6 @@ public class PaymentViewModel : ViewModelBase
     {
         _selectedCodes = codes;
         _quote = quote;
-        PromoInput = "";
         SelectedBillItems.Clear();
         Offers = [];
         if (SelectedInvoice is { } bill)
@@ -141,17 +140,48 @@ public class PaymentViewModel : ViewModelBase
         if (quote != null) _selections[bill.HoaDonID] = quote;
         else _selections.Remove(bill.HoaDonID);
         PromoMessage = "";
+        PromoInput = "";
         DisplaySelection(codes, quote);
         if (CanAddPromo) ShowPromos = true;
     }
 
+    // Cập nhật quà còn đủ hàng mà không đặt lại số tiền khách đưa hay mã đang gõ.
+    public async Task RefreshOffersAsync()
+    {
+        if (SelectedInvoice is not { HoaDonID: > 0, BillItems.Count: > 0 } bill) return;
+        if (IsLoadingBillItems || CompletePaymentCommand.IsExecuting)
+        {
+            _reloadOffers = true;
+            return;
+        }
+        IsLoadingBillItems = true;
+        try
+        {
+            await LoadOffersAsync(bill);
+        }
+        finally
+        {
+            if (ReferenceEquals(SelectedInvoice, bill)) IsLoadingBillItems = false;
+        }
+    }
+
     private async Task LoadOffersAsync(InvoiceItemModel bill)
+    {
+        do
+        {
+            _reloadOffers = false;
+            await LoadOffersCoreAsync(bill);
+        } while (_reloadOffers && ReferenceEquals(SelectedInvoice, bill));
+    }
+
+    private async Task LoadOffersCoreAsync(InvoiceItemModel bill)
     {
         try
         {
             var codes = await _api.GetPromotionsAsync();
             if (!ReferenceEquals(SelectedInvoice, bill)) return;
             _catalog.Clear();
+            PromoMessage = "";
             foreach (var promo in codes)
                 if (bill.GiamGia == 0 && GetQuote(bill, [promo]) is { } quote)
                     _catalog.Add((promo, quote));
@@ -178,6 +208,8 @@ public class PaymentViewModel : ViewModelBase
         {
             if (!ReferenceEquals(SelectedInvoice, bill)) return;
             _selections.Remove(bill.HoaDonID);
+            _catalog.Clear();
+            DisplaySelection([], null);
             PromoMessage = "Không tải được ưu đãi. Chưa áp mã khuyến mãi.";
         }
     }
@@ -214,6 +246,7 @@ public class PaymentViewModel : ViewModelBase
             {
                 _catalog.Clear();
                 ShowPromos = false;
+                PromoInput = "";
                 PromoMessage = "";
                 DisplaySelection([], null);
                 _ = LoadBillItemsAsync(value);
@@ -299,6 +332,8 @@ public class PaymentViewModel : ViewModelBase
             OnPropertyChanged(nameof(CanEditPayment));
             if (!CompletePaymentCommand.IsExecuting && _reloadInvoices && _api.IsServerConnected)
                 _ = LoadInvoicesAsync(null);
+            else if (!CompletePaymentCommand.IsExecuting && _reloadOffers)
+                _ = RefreshOffersAsync();
         };
 
         _ = LoadInvoicesAsync(preselectedTable);
@@ -401,6 +436,8 @@ public class PaymentViewModel : ViewModelBase
             }
 
             var previousId = SelectedInvoice?.HoaDonID;
+            var previousCash = CashInput;
+            var previousCode = PromoInput;
             if (_api.IsServerConnected)
             {
                 var openIds = bills.Where(b => b.TrangThai.Trim() == "Chưa thanh toán").Select(b => b.HoaDonID).ToHashSet();
@@ -448,6 +485,11 @@ public class PaymentViewModel : ViewModelBase
                 return;
             }
             SelectedInvoice = PendingInvoices.FirstOrDefault(i => i.HoaDonID == previousId) ?? PendingInvoices.FirstOrDefault();
+            if (previousId > 0 && SelectedInvoice?.HoaDonID == previousId)
+            {
+                CashInput = previousCash;
+                PromoInput = previousCode;
+            }
         }
         catch (Exception ex)
         {

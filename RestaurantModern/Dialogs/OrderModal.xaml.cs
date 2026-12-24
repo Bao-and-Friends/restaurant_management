@@ -23,6 +23,7 @@ public partial class OrderModal : Window
     private bool _catalogReady;
     private bool _isConfirming;
     private bool _closed;
+    private readonly Dictionary<OrderDetailItem, string> _quantityErrors = [];
 
     public ObservableCollection<OrderDetailItem> SelectedItems { get; } = [];
 
@@ -134,7 +135,8 @@ public partial class OrderModal : Window
     }
 
     private bool CanOrder(int monId) =>
-        _catalogReady && _catalog.Dishes.TryGetValue(monId, out var dish) && dish.ConMon;
+        _catalogReady && _catalog.Dishes.TryGetValue(monId, out var dish) && dish.CanPick &&
+        !SelectedItems.Any(i => i.MonID == monId && i.SoLuong == int.MaxValue);
 
     private async void RetryCatalog_Click(object sender, RoutedEventArgs e) => await RefreshDishesAsync();
 
@@ -209,6 +211,7 @@ public partial class OrderModal : Window
             var existing = SelectedItems.FirstOrDefault(x => x.MonID == dish.MonID);
             if (existing != null)
             {
+                _quantityErrors.Remove(existing);
                 existing.SoLuong++;
                 UpdateSummary();
             }
@@ -226,10 +229,56 @@ public partial class OrderModal : Window
         }
     }
 
+    private void Quantity_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        CommitQuantity((TextBox)sender);
+    }
+
+    private void Quantity_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
+        => CommitQuantity((TextBox)sender);
+
+    private void Quantity_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is not TextBox { IsKeyboardFocused: true, DataContext: OrderDetailItem item } box ||
+            _isConfirming || !_catalogReady || !SelectedItems.Contains(item)) return;
+        var error = _catalog.ValidateQuantity(SelectedItems, item, box.Text, out _);
+        SetQuantityError(item, error);
+        UpdateConfirmation();
+    }
+
+    private void SetQuantityError(OrderDetailItem item, string? error)
+    {
+        if (error == null) _quantityErrors.Remove(item);
+        else _quantityErrors[item] = $"{item.TenMon}: {error}";
+    }
+
+    private void CommitQuantity(TextBox box)
+    {
+        if (_isConfirming || _closed || box.DataContext is not OrderDetailItem item ||
+            !SelectedItems.Contains(item)) return;
+        var error = _catalog.ValidateQuantity(SelectedItems, item, box.Text, out var quantity);
+        SetQuantityError(item, error);
+        if (error != null)
+        {
+            if (box.IsKeyboardFocused) box.SelectAll();
+            UpdateConfirmation();
+            return;
+        }
+        if (quantity == 0) { SelectedItems.Remove(item); return; }
+        var changed = item.SoLuong != quantity;
+        item.SoLuong = quantity;
+        box.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+        if (changed) UpdateSummary();
+        else UpdateConfirmation();
+    }
+
     private void IncreaseQty_Click(object sender, RoutedEventArgs e)
     {
         if (!_isConfirming && sender is Button { Tag: OrderDetailItem item } && CanOrder(item.MonID))
         {
+            _quantityErrors.Remove(item);
             item.SoLuong++;
             UpdateSummary();
         }
@@ -243,6 +292,7 @@ public partial class OrderModal : Window
         {
             if (item.SoLuong > 1)
             {
+                _quantityErrors.Remove(item);
                 item.SoLuong--;
                 UpdateSummary();
             }
@@ -263,6 +313,16 @@ public partial class OrderModal : Window
         }
     }
 
+    private void UpdateConfirmation()
+    {
+        foreach (var removed in _quantityErrors.Keys.Where(i => !SelectedItems.Contains(i)).ToArray())
+            _quantityErrors.Remove(removed);
+        QtyError.Text = _quantityErrors.Values.FirstOrDefault() ?? "";
+        QtyError.Visibility = _quantityErrors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BtnConfirm.IsEnabled = _catalogReady && !_isConfirming && SelectedItems.Count > 0
+            && TxtOrderStatus.Visibility != Visibility.Visible && _quantityErrors.Count == 0;
+    }
+
     private void UpdateSummary()
     {
         ButtonProgress.SetIsBusy(BtnConfirm, _isConfirming);
@@ -270,18 +330,21 @@ public partial class OrderModal : Window
         LstSelectedItems.IsEnabled = !_isConfirming;
         BtnCloseOrder.IsEnabled = !_isConfirming;
         BtnCancelOrder.IsEnabled = !_isConfirming;
+        var plan = _catalog.PreviewOrder(SelectedItems);
+        TxtStockPreview.Text = plan.Preview;
+        StockPreview.Visibility = _catalogReady && plan.Preview.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        LstDishes.Items.Refresh();
         foreach (var item in SelectedItems)
             item.CanIncreaseQuantity = !_isConfirming && CanOrder(item.MonID);
 
-        bool hasUnavailableSelection = _catalogReady && SelectedItems.Any(item => !CanOrder(item.MonID));
+        bool hasUnavailableSelection = _catalogReady && !plan.Valid;
         TxtOrderStatus.Visibility = hasUnavailableSelection ? Visibility.Visible : Visibility.Collapsed;
         LstDishes.IsEnabled = _catalogReady && !_isConfirming;
-        BtnConfirm.IsEnabled = _catalogReady && !_isConfirming && SelectedItems.Count > 0 && !hasUnavailableSelection;
-        var totalQty = SelectedItems.Sum(x => x.SoLuong);
+        UpdateConfirmation();
+        var totalQty = SelectedItems.Sum(x => (long)x.SoLuong);
         var totalMoney = SelectedItems.Sum(x => x.ThanhTien);
         TxtTotalItems.Text = $"{totalQty} món";
         TxtTotalAmount.Text = $"{totalMoney:N0} đ";
-        LstSelectedItems.Items.Refresh();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e)
@@ -293,14 +356,14 @@ public partial class OrderModal : Window
 
     private async void Confirm_Click(object sender, RoutedEventArgs e)
     {
-        if (_isConfirming || !_catalogReady || SelectedItems.Count == 0) return;
+        if (_isConfirming || !_catalogReady || SelectedItems.Count == 0 || _quantityErrors.Count != 0) return;
 
         _isConfirming = true;
         try
         {
             _priceChanged = false;
             if (!await RefreshDishesAsync() || _priceChanged || SelectedItems.Count == 0 ||
-                SelectedItems.Any(item => !CanOrder(item.MonID))) return;
+                !_catalog.PreviewOrder(SelectedItems).Valid) return;
 
             var note = TxtOrderNotes.Text.Trim();
             foreach (var item in SelectedItems)
@@ -311,7 +374,8 @@ public partial class OrderModal : Window
 
             if (!await _submitOrder(SelectedItems))
             {
-                ShowCatalogStatus("Thông tin bàn đang được cập nhật. Vui lòng xác nhận lại sau khi tải xong.");
+                await RefreshDishesAsync();
+                ShowCatalogStatus("Chưa xác nhận thêm món. Hãy kiểm tra hóa đơn và tồn kho trước khi thử lại.");
                 return;
             }
             _isConfirming = false;

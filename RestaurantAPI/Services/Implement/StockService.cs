@@ -1,11 +1,12 @@
 using ErrorOr;
+using RestaurantAPI.Services.Interface.IHubs;
 using RestaurantAPI.DAO.Interface;
 using RestaurantAPI.Services.Interface;
 using RestaurantShared.DTOs;
 
 namespace RestaurantAPI.Services.Implement
 {
-    public class StockService(IUnitOfWork uow, IStockRepository stockRepo) : IStockService
+    public class StockService(IUnitOfWork uow, IStockRepository stockRepo, IDishNotifier dishNotifier) : IStockService
     {
         public Task<List<IngredientDto>> GetAllIngredientsAsync()
             => stockRepo.GetAllIngredientsAsync();
@@ -32,6 +33,7 @@ namespace RestaurantAPI.Services.Implement
             if (created is null)
                 return Error.Failure("Stock.InsertFailed", "Không thể thêm nguyên liệu mới!");
 
+            await dishNotifier.NotifyDishCatalogChangedAsync();
             return created;
         }
 
@@ -65,6 +67,7 @@ namespace RestaurantAPI.Services.Implement
                 }
 
                 await uow.CommitAsync();
+                await dishNotifier.NotifyDishCatalogChangedAsync();
                 return updated;
             }
             catch (Exception ex)

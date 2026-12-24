@@ -347,18 +347,18 @@ public class TableDetailViewModel : ViewModelBase
         }
     }
 
-    public async Task AddOrderItemsAsync(IEnumerable<OrderDetailItem> items)
+    public async Task<bool> AddOrderItemsAsync(IEnumerable<OrderDetailItem> items)
     {
-        if (IsLoading) return;
+        if (IsLoading) return false;
 
         var itemList = items.ToList();
-        if (itemList.Count == 0) return;
+        if (itemList.Count == 0) return false;
 
         if (itemList.Any(item => item.MonID <= 0 || item.SoLuong <= 0))
         {
             IsError = true;
             StatusMessage = "Danh sách có món chưa đồng bộ từ máy chủ hoặc có số lượng không hợp lệ.";
-            return;
+            return false;
         }
 
         var validRequests = itemList
@@ -371,7 +371,7 @@ public class TableDetailViewModel : ViewModelBase
         if (CurrentBill == null && CanOpenTable)
         {
             var opened = await OpenTableAsync();
-            if (!opened) return;
+            if (!opened) return false;
         }
 
         if (CurrentBill == null)
@@ -382,7 +382,7 @@ public class TableDetailViewModel : ViewModelBase
             IsError = true;
             StatusMessage = msg;
             MessageBox.Show(msg, "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            return false;
         }
 
         IsLoading = true;
@@ -394,6 +394,7 @@ public class TableDetailViewModel : ViewModelBase
             {
                 ApplyBillResponse(res);
                 StatusMessage = $"Đã thêm {itemList.Sum(x => x.SoLuong)} phần món vào {res.Bill.MaHoaDon}.";
+                return true;
             }
             else
             {
@@ -411,6 +412,7 @@ public class TableDetailViewModel : ViewModelBase
         {
             IsLoading = false;
         }
+        return false;
     }
 
     private async Task UpdateItemQuantityAsync(OrderDetailItem item, int newQty)

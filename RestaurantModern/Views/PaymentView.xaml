@@ -348,7 +348,7 @@
                 <TextBlock Text="{Binding NotificationMessage}" Foreground="{StaticResource Brush.Text.Dark}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                 <ProgressBar Style="{StaticResource RequestProgressBar}" Margin="0,0,0,8"
                              Visibility="{Binding IsLoadingBillItems, Converter={StaticResource BoolToVis}}"/>
-                <Button ui:ButtonProgress.BusyText="Đang thanh toán…" Content="Kiểm tra và xác nhận" Command="{Binding CompletePaymentCommand}" Style="{StaticResource RequestPrimaryButton}" Height="46"/>
+                <Button ui:ButtonProgress.BusyText="Đang thanh toán…" Content="Xác nhận thanh toán" Command="{Binding CompletePaymentCommand}" Style="{StaticResource RequestPrimaryButton}" Height="46"/>
              </StackPanel>
             </ScrollViewer>
         </Border>

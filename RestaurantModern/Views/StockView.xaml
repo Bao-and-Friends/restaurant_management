@@ -9,6 +9,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <DockPanel Grid.Row="0" Margin="0,0,0,16">
@@ -27,11 +28,13 @@
                           RowHeight="44" FontSize="13.5">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="MÃ NL" Binding="{Binding MaNL}" Width="90"/>
-                        <DataGridTextColumn Header="TÊN NGUYÊN LIỆU" Binding="{Binding TenNL}" Width="*"/>
-                        <DataGridTextColumn Header="SỐ LƯỢNG TỒN" Binding="{Binding SoLuongTon, StringFormat='{}{0:0.##}'}" Width="140"/>
-                        <DataGridTextColumn Header="ĐƠN VỊ" Binding="{Binding DonViTinh}" Width="100"/>
-                        <DataGridTextColumn Header="ĐỊNH MỨC TỐI THIỂU" Binding="{Binding DinhMucToiThieu, StringFormat='{}{0:0.##}'}" Width="160"/>
-                        <DataGridTemplateColumn Header="TRẠNG THÁI" Width="160">
+                        <DataGridTextColumn Header="TÊN NGUYÊN LIỆU" Binding="{Binding TenNL}" Width="*" MinWidth="145"/>
+                        <DataGridTextColumn Header="TRƯỚC" Binding="{Binding SoLuongTruoc, StringFormat='{}{0:0.##}'}" Width="82"/>
+                        <DataGridTextColumn Header="BIẾN ĐỘNG" Binding="{Binding ThayDoi, StringFormat='{}{0:+0.##;-0.##;—}'}" Width="110"/>
+                        <DataGridTextColumn Header="TỒN KHO" Binding="{Binding SoLuongTon, StringFormat='{}{0:0.##}'}" Width="104"/>
+                        <DataGridTextColumn Header="ĐƠN VỊ" Binding="{Binding DonViTinh}" Width="82"/>
+                        <DataGridTextColumn Header="TỐI THIỂU" Binding="{Binding DinhMucToiThieu, StringFormat='{}{0:0.##}'}" Width="118"/>
+                        <DataGridTemplateColumn Header="TRẠNG THÁI" Width="118">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding TrangThai}" Foreground="{Binding StatusColor}" FontWeight="Bold" VerticalAlignment="Center" Margin="6,0"/>
@@ -40,6 +43,39 @@
                         </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
+                <StackPanel Grid.Row="2" Margin="0,16,0,0">
+                    <TextBlock Text="Khả năng phục vụ từng món" FontSize="16" FontWeight="Bold"/>
+                    <TextBlock Foreground="{StaticResource Brush.Text.Secondary}" Margin="0,4,0,8" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="Số phần tính riêng cho từng món. Các món có thể dùng chung nguyên liệu."/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TrackedDishes.Count}" Value="0">
+                                        <Setter Property="Text" Value="Đặt định lượng trong Thực đơn để xem số phần có thể phục vụ."/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <ScrollViewer MaxHeight="132" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding TrackedDishes}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                                            CornerRadius="10" Margin="0,0,10,8" Padding="12,8">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding TenMon}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding StockLabel}" Foreground="{StaticResource Brush.Text.Secondary}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>

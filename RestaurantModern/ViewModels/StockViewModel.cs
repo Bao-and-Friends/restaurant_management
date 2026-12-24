@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using RestaurantModern.Services;
+using RestaurantModern.Models;
 using RestaurantModern.ViewModels.Common;
 using RestaurantShared.DTOs;
 
@@ -11,6 +12,8 @@ public class StockItemModel
     public string MaNL { get; set; } = string.Empty;
     public string TenNL { get; set; } = string.Empty;
     public decimal SoLuongTon { get; set; }
+    public decimal ThayDoi { get; set; }
+    public decimal SoLuongTruoc => SoLuongTon - ThayDoi;
     public string DonViTinh { get; set; } = "kg";
     public decimal DinhMucToiThieu { get; set; }
     public string TrangThai => SoLuongTon <= 0
@@ -22,7 +25,9 @@ public class StockItemModel
 public class StockViewModel : ViewModelBase
 {
     private readonly IApiService? _api;
-    private bool _isLoading;
+    private readonly StockAlertMonitor? _alerts;
+    private bool _isLoading, _reloadRequested;
+    public ObservableCollection<MenuItemModel> TrackedDishes { get; } = [];
     private string _dataSourceNote = "Cảnh báo định mức tối thiểu tự động để chuẩn bị nguồn hàng";
 
     public ObservableCollection<StockItemModel> StockItems { get; } = [];
@@ -39,15 +44,16 @@ public class StockViewModel : ViewModelBase
         set => SetProperty(ref _dataSourceNote, value);
     }
 
-    public StockViewModel(IApiService? api = null)
+    public StockViewModel(IApiService? api = null, StockAlertMonitor? alerts = null)
     {
         _api = api;
+        _alerts = alerts;
         _ = LoadStockAsync();
     }
 
     public async Task LoadStockAsync()
     {
-        if (IsLoading) return;
+        if (IsLoading) { _reloadRequested = true; return; }
         IsLoading = true;
         try
         {
@@ -60,44 +66,37 @@ public class StockViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
+            if (_reloadRequested) await LoadStockAsync();
         }
     }
 
     private async Task LoadStockCoreAsync()
     {
-        if (_api != null)
+        _reloadRequested = false;
+        if (_api == null) { DataSourceNote = "Chưa kết nối API."; return; }
+        var items = await (_alerts?.ReadAsync() ?? _api.GetStockAsync());
+        StockItems.Clear();
+        foreach (var item in items)
         {
-            var items = await _api.GetStockAsync();
-            if (_api.IsServerConnected)
+            StockItems.Add(new StockItemModel
             {
-                StockItems.Clear();
-                foreach (var item in items)
-                {
-                    StockItems.Add(new StockItemModel
-                    {
-                        NguyenLieuID = item.NguyenLieuID,
-                        MaNL = item.MaNL,
-                        TenNL = item.TenNL,
-                        SoLuongTon = item.SoLuongTon,
-                        DonViTinh = item.DonViTinh,
-                        DinhMucToiThieu = item.DinhMucToiThieu
-                    });
-                }
-                DataSourceNote = $"Đang hiển thị {StockItems.Count} nguyên liệu từ cơ sở dữ liệu.";
-                return;
-            }
+                NguyenLieuID = item.NguyenLieuID,
+                MaNL = item.MaNL,
+                TenNL = item.TenNL,
+                SoLuongTon = item.SoLuongTon,
+                ThayDoi = item.ThayDoi,
+                DonViTinh = item.DonViTinh,
+                DinhMucToiThieu = item.DinhMucToiThieu
+            });
         }
 
-        if (StockItems.Count == 0)
-        {
-            StockItems.Add(new StockItemModel { MaNL = "NL01", TenNL = "Thịt Bò Mỹ Ba Chỉ", SoLuongTon = 18.5m, DonViTinh = "kg", DinhMucToiThieu = 5.0m });
-            StockItems.Add(new StockItemModel { MaNL = "NL02", TenNL = "Mực Lá Tươi Phú Quốc", SoLuongTon = 3.2m, DonViTinh = "kg", DinhMucToiThieu = 5.0m });
-            StockItems.Add(new StockItemModel { MaNL = "NL03", TenNL = "Tôm Sú Biển Loại 1", SoLuongTon = 12.0m, DonViTinh = "kg", DinhMucToiThieu = 4.0m });
-            StockItems.Add(new StockItemModel { MaNL = "NL04", TenNL = "Bia Tiger Bạc 24 lon/thùng", SoLuongTon = 45, DonViTinh = "Thùng", DinhMucToiThieu = 10 });
-            StockItems.Add(new StockItemModel { MaNL = "NL05", TenNL = "Rau Cần, Nấm, Bắp Cay", SoLuongTon = 25.0m, DonViTinh = "kg", DinhMucToiThieu = 8.0m });
-            StockItems.Add(new StockItemModel { MaNL = "NL06", TenNL = "Nước Cốt Lẩu Thái Đậm Đà", SoLuongTon = 8.0m, DonViTinh = "Lít", DinhMucToiThieu = 10.0m });
-        }
-        DataSourceNote = "Đang hiển thị dữ liệu ngoại tuyến.";
+        var catalog = await _api.GetDishesAsync();
+        TrackedDishes.Clear();
+        if (!catalog.IsSuccess) { DataSourceNote = catalog.Message ?? "Không tải được thực đơn."; return; }
+        var menu = new MenuCatalog(catalog.Dishes, catalog.Categories);
+        foreach (var dish in menu.Dishes.Values.Where(d => d.DinhLuong.Count > 0))
+            TrackedDishes.Add(dish);
+        DataSourceNote = $"{StockItems.Count} nguyên liệu · Biến động của lần nhập, trừ hoặc hoàn kho gần nhất.";
     }
 
     public Task<StockActionResponse> ImportStockAsync(StockReceiptRequest request)
@@ -135,6 +134,7 @@ public class StockViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
+            if (_reloadRequested) await LoadStockAsync();
         }
     }
 }

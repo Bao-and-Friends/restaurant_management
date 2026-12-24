@@ -89,11 +89,25 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <DockPanel LastChildFill="True">
-                                <TextBlock Text="{Binding Icon}" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"
+                                <TextBlock x:Name="NavIcon" Text="{Binding Icon}" FontSize="15" Margin="0,0,12,0" VerticalAlignment="Center"
                                            Foreground="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=Foreground}"/>
+                                <Path x:Name="TableIcon" Visibility="Collapsed" Width="18" Height="18"
+                                      Margin="0,0,12,0" VerticalAlignment="Center"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                      StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Data="M4 7 H14 M9 7 V16 M7 16 H11
+                                            M1 5 V11 H5 V16 M1.5 11 V16
+                                            M17 5 V11 H13 V16 M16.5 11 V16
+                                            M6 4.5 Q6 2 9 2 Q12 2 12 4.5 Z M9 2 V1"/>
                                 <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
                                            Foreground="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=Foreground}"/>
                             </DockPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Tag}" Value="tables">
+                                    <Setter TargetName="NavIcon" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="TableIcon" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -144,6 +158,52 @@
                 <!-- Dynamic View Content (MVVM ContentControl) -->
                 <ContentControl Grid.Row="1" Content="{Binding CurrentViewModel}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
             </Grid>
+        </Border>
+
+        <Border x:Name="StockToast" Grid.Column="1" Panel.ZIndex="10" Visibility="Collapsed"
+                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,18,20,0"
+                Background="#34373E" CornerRadius="12" Width="362"
+                AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding Message}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.22"/>
+            </Border.Effect>
+            <StackPanel>
+                <DockPanel Margin="16,14,10,12">
+                    <Button DockPanel.Dock="Right" Click="DismissStockAlert_Click" ToolTip="Đóng thông báo"
+                            AutomationProperties.Name="Đóng thông báo" Focusable="False" Cursor="Hand"
+                            VerticalAlignment="Top" Width="30" Height="30">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="CloseArea" Background="Transparent" CornerRadius="7">
+                                    <Path Data="M0,0 L11,11 M11,0 L0,11" Stroke="White" StrokeThickness="1.6"
+                                          VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="CloseArea" Property="Background" Value="#565962"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    <Border Width="38" Height="38" CornerRadius="19" Background="#59393E"
+                            Margin="0,2,12,0" VerticalAlignment="Top">
+                        <Path Data="M11,2 L21,20 H1 Z M11,8 V13 M11,16 V17" Stroke="#FF9797"
+                              StrokeThickness="2" StrokeLineJoin="Round" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Margin="0,0,4,0">
+                        <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="16" Foreground="White"/>
+                        <TextBlock Text="{Binding Message}" Margin="0,4,0,0" TextWrapping="Wrap" FontSize="14" Foreground="#F2F3F6"/>
+                    </StackPanel>
+                </DockPanel>
+                <Border Background="#55585F" CornerRadius="3" Height="5" Margin="10,0,10,8">
+                    <Border Background="#FF5159" CornerRadius="3">
+                        <Border.RenderTransform>
+                            <ScaleTransform x:Name="StockCountdown" ScaleX="1"/>
+                        </Border.RenderTransform>
+                    </Border>
+                </Border>
+            </StackPanel>
         </Border>
     </Grid>
 </Window>

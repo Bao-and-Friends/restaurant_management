@@ -7,11 +7,68 @@ using RestaurantShared.Models.SQLData;
 
 namespace RestaurantAPI.Services.Implement
 {
-    public class DishService(IDishRepository dishRepo, IDishNotifier dishNotifier) : IDishService
+    public class DishService(IDishRepository dishRepo, IDishNotifier dishNotifier,
+        IRecipeRepository recipes, IStockRepository stock, IUnitOfWork uow) : IDishService
     {
-        public async Task<IEnumerable<DishDATA>> GetAllDishesAsync()
+        public async Task<IEnumerable<DishDATA>> GetAllDishesAsync(bool includeStock)
         {
-            return await dishRepo.GetAllDishesAsync();
+            var dishes = (await dishRepo.GetAllDishesAsync()).ToDictionary(d => d.MonID);
+            var lines = await recipes.GetRecipesAsync();
+            foreach (var line in includeStock ? lines : OrderLimits(lines))
+                if (dishes.TryGetValue(line.MonID, out var dish))
+                    dish.DinhLuong.Add(line);
+            return dishes.Values;
+        }
+
+        // Chỉ quản lý xem tên, đơn vị và tồn kho thật. Nhân viên nhận hạn mức
+        // theo đơn vị quy đổi chung để kiểm tra giỏ gồm nhiều món dùng cùng nguyên liệu.
+        private static IEnumerable<RecipeIngredient> OrderLimits(List<RecipeIngredient> lines)
+        {
+            static decimal Gcd(decimal a, decimal b)
+            {
+                while (b != 0) (a, b) = (b, a % b);
+                return a;
+            }
+            int key = 0;
+            foreach (var group in lines.GroupBy(x => x.NguyenLieuID))
+            {
+                key++;
+                var unit = group.Select(x => x.SoLuongCan).Aggregate(Gcd);
+                foreach (var line in group)
+                    yield return new(line.MonID, key, line.SoLuongCan / unit,
+                        decimal.Floor(line.SoLuongTon / unit), null, null);
+            }
+        }
+
+        public async Task<ErrorOr<Success>> UpdateRecipeAsync(int monId, UpdateRecipeRequest request)
+        {
+            if (request.Items == null || request.Original == null || request.Items.Any(i => i == null) ||
+                request.Original.Any(i => i == null) ||
+                request.Items.DistinctBy(i => i.NguyenLieuID).Count() != request.Items.Count)
+                return Error.Validation("Recipe.Invalid", "Danh sách nguyên liệu thiếu hoặc bị trùng.");
+
+            var ingredients = (await stock.GetAllIngredientsAsync()).ToDictionary(n => n.NguyenLieuID);
+            foreach (var item in request.Items)
+            {
+                if (!ingredients.TryGetValue(item.NguyenLieuID, out var ingredient))
+                    return Error.Validation("Recipe.Unknown", "Nguyên liệu không tồn tại.");
+                if (!RecipeIngredient.ValidQuantity(item.SoLuongCan, ingredient.DonViTinh))
+                    return Error.Validation("Recipe.Quantity", $"Định lượng {ingredient.TenNL} không hợp lệ.");
+            }
+            await uow.BeginTransactionAsync();
+            try
+            {
+                if (!await recipes.LockDishAsync(monId))
+                    return Error.NotFound("Recipe.Dish", "Món không tồn tại.");
+                var current = await recipes.ReadLinesAsync(monId);
+                if (!current.SequenceEqual(request.Original.OrderBy(r => r.NguyenLieuID)))
+                    return Error.Conflict("Recipe.Changed", "Định lượng đã được chỉnh trên máy khác. Hãy mở lại để kiểm tra.");
+                await recipes.ReplaceAsync(monId, request.Items);
+                await uow.CommitAsync();
+            }
+            finally { await uow.RollbackAsync(); }
+            await dishNotifier.NotifyDishCatalogChangedAsync();
+            return Result.Success;
         }
 
         public async Task<IEnumerable<DishCategoryDATA>> GetCategoriesAsync()

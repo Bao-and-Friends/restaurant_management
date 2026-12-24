@@ -13,6 +13,13 @@ public partial class MenuView : UserControl
         InitializeComponent();
     }
 
+    private async void Recipe_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MenuViewModel { CanManageDishes: true } vm) return;
+        var dialog = new RecipeModal(vm.CreateRecipeEditor()) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true) await vm.LoadMenuAsync();
+    }
+
     private async void AddDish_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is MenuViewModel { CanManageDishes: true } vm)

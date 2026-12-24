@@ -34,6 +34,7 @@ public class MenuViewModel : ViewModelBase
         }
     }
 
+    public RecipeViewModel CreateRecipeEditor() => new(_api, _catalog.Dishes.Values);
     public bool HasLoadError => LoadError != null;
     public bool IsManager => string.Equals(_api.CurrentStaff?.VaiTro?.Trim(), "Quản lý", StringComparison.OrdinalIgnoreCase);
     public bool CanManageDishes => IsManager && !IsLoading && Categories.Count > 0;

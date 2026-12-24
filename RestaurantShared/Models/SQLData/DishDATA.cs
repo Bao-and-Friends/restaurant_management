@@ -13,6 +13,7 @@ namespace RestaurantShared.Models.SQLData
         public string MoTa { get; set; } = string.Empty;
         public string? TrangThai { get; set; }
 
+        public List<RestaurantShared.DTOs.RecipeIngredient> DinhLuong { get; set; } = [];
         public static bool IsAvailableForOrdering(string? status) =>
             string.Equals(status?.Trim(), "Đang bán", StringComparison.OrdinalIgnoreCase);
     }

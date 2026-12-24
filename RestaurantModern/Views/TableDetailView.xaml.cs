@@ -17,12 +17,7 @@ public partial class TableDetailView : UserControl
         if (DataContext is not TableDetailViewModel vm || vm.IsLoading)
             return;
 
-        var dlg = new OrderModal(vm.Table.TenBan, vm.GetDishCatalogAsync, async items =>
-        {
-            if (vm.IsLoading) return false;
-            await vm.AddOrderItemsAsync(items);
-            return true;
-        })
+        var dlg = new OrderModal(vm.Table.TenBan, vm.GetDishCatalogAsync, vm.AddOrderItemsAsync)
         {
             Owner = Window.GetWindow(this)
         };

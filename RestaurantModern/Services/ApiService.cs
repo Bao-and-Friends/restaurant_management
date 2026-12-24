@@ -781,6 +781,12 @@ public class ApiService : IApiService
     public Task<ApiResponse> DeleteTableAsync(int banId)
         => SendApiRequestAsync(() => _http.DeleteAsync($"api/table/{banId}"));
 
+    public Task<ApiResponse> UpdateRecipeAsync(int monId, UpdateRecipeRequest request)
+        => SendTypedActionAsync(
+            () => _http.PutAsJsonAsync($"api/dish/{monId}/recipe", request),
+            msg => new ApiResponse(false, msg), "Chỉ Quản lý mới được sửa định lượng.",
+            checkWriteOutcome: true);
+
     public Task<DishActionResponse> UpdateDishAsync(int monId, UpdateDishRequest request)
         => SendTypedActionAsync(
             () => _http.PutAsJsonAsync($"api/dish/{monId}", request),
@@ -819,18 +825,17 @@ public class ApiService : IApiService
 
     public async Task<List<IngredientDto>> GetStockAsync()
     {
-        if (Token == OfflineToken) return [];
+        if (Token == OfflineToken) throw new InvalidOperationException("Không thể tải kho khi ngoại tuyến.");
         try
         {
-            using var res = await _http.GetAsync("api/stock");
+            var items = await GetListAsync<IngredientDto>("api/stock");
             IsServerConnected = true;
-            if (!res.IsSuccessStatusCode) return [];
-            return await res.Content.ReadFromJsonAsync<List<IngredientDto>>(JsonOptions) ?? [];
+            return items.ToList();
         }
-        catch
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
             IsServerConnected = false;
-            return [];
+            throw;
         }
     }
 

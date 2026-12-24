@@ -186,7 +186,10 @@ namespace RestaurantAPI.DAO.Implement
             var sql = $@"
                 DECLARE @now datetime2 = DATEADD(hour, 7, SYSUTCDATETIME());
                 SELECT KhuyenMaiID, MaKM, TenKM, LoaiKM, GiaTri, ISNULL(DieuKienToiThieu,0) AS DieuKienToiThieu,
-                       NgayKetThuc, MonTangID, SoLuongTang, gift.TenMonTang, CASE
+                       NgayKetThuc, MonTangID, SoLuongTang, gift.TenMonTang,
+                       (SELECT FLOOR(MIN(n.SoLuongTon / r.SoLuongCan))
+                        FROM dbo.DINHLUONG_MONAN r JOIN dbo.NGUYENLIEU n ON n.NguyenLieuID = r.NguyenLieuID
+                        WHERE r.MonID = MonTangID) AS SoPhanTangConLai, CASE
                          WHEN TrangThai <> N'Đang áp dụng' THEN TrangThai
                          WHEN CONVERT(date,@now) < NgayBatDau THEN N'Chưa bắt đầu'
                          WHEN CONVERT(date,@now) > NgayKetThuc THEN N'Hết hạn'

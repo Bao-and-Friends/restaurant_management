@@ -11,6 +11,7 @@ public class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly IApiService _api;
     private readonly Action _onLogout;
+    public StockAlertMonitor StockAlerts { get; }
     private bool _disposed;
 
     private ViewModelBase _currentViewModel;
@@ -75,6 +76,7 @@ public class MainViewModel : ViewModelBase, IDisposable
     {
         _api = api;
         _onLogout = onLogout;
+        StockAlerts = new(api);
 
         LogoutCommand = new RelayCommand(() =>
         {
@@ -145,8 +147,17 @@ public class MainViewModel : ViewModelBase, IDisposable
     {
         Application.Current?.Dispatcher.InvokeAsync(async () =>
         {
+            if (_disposed) return;
+            if (CurrentViewModel is StockViewModel stock)
+            {
+                await stock.LoadStockAsync();
+                return;
+            }
+            _ = StockAlerts.RefreshAsync();
             if (CurrentViewModel is MenuViewModel menu)
                 await menu.LoadMenuAsync();
+            else if (CurrentViewModel is PaymentViewModel payment)
+                await payment.RefreshOffersAsync();
             else if (CurrentViewModel is TableDetailViewModel detail)
                 await detail.LoadSessionAsync();
         });
@@ -239,7 +250,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         var allItems = new List<NavigationItem>
         {
             new() { Tag = "home", Title = "Tổng quan", Icon = "🏠", Subtitle = "Tình hình nhà hàng tổng quan" },
-            new() { Tag = "tables", Title = "Quản lý bàn", Icon = "🪑", Subtitle = "Theo dõi trạng thái bàn theo thời gian thực" },
+            new() { Tag = "tables", Title = "Quản lý bàn", Icon = string.Empty, Subtitle = "Theo dõi trạng thái bàn theo thời gian thực" },
             new() { Tag = "payment", Title = "Thanh toán", Icon = "💳", Subtitle = "Thanh toán hóa đơn bàn đang dùng" },
             new() { Tag = "invoices", Title = "Hóa đơn", Icon = "📄", Subtitle = "Lịch sử hóa đơn và chứng từ thanh toán" },
             new() { Tag = "menu", Title = "Thực đơn", Icon = "🍲", Subtitle = "Danh sách món ăn và giá bán" },
@@ -318,7 +329,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             case "stock":
                 ActivePageTitle = "Quản lý kho";
                 ActivePageSubtitle = "Theo dõi tồn kho thực phẩm, nước giải khát và cảnh báo định mức.";
-                CurrentViewModel = new StockViewModel(_api);
+                CurrentViewModel = new StockViewModel(_api, StockAlerts);
                 break;
             case "staff":
                 ActivePageTitle = "Nhân viên";

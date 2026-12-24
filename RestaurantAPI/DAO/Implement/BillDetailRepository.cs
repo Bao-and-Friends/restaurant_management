@@ -15,7 +15,10 @@ namespace RestaurantAPI.DAO.Implement
                     ct.MonID,
                     m.MaMon,
                     m.TenMon,
-                    m.TrangThai AS TrangThaiMon,
+                    CASE WHEN m.TrangThai = N'Đang bán' AND EXISTS (
+                        SELECT 1 FROM DINHLUONG_MONAN r JOIN NGUYENLIEU n ON n.NguyenLieuID = r.NguyenLieuID
+                        WHERE r.MonID = m.MonID AND r.SoLuongCan > n.SoLuongTon)
+                        THEN N'Thiếu nguyên liệu' ELSE m.TrangThai END AS TrangThaiMon,
                     ISNULL(m.DonViTinh, N'') AS DonViTinh,
                     ct.SoLuong,
                     ct.DonGia,
@@ -83,13 +86,14 @@ namespace RestaurantAPI.DAO.Implement
                 session.Transaction);
         }
 
-        public async Task InsertOrderItemAsync(int hoaDonId, int monId, int soLuong, decimal donGia, string? ghiChu)
+        public async Task<int> InsertOrderItemAsync(int hoaDonId, int monId, int soLuong, decimal donGia, string? ghiChu)
         {
             string query = @"
                 INSERT INTO CHITIET_HOADON (HoaDonID, MonID, SoLuong, DonGia, GhiChu, ThoiGianGoi)
-                VALUES (@HoaDonID, @MonID, @SoLuong, @DonGia, @GhiChu, GETDATE())";
+                VALUES (@HoaDonID, @MonID, @SoLuong, @DonGia, @GhiChu, GETDATE());
+                SELECT CAST(SCOPE_IDENTITY() AS int);";
 
-            await session.Connect.ExecuteAsync(
+            return await session.Connect.ExecuteScalarAsync<int>(
                 query,
                 new { HoaDonID = hoaDonId, MonID = monId, SoLuong = soLuong, DonGia = donGia, GhiChu = ghiChu },
                 session.Transaction);

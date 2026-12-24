@@ -8,7 +8,11 @@ public record IngredientDto(
     decimal SoLuongTon,
     decimal DinhMucToiThieu,
     string TrangThai
-);
+)
+{
+    public IngredientDto() : this(0, "", "", "", 0, 0, "") { }
+    public decimal ThayDoi { get; init; }
+}
 
 public record StockReceiptRequest(
     int NguyenLieuID,

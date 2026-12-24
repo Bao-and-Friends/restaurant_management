@@ -13,6 +13,7 @@ public sealed class PromotionDto
 
     public int? MonTangID { get; init; }
     public int? SoLuongTang { get; init; }
+    public decimal? SoPhanTangConLai { get; init; }
     public string? TenMonTang { get; init; }
 
     public string? GiftText() => MonTangID.HasValue ? $"Tặng {SoLuongTang} × {TenMonTang}" : null;
@@ -96,6 +97,8 @@ public sealed record PromotionQuote(
             }
         }
 
+        // Chỉ phần tặng thêm mới tiêu hao kho khi thanh toán.
+        if (gift?.SoPhanTangConLai is decimal available && remaining > available) return null;
         decimal payable = subtotal - credit;
         if (payable < 0) return null;
         var amount = reduction?.LoaiKM switch
