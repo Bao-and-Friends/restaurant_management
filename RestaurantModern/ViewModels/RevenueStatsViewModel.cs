@@ -174,7 +174,7 @@ public class RevenueStatsViewModel : ViewModelBase
         var bestDish = report.TopDishes.FirstOrDefault();
         BestDishText = bestDish != null
             ? $"{bestDish.TenMon} · {bestDish.Percentage:0.#}%"
-            : "Chưa có dữ liệu món bán";
+            : "Chưa bán món chính";
     }
 
     private void BuildBarChart(IReadOnlyList<DailyRevenueItem> items)
@@ -327,11 +327,11 @@ public class RevenueStatsViewModel : ViewModelBase
         };
         var dishes = new List<TopSellingDishItem>
         {
-            new(1, "Gà chiên giòn", 160, 15_200_000m, 32m, "#2563EB"),
-            new(2, "Khoai tây chiên", 120, 5_400_000m, 24m, "#60A5FA"),
-            new(3, "Cơm chiên hải sản", 90, 11_700_000m, 18m, "#10B981"),
-            new(4, "Nước ngọt", 80, 2_000_000m, 16m, "#F59E0B"),
-            new(5, "Bia lon", 50, 1_500_000m, 10m, "#8B5CF6")
+            new(19, "Mì Xào Hải Sản", 80, 7_920_000m, 32m, "#2563EB"),
+            new(3, "Bò Nướng Sa Tế", 60, 8_940_000m, 24m, "#60A5FA"),
+            new(21, "Cơm Chiên Hải Sản", 45, 4_905_000m, 18m, "#10B981"),
+            new(14, "Ếch Xào Sả Ớt", 40, 4_760_000m, 16m, "#F59E0B"),
+            new(5, "Lẩu Thái Hải Sản", 25, 7_475_000m, 10m, "#8B5CF6")
         };
         ApplyReport(new RevenueReportResponse(
             false,
@@ -344,6 +344,6 @@ public class RevenueStatsViewModel : ViewModelBase
             4,
             daily,
             dishes,
-            500), isLive: false);
+            dishes.Sum(d => d.TotalQuantity)), isLive: false);
     }
 }

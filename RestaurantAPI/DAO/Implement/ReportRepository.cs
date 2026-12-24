@@ -65,11 +65,13 @@ namespace RestaurantAPI.DAO.Implement
                 FROM CHITIET_HOADON ct
                 JOIN HOADON hd ON ct.HoaDonID = hd.HoaDonID
                 JOIN MONAN m ON ct.MonID = m.MonID
+                JOIN DANHMUCMON dm ON dm.DanhMucID = m.DanhMucID
                 WHERE hd.TrangThai = N'Đã thanh toán'
+                  AND dm.TenDanhMuc IN (N'Món Nướng - Chiên', N'Lẩu & Nước Dùng', N'Món No')
                   AND COALESCE(hd.ThoiGianRa, hd.ThoiGianVao) >= @FromDate
                   AND COALESCE(hd.ThoiGianRa, hd.ThoiGianVao) < @ToDateExclusive
                 GROUP BY m.MonID, m.TenMon
-                ORDER BY TotalQuantity DESC, TotalRevenue DESC;";
+                ORDER BY TotalQuantity DESC, TotalRevenue DESC, m.MonID;";
 
             var rows = await session.Connect.QueryAsync<TopSellingDishItem>(
                 sql,

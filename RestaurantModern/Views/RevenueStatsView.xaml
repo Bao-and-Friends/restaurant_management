@@ -161,8 +161,8 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="0" Text="Top 5 món bán chạy" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
-                        <TextBlock Grid.Row="1" Text="Tỷ trọng số lượng món đã phục vụ" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,4,0,12"/>
+                        <TextBlock Grid.Row="0" Text="Top 5 món chính bán chạy" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}"/>
+                        <TextBlock Grid.Row="1" Text="Tỷ lệ theo số phần bán ra trong Top 5" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,4,0,12"/>
 
                         <!-- Donut Ring Container -->
                         <Grid Grid.Row="2" Width="176" Height="176" HorizontalAlignment="Center" Margin="0,4,0,16">
@@ -184,7 +184,7 @@
 
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <TextBlock Text="{Binding TotalSoldQuantity}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" HorizontalAlignment="Center"/>
-                                <TextBlock Text="phần / lon" FontSize="11.5" Foreground="{StaticResource Brush.Text.Secondary}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="phần" FontSize="11.5" Foreground="{StaticResource Brush.Text.Secondary}" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Grid>
 
@@ -224,7 +224,7 @@
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="{Binding BestDishText}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="Món có số lượng bán cao nhất" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,4,0,0"/>
+                            <TextBlock Text="Món chính bán chạy nhất" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,4,0,0"/>
                         </StackPanel>
                     </UniformGrid>
                 </StackPanel>
