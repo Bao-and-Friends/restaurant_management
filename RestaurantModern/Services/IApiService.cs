@@ -21,6 +21,7 @@ public interface IApiService
     event Action<OrderNotice>? NewOrder;
     event Action<int>? OrderRead;
     event Action<VatSettings>? VatChanged;
+    event Action? ActivityLogChanged;
     event Action? PromotionsChanged;
     event Action<BillOrderUpdatedNotification>? BillOrderUpdated;
     event Action? DishCatalogChanged;
@@ -72,6 +73,7 @@ public interface IApiService
     Task<BillWithDetailsResponse> AddOrderItemsAsync(int hoaDonId, List<OrderItemRequest> items);
     Task<BillWithDetailsResponse> UpdateOrderItemAsync(int chiTietId, UpdateOrderItemRequest request);
     Task<BillWithDetailsResponse> RemoveOrderItemAsync(int chiTietId, string? lyDo = null);
+    Task<IReadOnlyList<ActivityLogDto>> GetActivityLogsAsync();
     Task<IReadOnlyList<OrderHistoryDto>> GetOrderHistoryAsync(int billId);
     Task<IReadOnlyList<OrderNotice>> GetNotificationsAsync();
     Task<ApiResponse> MarkOrderReadAsync(int id);

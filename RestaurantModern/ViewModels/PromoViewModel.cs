@@ -24,7 +24,7 @@ public class PromoViewModel : ViewModelBase
     private bool _loading, _reloadRequested, _writing;
     public bool IsManager => _api.CurrentStaff?.VaiTro?.Trim() == "Quản lý";
     public bool CanCreate => IsManager && !_loading && !_writing;
-    public PromotionEditorViewModel CreateEditor(PromotionDto? source = null) => new(_api, _catalog, source);
+    public PromotionEditorViewModel CreateEditor(PromotionDto? source = null) => new(_api, source);
 
     public async Task ChangeAsync(PromotionDto source, bool delete)
     {

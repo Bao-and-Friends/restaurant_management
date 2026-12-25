@@ -52,6 +52,12 @@ public class ApiService : IApiService
         remove => _signalR.VatChanged -= value;
     }
 
+    public event Action? ActivityLogChanged
+    {
+        add => _signalR.ActivityLogChanged += value;
+        remove => _signalR.ActivityLogChanged -= value;
+    }
+
     public event Action? PromotionsChanged
     {
         add => _signalR.PromotionsChanged += value;
@@ -719,6 +725,9 @@ public class ApiService : IApiService
         var query = string.IsNullOrWhiteSpace(lyDo) ? "" : $"?lyDo={Uri.EscapeDataString(lyDo.Trim())}";
         return SendBillRequestAsync(() => _http.DeleteAsync($"api/bill/items/{chiTietId}{query}"), isWrite: true);
     }
+
+    public Task<IReadOnlyList<ActivityLogDto>> GetActivityLogsAsync()
+        => GetListAsync<ActivityLogDto>("api/activitylogs");
 
     public Task<IReadOnlyList<OrderHistoryDto>> GetOrderHistoryAsync(int billId)
         => GetListAsync<OrderHistoryDto>($"api/bill/{billId}/history");

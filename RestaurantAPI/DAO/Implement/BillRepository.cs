@@ -250,20 +250,21 @@ namespace RestaurantAPI.DAO.Implement
                 args, session.Transaction) == 1;
         }
 
-        public async Task<bool> TryDeletePromotionAsync(int id) =>
-            await session.Connect.ExecuteAsync($@"
-                DELETE km FROM dbo.KHUYENMAI km WITH (UPDLOCK, HOLDLOCK)
+        public async Task<string?> TryDeletePromotionAsync(int id) =>
+            await session.Connect.QuerySingleOrDefaultAsync<string>($@"
+                DELETE km OUTPUT DELETED.MaKM FROM dbo.KHUYENMAI km WITH (UPDLOCK, HOLDLOCK)
                 WHERE km.KhuyenMaiID=@id AND km.DaSuDung=0 AND {Unreferenced}",
-                new { id }, session.Transaction) == 1;
+                new { id }, session.Transaction);
 
-        public async Task<bool> SetPromotionPausedAsync(int id, bool paused)
+        public async Task<string?> SetPromotionPausedAsync(int id, bool paused)
         {
-            return await session.Connect.ExecuteAsync(@"
+            return await session.Connect.QuerySingleOrDefaultAsync<string>(@"
                 UPDATE dbo.KHUYENMAI SET TrangThai = CASE WHEN @paused=1 THEN N'Tạm ngưng' ELSE N'Đang áp dụng' END
+                OUTPUT INSERTED.MaKM
                 WHERE KhuyenMaiID=@id AND ((@paused=1 AND TrangThai=N'Đang áp dụng')
                     OR (@paused=0 AND TrangThai=N'Tạm ngưng' AND NgayKetThuc>=CONVERT(date, DATEADD(hour,7,SYSUTCDATETIME()))
                         AND (SoLuongToiDa IS NULL OR DaSuDung<SoLuongToiDa)))",
-                new { id, paused }, session.Transaction) == 1;
+                new { id, paused }, session.Transaction);
         }
 
         public async Task<bool> TryRedeemPromotionAsync(int id) =>

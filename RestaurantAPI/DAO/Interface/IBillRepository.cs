@@ -35,8 +35,8 @@ namespace RestaurantAPI.DAO.Interface
             string? maGiaoDich,
             string? ghiChu);
         Task<bool> TryUpdatePromotionAsync(int id, CreatePromotionRequest request);
-        Task<bool> TryDeletePromotionAsync(int id);
-        Task<bool> SetPromotionPausedAsync(int id, bool paused);
+        Task<string?> TryDeletePromotionAsync(int id);
+        Task<string?> SetPromotionPausedAsync(int id, bool paused);
         Task<VatSettings> GetVatSettingsAsync();
         Task<VatSettings?> UpdateVatSettingsAsync(VatSettings settings);
     }

@@ -330,14 +330,12 @@ public partial class OrderModal : Window
         LstSelectedItems.IsEnabled = !_isConfirming;
         BtnCloseOrder.IsEnabled = !_isConfirming;
         BtnCancelOrder.IsEnabled = !_isConfirming;
-        var plan = _catalog.PreviewOrder(SelectedItems);
-        TxtStockPreview.Text = plan.Preview;
-        StockPreview.Visibility = _catalogReady && plan.Preview.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var valid = _catalog.UpdateAvailability(SelectedItems);
         LstDishes.Items.Refresh();
         foreach (var item in SelectedItems)
             item.CanIncreaseQuantity = !_isConfirming && CanOrder(item.MonID);
 
-        bool hasUnavailableSelection = _catalogReady && !plan.Valid;
+        bool hasUnavailableSelection = _catalogReady && !valid;
         TxtOrderStatus.Visibility = hasUnavailableSelection ? Visibility.Visible : Visibility.Collapsed;
         LstDishes.IsEnabled = _catalogReady && !_isConfirming;
         UpdateConfirmation();
@@ -363,7 +361,7 @@ public partial class OrderModal : Window
         {
             _priceChanged = false;
             if (!await RefreshDishesAsync() || _priceChanged || SelectedItems.Count == 0 ||
-                !_catalog.PreviewOrder(SelectedItems).Valid) return;
+                !_catalog.UpdateAvailability(SelectedItems)) return;
 
             var note = TxtOrderNotes.Text.Trim();
             foreach (var item in SelectedItems)

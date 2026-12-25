@@ -4,6 +4,7 @@ using Microsoft.IdentityModel.Tokens;
 using RestaurantAPI.DAO.Interface;
 using RestaurantAPI.Models.Configuration;
 using RestaurantAPI.Services.Interface;
+using RestaurantAPI.Services.Interface.IHubs;
 using RestaurantShared.DTOs;
 using RestaurantShared.Models.SQLData;
 using System.IdentityModel.Tokens.Jwt;
@@ -19,6 +20,8 @@ namespace RestaurantAPI.Services.Implement
         IOptions<JwtConfig> config,
        IAccountRepository AccRepo, 
        IStaffRepository StaffRepo,
+        IActivityLogRepository activityLog,
+        IBillNotifier notifier,
         OTPService otpService,
         MailService mailService) : IAuthService
     {
@@ -47,6 +50,8 @@ namespace RestaurantAPI.Services.Implement
                 return InvalidCredentials;
 
             string token = GenerateToken(staff, username);
+            await activityLog.WriteAsync(staff.NhanVienID, "Hệ thống", "Đăng nhập thành công vào hệ thống");
+            await notifier.NotifyActivityLogChangedAsync();
             return new LoginResponse(true, token, staff, "Đăng nhập thành công!");
         }
 

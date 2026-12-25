@@ -113,7 +113,9 @@ namespace RestaurantAPI.Controllers
         [HttpPost("{banId:int}/finish-cleaning")]
         public async Task<IActionResult> FinishCleaning(int banId)
         {
-            var result = await billService.FinishCleaningTableAsync(banId);
+            var staffId = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffId.IsError) return this.Problem(staffId.Errors);
+            var result = await billService.FinishCleaningTableAsync(banId, staffId.Value);
             return result.Match(
                 _ => Ok(new ApiResponse(true, "Đã xác nhận dọn bàn xong!")),
                 errors => this.Problem(errors)

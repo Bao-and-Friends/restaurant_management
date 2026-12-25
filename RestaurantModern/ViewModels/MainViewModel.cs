@@ -98,6 +98,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.OrderRead += OnOrderRead;
         _api.VatChanged += OnVatChanged;
         _api.PromotionsChanged += OnPromotionsChanged;
+        _api.ActivityLogChanged += OnActivityLogChanged;
         _api.DishCatalogChanged += OnDishCatalogChanged;
         _api.NewAccountCreated += OnNewAccountCreated;
         _api.StaffUpdated += OnStaffUpdated;
@@ -219,6 +220,15 @@ public class MainViewModel : ViewModelBase, IDisposable
         _ => RefreshTableViewAsync()
     };
 
+    private void OnActivityLogChanged()
+    {
+        Application.Current?.Dispatcher.InvokeAsync(async () =>
+        {
+            if (!_disposed && CurrentViewModel is LogsViewModel logs)
+                await logs.LoadAsync();
+        });
+    }
+
     private void OnPromotionsChanged()
     {
         Application.Current?.Dispatcher.InvokeAsync(async () =>
@@ -239,6 +249,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             {
                 _ = Inbox.RefreshAsync();
                 if (CurrentViewModel is PromoViewModel) OnPromotionsChanged();
+                if (CurrentViewModel is LogsViewModel logs) await logs.LoadAsync();
             }
             if (CurrentViewModel is ChatViewModel chat)
                 chat.OnRealtimeConnectionChanged(connected);
@@ -280,6 +291,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.OrderRead -= OnOrderRead;
         _api.VatChanged -= OnVatChanged;
         _api.PromotionsChanged -= OnPromotionsChanged;
+        _api.ActivityLogChanged -= OnActivityLogChanged;
         _api.DishCatalogChanged -= OnDishCatalogChanged;
         _api.NewAccountCreated -= OnNewAccountCreated;
         _api.StaffUpdated -= OnStaffUpdated;
@@ -400,7 +412,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             case "logs":
                 ActivePageTitle = "Nhật ký hoạt động";
                 ActivePageSubtitle = "Lịch sử thao tác người dùng và kiểm toán hệ thống.";
-                CurrentViewModel = new LogsViewModel();
+                CurrentViewModel = new LogsViewModel(_api);
                 break;
             case "profile":
                 ActivePageTitle = "Hồ sơ";

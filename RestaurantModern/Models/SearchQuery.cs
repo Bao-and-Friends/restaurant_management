@@ -14,6 +14,9 @@ internal readonly struct SearchQuery(string? text)
     private readonly string _prefix = Normalize(text);
     public bool IsEmpty => _prefix.Length == 0;
 
+    public bool MatchesAnywhere(string? value) =>
+        IsEmpty || Normalize(value).Contains(_prefix, StringComparison.Ordinal);
+
     public bool Matches(string? value)
     {
         if (IsEmpty) return true;

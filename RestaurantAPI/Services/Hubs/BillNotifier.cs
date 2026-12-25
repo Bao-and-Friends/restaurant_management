@@ -37,6 +37,9 @@ namespace RestaurantAPI.Services.Hubs
         public Task NotifyOrderReadAsync(string userId, int id) =>
             SendAsync(hubContext.Clients.User(userId), "OrderRead", id);
 
+        public Task NotifyActivityLogChangedAsync() =>
+            SendAsync(hubContext.Clients.Group("Quản lý"), "ActivityLogChanged", true);
+
         public Task NotifyPromotionsChangedAsync() =>
             SendAsync(hubContext.Clients.Groups("Quản lý", "Thu ngân"), "PromotionsChanged", true);
 

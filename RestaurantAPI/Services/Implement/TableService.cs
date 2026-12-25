@@ -8,7 +8,7 @@ using RestaurantShared.Models.SQLData;
 namespace RestaurantAPI.Services.Implement
 {
     public class TableService(ITableRepository tableRepo, IReservationRepository reservations,
-        IUnitOfWork uow, IBillNotifier notifier, IBillRepository billRepo) : ITableService
+        IActivityLogRepository activityLog, IUnitOfWork uow, IBillNotifier notifier, IBillRepository billRepo) : ITableService
     {
         public async Task<IEnumerable<TableDATA>> GetAllTablesAsync()
         {
@@ -42,6 +42,7 @@ namespace RestaurantAPI.Services.Implement
                     return Error.Conflict("Table.Unavailable", "Bàn không còn trống. Vui lòng chọn bàn khác.");
                 if (!await reservations.TryInsertAsync(banId, nhanVienId, request))
                     return Error.Conflict("Reservation.Conflict", "Bàn đã có phiếu, hóa đơn hoặc sức chứa vừa thay đổi.");
+                await activityLog.WriteAsync(nhanVienId, "Quản lý bàn", "Đặt bàn", table.TenBan);
                 await uow.CommitAsync();
             }
             finally
@@ -49,6 +50,7 @@ namespace RestaurantAPI.Services.Implement
                 await uow.RollbackAsync();
             }
 
+            await notifier.NotifyActivityLogChangedAsync();
             await notifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
                 banId, table.MaBan, table.TenBan, "Đã Đặt", null, null));
             return Result.Success;

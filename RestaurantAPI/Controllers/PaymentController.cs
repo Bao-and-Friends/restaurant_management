@@ -20,7 +20,9 @@ namespace RestaurantAPI.Controllers
         [HttpPost("promotions")]
         public async Task<IActionResult> CreatePromotion([FromBody] CreatePromotionRequest request)
         {
-            var result = await billService.CreatePromotionAsync(request);
+            var staffId = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffId.IsError) return this.Problem(staffId.Errors);
+            var result = await billService.CreatePromotionAsync(request, staffId.Value);
             return result.Match(
                 _ => Ok(new ApiResponse(true, "Đã tạo mã khuyến mãi.")),
                 errors => this.Problem(errors));
@@ -44,23 +46,33 @@ namespace RestaurantAPI.Controllers
         [HttpPut("promotions/{id:int}")]
         public async Task<IActionResult> UpdatePromotion(int id, [FromBody] CreatePromotionRequest request)
         {
-            var result = await billService.UpdatePromotionAsync(id, request);
+            var staffId = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffId.IsError) return this.Problem(staffId.Errors);
+            var result = await billService.UpdatePromotionAsync(id, request, staffId.Value);
             return result.Match(_ => Ok(new ApiResponse(true, "Đã lưu thay đổi.")), errors => this.Problem(errors));
         }
 
         [Authorize(Roles = "Quản lý")]
         [HttpDelete("promotions/{id:int}")]
         public async Task<IActionResult> DeletePromotion(int id)
-            => await billService.DeletePromotionAsync(id)
+        {
+            var staffId = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffId.IsError) return this.Problem(staffId.Errors);
+            return await billService.DeletePromotionAsync(id, staffId.Value)
                 ? Ok(new ApiResponse(true, "Đã xóa mã khuyến mãi."))
                 : Conflict(new ApiResponse(false, "Mã không tồn tại hoặc đã được sử dụng. Có thể tạm ngưng mã đã dùng."));
+        }
 
         [Authorize(Roles = "Quản lý")]
         [HttpPut("promotions/{id:int}/status")]
         public async Task<IActionResult> SetPromotionPaused(int id, [FromBody] bool paused)
-            => await billService.SetPromotionPausedAsync(id, paused)
+        {
+            var staffId = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffId.IsError) return this.Problem(staffId.Errors);
+            return await billService.SetPromotionPausedAsync(id, paused, staffId.Value)
                 ? Ok(new ApiResponse(true, paused ? "Đã tạm ngưng mã." : "Đã kích hoạt lại mã."))
                 : Conflict(new ApiResponse(false, "Mã đã thay đổi, hết hạn hoặc hết lượt."));
+        }
 
         [Authorize(Roles = "Quản lý,Thu ngân")]
         [HttpGet("vat")]
@@ -71,7 +83,9 @@ namespace RestaurantAPI.Controllers
         [HttpPut("vat")]
         public async Task<IActionResult> UpdateVat([FromBody] VatSettings settings)
         {
-            var result = await billService.UpdateVatSettingsAsync(settings);
+            var staffId = await this.ResolveStaffIdAsync(staffRepo);
+            if (staffId.IsError) return this.Problem(staffId.Errors);
+            var result = await billService.UpdateVatSettingsAsync(settings, staffId.Value);
             return result.Match(value => Ok(new VatSettingsResponse(true, "Đã lưu cấu hình VAT.", value)),
                 errors => this.Problem(errors));
         }

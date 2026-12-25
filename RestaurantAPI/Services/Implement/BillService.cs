@@ -15,6 +15,7 @@ namespace RestaurantAPI.Services.Implement
         IDishRepository dishRepo,
         IReservationRepository reservationRepo,
         IAdjustmentLogRepository adjustmentLogRepo,
+        IActivityLogRepository activityLog,
         IRecipeRepository recipes,
         IDishNotifier dishNotifier,
         IBillNotifier billNotifier) : IBillService
@@ -93,7 +94,7 @@ namespace RestaurantAPI.Services.Implement
                 return Error.Conflict("Bill.AlreadyOpen", $"Bàn '{table.TenBan}' đã có hóa đơn '{existingActiveBill.MaHoaDon}' chưa thanh toán!");
 
             string? normalizedNote = string.IsNullOrWhiteSpace(ghiChu) ? null : ghiChu.Trim();
-            int newBillId;
+            BillDATA? createdBill;
 
             await uow.BeginTransactionAsync();
             try
@@ -105,8 +106,13 @@ namespace RestaurantAPI.Services.Implement
                 if (status.Equals("Đã Đặt", StringComparison.OrdinalIgnoreCase))
                     await reservationRepo.MarkPendingReservationAsArrivedAsync(banId);
 
-                newBillId = await billRepo.CreateEmptyBillAsync(banId, nhanVienId, normalizedNote);
+                var newBillId = await billRepo.CreateEmptyBillAsync(banId, nhanVienId, normalizedNote);
+                createdBill = await billRepo.GetBillByIdAsync(newBillId);
+                if (createdBill is null)
+                    return Error.Failure("Bill.LoadFailed", "Không thể tải lại hóa đơn vừa tạo!");
 
+                await activityLog.WriteAsync(nhanVienId, "Quản lý bàn", "Mở bàn",
+                    $"{table.TenBan} · {createdBill.MaHoaDon}", createdBill.ThoiGianVao);
                 await uow.CommitAsync();
             }
             catch (Exception ex)
@@ -118,10 +124,7 @@ namespace RestaurantAPI.Services.Implement
                 await uow.RollbackAsync();
             }
 
-            var createdBill = await billRepo.GetBillByIdAsync(newBillId);
-            if (createdBill is null)
-                return Error.Failure("Bill.LoadFailed", "Không thể tải lại hóa đơn vừa tạo!");
-
+            await billNotifier.NotifyActivityLogChangedAsync();
             await billNotifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
                 table.BanID,
                 table.MaBan,
@@ -171,6 +174,7 @@ namespace RestaurantAPI.Services.Implement
                     "Đã hủy hóa đơn và trả bàn Trống",
                     normalizedReason);
 
+                await activityLog.WriteAsync(nhanVienId, "Quản lý bàn", "Hủy mở bàn", $"{table.TenBan} · {bill.MaHoaDon}");
                 await uow.CommitAsync();
             }
             catch (Exception ex)
@@ -182,6 +186,7 @@ namespace RestaurantAPI.Services.Implement
                 await uow.RollbackAsync();
             }
 
+            await billNotifier.NotifyActivityLogChangedAsync();
             await billNotifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
                 table.BanID,
                 table.MaBan,
@@ -194,7 +199,7 @@ namespace RestaurantAPI.Services.Implement
             return Result.Success;
         }
 
-        public async Task<ErrorOr<Success>> FinishCleaningTableAsync(int banId)
+        public async Task<ErrorOr<Success>> FinishCleaningTableAsync(int banId, int nhanVienId)
         {
             if (banId <= 0)
                 return Error.Validation("Table.InvalidId", "BanID không hợp lệ!");
@@ -211,9 +216,21 @@ namespace RestaurantAPI.Services.Implement
                     $"Bàn '{table.TenBan}' đang ở trạng thái '{table.TrangThai}', không ở trạng thái Chờ Dọn!");
             }
 
-            if (!await tableRepo.TryUpdateTableStatusAsync(banId, status, "Trống"))
-                return Error.Conflict("Table.StatusChanged", "Trạng thái bàn vừa thay đổi. Vui lòng tải lại.");
+            await uow.BeginTransactionAsync();
+            try
+            {
+                if (!await tableRepo.TryUpdateTableStatusAsync(banId, status, "Trống"))
+                    return Error.Conflict("Table.StatusChanged", "Trạng thái bàn vừa thay đổi. Vui lòng tải lại.");
 
+                await activityLog.WriteAsync(nhanVienId, "Quản lý bàn", "Dọn bàn xong", table.TenBan);
+                await uow.CommitAsync();
+            }
+            finally
+            {
+                await uow.RollbackAsync();
+            }
+
+            await billNotifier.NotifyActivityLogChangedAsync();
             await billNotifier.NotifyTableStatusChangedAsync(new TableStatusNotification(
                 table.BanID,
                 table.MaBan,
@@ -462,27 +479,40 @@ namespace RestaurantAPI.Services.Implement
             return Error.Conflict("Dish.Unavailable", $"Món '{dish.TenMon}' ({dish.MaMon}) hiện ở trạng thái '{status}', không thể gọi thêm.");
         }
 
-        public Task<ErrorOr<Success>> CreatePromotionAsync(CreatePromotionRequest request)
-            => SavePromotionAsync(null, request);
+        public Task<ErrorOr<Success>> CreatePromotionAsync(CreatePromotionRequest request, int nhanVienId)
+            => SavePromotionAsync(null, request, nhanVienId);
 
-        public Task<ErrorOr<Success>> UpdatePromotionAsync(int id, CreatePromotionRequest request)
-            => SavePromotionAsync(id, request);
+        public Task<ErrorOr<Success>> UpdatePromotionAsync(int id, CreatePromotionRequest request, int nhanVienId)
+            => SavePromotionAsync(id, request, nhanVienId);
 
-        public async Task<bool> DeletePromotionAsync(int id)
+        public Task<bool> DeletePromotionAsync(int id, int nhanVienId) =>
+            ChangePromotionAsync(nhanVienId, "Xóa mã", () => billRepo.TryDeletePromotionAsync(id));
+
+        public Task<bool> SetPromotionPausedAsync(int id, bool paused, int nhanVienId) =>
+            ChangePromotionAsync(nhanVienId, paused ? "Tạm ngưng mã" : "Kích hoạt lại mã",
+                () => billRepo.SetPromotionPausedAsync(id, paused));
+
+        private async Task<bool> ChangePromotionAsync(int nhanVienId, string action, Func<Task<string?>> change)
         {
-            if (!await billRepo.TryDeletePromotionAsync(id)) return false;
+            await uow.BeginTransactionAsync();
+            try
+            {
+                var code = await change();
+                if (code == null) return false;
+                await activityLog.WriteAsync(nhanVienId, "Khuyến mãi", $"{action} {code}");
+                await uow.CommitAsync();
+            }
+            finally
+            {
+                await uow.RollbackAsync();
+            }
+
+            await billNotifier.NotifyActivityLogChangedAsync();
             await billNotifier.NotifyPromotionsChangedAsync();
             return true;
         }
 
-        public async Task<bool> SetPromotionPausedAsync(int id, bool paused)
-        {
-            if (!await billRepo.SetPromotionPausedAsync(id, paused)) return false;
-            await billNotifier.NotifyPromotionsChangedAsync();
-            return true;
-        }
-
-        private async Task<ErrorOr<Success>> SavePromotionAsync(int? promotionId, CreatePromotionRequest request)
+        private async Task<ErrorOr<Success>> SavePromotionAsync(int? promotionId, CreatePromotionRequest request, int nhanVienId)
         {
             if (request.Validate() is { } error)
                 return Error.Validation("Promo.Invalid", error);
@@ -504,14 +534,18 @@ namespace RestaurantAPI.Services.Implement
                 }
                 else if (!await billRepo.TryCreatePromotionAsync(normalized))
                     return Error.Conflict("Promo.Duplicate", "Mã khuyến mãi đã tồn tại.");
+                var action = promotionId.HasValue ? "Sửa mã" : "Tạo mã";
+                await activityLog.WriteAsync(nhanVienId, "Khuyến mãi", $"{action} {normalized.MaKM}", normalized.TenKM);
                 await uow.CommitAsync();
-                await billNotifier.NotifyPromotionsChangedAsync();
-                return Result.Success;
             }
             finally
             {
                 await uow.RollbackAsync();
             }
+
+            await billNotifier.NotifyActivityLogChangedAsync();
+            await billNotifier.NotifyPromotionsChangedAsync();
+            return Result.Success;
         }
 
         public Task<IEnumerable<PromotionDto>> GetPromotionsAsync() => billRepo.GetPromotionsAsync();
@@ -525,6 +559,7 @@ namespace RestaurantAPI.Services.Implement
                 return Error.Validation("Payment.InvalidAmounts", "Phụ thu và giảm giá phải không âm. Tỷ lệ VAT phải từ 0 đến 1.");
 
             List<BillDetailDATA> items;
+            BillDATA? updatedBill;
             decimal tienThua;
             TableDATA? table;
             bool stockChanged = false;
@@ -655,6 +690,17 @@ namespace RestaurantAPI.Services.Implement
                 if (table is not null)
                     await tableRepo.UpdateTableStatusAsync(table.BanID, "Chờ Dọn");
 
+                updatedBill = await billRepo.GetBillByIdAsync(hoaDonId);
+                if (updatedBill?.ThoiGianRa is not DateTime closedAt)
+                    return Error.Failure("Payment.LoadFailed", "Không xác nhận được thời gian đóng hóa đơn.");
+
+                // Giờ khách ra trên hóa đơn là lúc chốt thanh toán. Dọn bàn là thao tác riêng.
+                var action = table == null ? "Thanh toán thành công" : "Thanh toán thành công · Khách ra";
+                var amount = tongThanhToan.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+                var details = $"{updatedBill.MaHoaDon} · {table?.TenBan ?? updatedBill.LoaiDon} · {amount} đ · {updatedBill.PhuongThucThanhToan}";
+                if (promotions.Count > 0)
+                    details += $" · Áp mã {string.Join(", ", promotions.Select(p => p.MaKM))}";
+                await activityLog.WriteAsync(nhanVienId, "Thanh toán", action, details, closedAt);
                 await uow.CommitAsync();
             }
             catch (InsufficientStockException)
@@ -669,9 +715,8 @@ namespace RestaurantAPI.Services.Implement
             {
                 await uow.RollbackAsync();
             }
+            await billNotifier.NotifyActivityLogChangedAsync();
             if (stockChanged) await dishNotifier.NotifyDishCatalogChangedAsync();
-
-            var updatedBill = await billRepo.GetBillByIdAsync(hoaDonId);
 
             if (table is not null)
             {
@@ -684,16 +729,13 @@ namespace RestaurantAPI.Services.Implement
                     hoaDonId));
             }
 
-            if (updatedBill is not null)
-            {
-                await billNotifier.NotifyBillOrderUpdatedAsync(new BillOrderUpdatedNotification(
-                    updatedBill.HoaDonID,
-                    updatedBill.BanID,
-                    updatedBill.MaHoaDon,
-                    updatedBill.TongTienHang,
-                    updatedBill.TongThanhToan,
-                    "Checkout"));
-            }
+            await billNotifier.NotifyBillOrderUpdatedAsync(new BillOrderUpdatedNotification(
+                updatedBill.HoaDonID,
+                updatedBill.BanID,
+                updatedBill.MaHoaDon,
+                updatedBill.TongTienHang,
+                updatedBill.TongThanhToan,
+                "Checkout"));
 
             return new CheckoutResponse(
                 true,
@@ -751,15 +793,29 @@ namespace RestaurantAPI.Services.Implement
 
         public Task<VatSettings> GetVatSettingsAsync() => billRepo.GetVatSettingsAsync();
 
-        public async Task<ErrorOr<VatSettings>> UpdateVatSettingsAsync(VatSettings settings)
+        public async Task<ErrorOr<VatSettings>> UpdateVatSettingsAsync(VatSettings settings, int nhanVienId)
         {
             if (settings.Version <= 0 || !VatSettings.IsValidPercent(settings.RatePercent))
                 return Error.Validation("Vat.Invalid", "Thuế suất từ 0,01% đến 100%, tối đa hai chữ số thập phân.");
 
-            // Một lệnh UPDATE có điều kiện, chỉ phát sự kiện sau khi SQL Server đã lưu.
-            var saved = await billRepo.UpdateVatSettingsAsync(settings);
-            if (saved == null)
-                return Error.Conflict("Vat.Changed", "Quản lý khác đã đổi VAT. Hãy tải lại cấu hình.");
+            VatSettings? saved;
+            await uow.BeginTransactionAsync();
+            try
+            {
+                saved = await billRepo.UpdateVatSettingsAsync(settings);
+                if (saved == null)
+                    return Error.Conflict("Vat.Changed", "Quản lý khác đã đổi VAT. Hãy tải lại cấu hình.");
+
+                await activityLog.WriteAsync(nhanVienId, "Thanh toán", "Cập nhật VAT",
+                    saved.Enabled ? $"Bật VAT {saved.RatePercent:0.##}%" : "Tắt VAT");
+                await uow.CommitAsync();
+            }
+            finally
+            {
+                await uow.RollbackAsync();
+            }
+
+            await billNotifier.NotifyActivityLogChangedAsync();
             await billNotifier.NotifyVatChangedAsync(saved);
             return saved;
         }

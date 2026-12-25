@@ -241,13 +241,6 @@
 
                         <!-- Bottom Controls -->
                         <StackPanel Grid.Row="2">
-                            <ScrollViewer x:Name="StockPreview" Visibility="Collapsed" MaxHeight="105"
-                                          VerticalScrollBarVisibility="Auto" Margin="0,0,0,8">
-                                <Border Background="{StaticResource Brush.Surface.Subtle}" Padding="10,7" CornerRadius="8">
-                                    <TextBlock x:Name="TxtStockPreview" TextWrapping="Wrap" FontSize="12"
-                                               Foreground="{StaticResource Brush.Text.Dark}"/>
-                                </Border>
-                            </ScrollViewer>
                             <TextBlock x:Name="QtyError" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"
                                        Foreground="{StaticResource Brush.Status.Danger}"/>
                             <TextBlock x:Name="TxtOrderStatus" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"

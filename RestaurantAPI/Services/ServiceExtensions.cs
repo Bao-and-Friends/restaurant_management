@@ -32,6 +32,7 @@ namespace RestaurantAPI.Services
             services.AddScoped<IRecipeRepository, RecipeRepository>();
             services.AddScoped<IBillDetailRepository, BillDetailRepository>();
             services.AddScoped<IReservationRepository, ReservationRepository>();
+            services.AddScoped<IActivityLogRepository, ActivityLogRepository>();
             services.AddScoped<IAdjustmentLogRepository, AdjustmentLogRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             // Nghiệp vụ (JWT, Mail, OTP)

@@ -86,29 +86,16 @@ public sealed class MenuCatalog
         return quantity > limit ? $"Kho chỉ đủ tối đa {limit:0} {dish.DonViTinh}." : null;
     }
 
-    public (bool Valid, string Preview) PreviewOrder(IEnumerable<OrderDetailItem> cart)
+    public bool UpdateAvailability(IEnumerable<OrderDetailItem> cart)
     {
         var totals = RequiredAmounts(cart, out var valid);
-        var preview = new List<string>();
-        var affected = new List<string>();
         foreach (var dish in Dishes.Values)
         {
             dish.Remaining = dish.DinhLuong.Min(r => (decimal?)r.Capacity(totals.GetValueOrDefault(r.NguyenLieuID)));
-            if (dish.ConMon && dish.Remaining == 0 && dish.Capacity > 0)
-                affected.Add(dish.TenMon);
+            if (dish.DinhLuong.Any(r => totals.TryGetValue(r.NguyenLieuID, out var needed) && needed > r.SoLuongTon))
+                valid = false;
         }
-        foreach (var r in Dishes.Values.SelectMany(d => d.DinhLuong).DistinctBy(r => r.NguyenLieuID))
-        {
-            if (!totals.TryGetValue(r.NguyenLieuID, out var needed)) continue;
-            var left = r.SoLuongTon - needed;
-            if (left < 0) valid = false;
-            if (r.TenNL != null)
-                preview.Add($"{r.TenNL}   {r.SoLuongTon:0.##} → {left:0.##} {r.DonViTinh}");
-        }
-        if (preview.Count > 0) preview.Insert(0, "Kho sau khi xác nhận");
-        if (valid && affected.Count > 0)
-            preview.Add("Sau đơn này không đủ để làm thêm: " + string.Join(", ", affected));
-        return (valid, string.Join(Environment.NewLine, preview));
+        return valid;
     }
 
     private static string ResolveIcon(string category)
