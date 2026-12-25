@@ -129,7 +129,7 @@ public class TableDetailViewModel : ViewModelBase
 
         IncreaseDishCommand = new AsyncRelayCommand(async p =>
         {
-            if (p is OrderDetailItem { CanIncreaseQuantity: true } item)
+            if (p is OrderDetailItem { CanIncreaseQuantity: true, SoLuong: < int.MaxValue } item)
                 await UpdateItemQuantityAsync(item, item.SoLuong + 1);
         }, _ => !IsLoading);
 
@@ -419,11 +419,29 @@ public class TableDetailViewModel : ViewModelBase
         return false;
     }
 
+    public Task CommitQuantityAsync(OrderDetailItem item, string text)
+    {
+        if (IsLoading || !OrderItems.Contains(item)) return Task.CompletedTask;
+
+        var error = MenuCatalog.ValidateQuantityInput(text, out var quantity);
+        if (error == null) return UpdateItemQuantityAsync(item, quantity);
+
+        IsError = true;
+        StatusMessage = $"{item.TenMon}: {error}";
+        return Task.CompletedTask;
+    }
+
     private async Task UpdateItemQuantityAsync(OrderDetailItem item, int newQty)
     {
-        if (IsLoading) return;
+        if (IsLoading || item.ChiTietID <= 0 || !OrderItems.Contains(item) ||
+            newQty < 0 || newQty == item.SoLuong) return;
 
-        if (item.ChiTietID <= 0) return;
+        if (newQty > item.SoLuong && !item.CanIncreaseQuantity)
+        {
+            IsError = true;
+            StatusMessage = $"'{item.TenMon}' không còn phục vụ. Chỉ có thể giảm số lượng hoặc bỏ món.";
+            return;
+        }
 
         IsLoading = true;
         IsError = false;
@@ -432,7 +450,7 @@ public class TableDetailViewModel : ViewModelBase
             var lyDo = newQty <= 0 ? "Xóa món trên chi tiết bàn" : (newQty < item.SoLuong ? "Giảm số lượng trên chi tiết bàn" : null);
             var res = await _api.UpdateOrderItemAsync(
                 item.ChiTietID,
-                new UpdateOrderItemRequest(Math.Max(0, newQty), item.GhiChu, lyDo));
+                new UpdateOrderItemRequest(newQty, LyDo: lyDo));
 
             if (res.IsSuccess && res.Bill != null)
             {

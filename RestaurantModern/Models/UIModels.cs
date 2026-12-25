@@ -122,7 +122,6 @@ public class MenuItemModel : ISearchSuggestion
     public bool HetMon => string.Equals(TrangThai?.Trim(), "Hết món", StringComparison.OrdinalIgnoreCase);
     public string Icon { get; set; } = "🍲";
     public string MoTa { get; set; } = string.Empty;
-    public System.Windows.Media.ImageSource? PreviewImage { get; set; }
     public string StatusText => ConMon ? "Đang phục vụ" : HetMon ? "Hết món" : "Ngừng bán";
     public string StatusBg => ConMon ? "#DCFCE7" : "#FEE2E2";
     public string StatusFg => ConMon ? "#16A34A" : "#EF4444";

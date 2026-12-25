@@ -65,12 +65,18 @@ public sealed class MenuCatalog
         return totals;
     }
 
-    public string? ValidateQuantity(IEnumerable<OrderDetailItem> cart, OrderDetailItem item, string text, out int quantity)
+    public static string? ValidateQuantityInput(string text, out int quantity)
     {
         if (!int.TryParse(text.Trim(), System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture, out quantity))
             return "Nhập số nguyên từ 0 trở lên. Nhập 0 để bỏ món.";
-        if (quantity == 0) return null;
+        return null;
+    }
+
+    public string? ValidateQuantity(IEnumerable<OrderDetailItem> cart, OrderDetailItem item, string text, out int quantity)
+    {
+        var error = ValidateQuantityInput(text, out quantity);
+        if (error != null || quantity == 0) return error;
         if (!Dishes.TryGetValue(item.MonID, out var dish) || !dish.ConMon)
             return "Món không còn phục vụ. Nhập 0 để bỏ món.";
 

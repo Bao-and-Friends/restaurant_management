@@ -66,7 +66,18 @@
 
                 <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="{Binding StatusMessage}" FontSize="12.5" Foreground="{StaticResource Brush.Text.Secondary}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding StatusMessage}" FontSize="12.5" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsError}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.Status.Danger}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <ProgressBar Style="{StaticResource RequestProgressBar}" Margin="0,6,0,0"
                                      Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
@@ -89,7 +100,7 @@
                             <TextBlock Grid.Column="4" Text="Xóa" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource Brush.Text.Secondary}" Margin="16,10"/>
                         </Grid>
 
-                        <ItemsControl ItemsSource="{Binding OrderItems}">
+                        <ItemsControl ItemsSource="{Binding OrderItems}" IsEnabled="{Binding CanEditTable}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,10">
@@ -111,7 +122,13 @@
                                                 <Button Content="-" Width="26" Height="26" Padding="0" Style="{StaticResource SecondaryButton}"
                                                         Command="{Binding DataContext.DecreaseDishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}"/>
-                                                <TextBlock Text="{Binding SoLuong}" FontWeight="Bold" FontSize="14" Width="36" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBox Text="{Binding SoLuong, Mode=TwoWay, UpdateSourceTrigger=Explicit}"
+                                                         Width="54" Height="28" Padding="1,0" Margin="4,0"
+                                                         FontWeight="Bold" FontSize="14" TextAlignment="Center" VerticalContentAlignment="Center"
+                                                         AutomationProperties.Name="{Binding TenMon, StringFormat='Số lượng {0}'}"
+                                                         ToolTip="Enter hoặc rời ô để lưu. Esc để hủy sửa. Nhập 0 để bỏ món."
+                                                         PreviewMouseLeftButtonDown="Quantity_MouseDown"
+                                                         PreviewKeyDown="Quantity_KeyDown" LostKeyboardFocus="Quantity_LostFocus"/>
                                                 <Button Content="+" Width="26" Height="26" Padding="0" Style="{StaticResource SecondaryButton}"
                                                         IsEnabled="{Binding CanIncreaseQuantity}"
                                                         Command="{Binding DataContext.IncreaseDishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

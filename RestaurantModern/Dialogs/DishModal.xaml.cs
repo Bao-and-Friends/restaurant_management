@@ -20,7 +20,6 @@ public partial class DishModal : Window
     {
         TxtTitle.Text = "Chỉnh sửa món ăn";
         TxtMoTa.Text = editItem.MoTa;
-        ImgPreview.Source = editItem.PreviewImage;
         CmbTrangThai.SelectedIndex = editItem.ConMon ? 0 : editItem.HetMon ? 1 : 2;
         TxtTenMon.Text = editItem.TenMon;
         TxtMaMon.Text = editItem.MaMon;
@@ -36,26 +35,6 @@ public partial class DishModal : Window
         DialogResult = false;
         Close();
     }
-
-    private void ChooseImage_Click(object sender, RoutedEventArgs e)
-    {
-        var picker = new Microsoft.Win32.OpenFileDialog { Filter = "Ảnh|*.png;*.jpg;*.jpeg;*.bmp" };
-        if (picker.ShowDialog(this) != true) return;
-        try
-        {
-            var image = new System.Windows.Media.Imaging.BitmapImage();
-            image.BeginInit();
-            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = 360;
-            image.UriSource = new Uri(picker.FileName, UriKind.Absolute);
-            image.EndInit();
-            image.Freeze();
-            ImgPreview.Source = image;
-        }
-        catch (Exception) { MessageBox.Show(this, "Không đọc được ảnh đã chọn.", "Thông báo"); }
-    }
-
-    private void ClearImage_Click(object sender, RoutedEventArgs e) => ImgPreview.Source = null;
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
