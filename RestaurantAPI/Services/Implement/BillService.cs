@@ -21,7 +21,23 @@ namespace RestaurantAPI.Services.Implement
     {
         public async Task<IEnumerable<BillDATA>> GetAllBillsAsync()
         {
-            return await billRepo.GetAllBillAsync();
+            var bills = (await billRepo.GetAllBillAsync()).ToList();
+            await PreviewVatAsync(bills);
+            return bills;
+        }
+
+        // Tạm tính theo cấu hình hiện tại. Chỉ checkout mới chốt tiền thuế vào HOADON.
+        private async Task PreviewVatAsync(IEnumerable<BillDATA> bills)
+        {
+            VatSettings? settings = null;
+            foreach (var bill in bills.Where(IsOpenBill))
+            {
+                settings ??= await billRepo.GetVatSettingsAsync();
+                var quote = VatQuote.Calculate(bill.TongTienHang + bill.PhuThu, bill.GiamGia, settings.Rate);
+                bill.VatRate = settings.Rate;
+                bill.ThueVAT = quote.Tax;
+                bill.TongThanhToan = quote.Total;
+            }
         }
 
         public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> GetBillWithDetailsByIdAsync(int hoaDonId)
@@ -34,6 +50,7 @@ namespace RestaurantAPI.Services.Implement
                 return Error.NotFound("Bill.NotFound", $"Không tìm thấy hóa đơn có ID = {hoaDonId}!");
 
             var items = await billDetailRepo.GetBillDetailsAsync(hoaDonId);
+            await PreviewVatAsync([bill]);
             return (bill, items);
         }
 
@@ -51,6 +68,7 @@ namespace RestaurantAPI.Services.Implement
                 return Error.NotFound("Bill.NotOpen", $"Bàn '{table.TenBan}' hiện chưa có hóa đơn đang mở!");
 
             var items = await billDetailRepo.GetBillDetailsAsync(bill.HoaDonID);
+            await PreviewVatAsync([bill]);
             return (bill, items);
         }
 
@@ -113,6 +131,7 @@ namespace RestaurantAPI.Services.Implement
                 createdBill.HoaDonID
             ));
 
+            await PreviewVatAsync([createdBill]);
             return (createdBill, new List<BillDetailDATA>());
         }
 
@@ -502,8 +521,8 @@ namespace RestaurantAPI.Services.Implement
             if (hoaDonId <= 0)
                 return Error.Validation("Bill.InvalidId", "HoaDonID không hợp lệ!");
 
-            if (request.PhuThu < 0 || request.GiamGia < 0 || request.VatRate < 0)
-                return Error.Validation("Payment.InvalidAmounts", "Phụ thu, giảm giá và VAT không được nhỏ hơn 0!");
+            if (request.PhuThu < 0 || request.GiamGia < 0 || request.VatRate is < 0 or > 1)
+                return Error.Validation("Payment.InvalidAmounts", "Phụ thu và giảm giá phải không âm. Tỷ lệ VAT phải từ 0 đến 1.");
 
             List<BillDetailDATA> items;
             decimal tienThua;
@@ -556,12 +575,15 @@ namespace RestaurantAPI.Services.Implement
                     tongTienHang -= quote.GiftCredit;
                 }
                 var discount = quote?.Discount ?? bill.GiamGia;
-                decimal thueVat = Math.Round(tongTienHang * request.VatRate, 0, MidpointRounding.AwayFromZero);
+                var vat = await billRepo.GetVatSettingsAsync();
+                var totals = VatQuote.Calculate(tongTienHang + request.PhuThu, discount, vat.Rate);
+                decimal thueVat = totals.Tax;
+                decimal tongThanhToan = totals.Total;
 
-                // Không chấp nhận số tiền giảm tùy ý từ client.
-                decimal tongThanhToan = Math.Max(0, tongTienHang + request.PhuThu + thueVat - discount);
+                if (request.VatRate is decimal previewRate && previewRate != vat.Rate)
+                    return Error.Conflict("Payment.VatChanged", "Cấu hình VAT đã thay đổi. Hãy kiểm tra tổng tiền mới và xác nhận lại.");
                 if (request.GiamGia != discount || (request.TongDuKien is decimal expected && expected != tongThanhToan))
-                    return Error.Conflict("Payment.TotalChanged", "Hóa đơn hoặc mức giảm đã thay đổi. Vui lòng kiểm tra lại.");
+                    return Error.Conflict("Payment.TotalChanged", "Hóa đơn, ưu đãi hoặc VAT đã thay đổi. Vui lòng kiểm tra lại.");
                 if (tongThanhToan <= 0)
                     return Error.Validation("Payment.ZeroTotal", "Tổng thanh toán phải lớn hơn 0!");
 
@@ -693,6 +715,7 @@ namespace RestaurantAPI.Services.Implement
             if (updatedBill is null)
                 return Error.Failure("Bill.LoadFailed", "Không thể tải lại thông tin hóa đơn!");
 
+            await PreviewVatAsync([updatedBill]);
             var updatedItems = await billDetailRepo.GetBillDetailsAsync(hoaDonId);
 
             await billNotifier.NotifyBillOrderUpdatedAsync(new BillOrderUpdatedNotification(
@@ -724,6 +747,21 @@ namespace RestaurantAPI.Services.Implement
             if (!await adjustmentLogRepo.MarkReadAsync(staffId, id)) return false;
             await billNotifier.NotifyOrderReadAsync(userId, id);
             return true;
+        }
+
+        public Task<VatSettings> GetVatSettingsAsync() => billRepo.GetVatSettingsAsync();
+
+        public async Task<ErrorOr<VatSettings>> UpdateVatSettingsAsync(VatSettings settings)
+        {
+            if (settings.Version <= 0 || !VatSettings.IsValidPercent(settings.RatePercent))
+                return Error.Validation("Vat.Invalid", "Thuế suất từ 0,01% đến 100%, tối đa hai chữ số thập phân.");
+
+            // Một lệnh UPDATE có điều kiện, chỉ phát sự kiện sau khi SQL Server đã lưu.
+            var saved = await billRepo.UpdateVatSettingsAsync(settings);
+            if (saved == null)
+                return Error.Conflict("Vat.Changed", "Quản lý khác đã đổi VAT. Hãy tải lại cấu hình.");
+            await billNotifier.NotifyVatChangedAsync(saved);
+            return saved;
         }
     }
 }

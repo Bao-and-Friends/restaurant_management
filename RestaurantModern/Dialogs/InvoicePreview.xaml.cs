@@ -87,8 +87,12 @@ public partial class InvoicePreview : Window
         {
             Line($"Tiền hàng: {Invoice.TongTienHang:N0} đ");
             if (Invoice.PhuThu > 0) Line($"Phụ thu: {Invoice.PhuThu:N0} đ");
-            if (Invoice.ThueVAT > 0) Line($"Thuế VAT: {Invoice.ThueVAT:N0} đ");
             if (Invoice.GiamGia > 0) Line($"Giảm giá: -{Invoice.GiamGia:N0} đ");
+            if (Invoice.ThueVAT > 0)
+            {
+                Line($"Tiền trước thuế: {Invoice.TongTien - Invoice.ThueVAT:N0} đ");
+                Line($"Thuế VAT: {Invoice.ThueVAT:N0} đ");
+            }
         }
         Line($"TỔNG THANH TOÁN: {Invoice.TongTien:N0} đ", true);
         Line(isRealBill ? "Cảm ơn quý khách và hẹn gặp lại!" : "Dữ liệu minh họa kiểm thử giao diện.", false, true);

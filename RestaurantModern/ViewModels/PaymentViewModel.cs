@@ -57,14 +57,50 @@ public class PaymentViewModel : ViewModelBase
     public bool ShowPromos { get => _showPromos; set => SetProperty(ref _showPromos, value); }
     public string PromoInput { get => _promoInput; set => SetProperty(ref _promoInput, value); }
     public string PromoMessage { get => _promoMessage; private set => SetProperty(ref _promoMessage, value); }
+    public decimal GiftCredit => _quote?.GiftCredit ?? 0m;
+    public bool HasGiftCredit => GiftCredit > 0;
+    public string GiftLabel => $"Tặng món · {_quote?.GiftPromo?.MaKM}";
+    public string DiscountLabel => _quote?.DiscountPromo is { } promo ? $"Giảm giá · {promo.MaKM}" : "Giảm giá";
     public decimal Subtotal => SelectedInvoice switch
     {
         null => 0,
         { HoaDonID: <= 0 } demo => demo.TongTien + demo.GiamGia,
-        var bill => bill.TongTienHang + bill.PhuThu - (_quote?.GiftCredit ?? 0)
+        var bill => bill.TongTienHang + bill.PhuThu
     };
     public decimal Discount => _quote?.Discount ?? SelectedInvoice?.GiamGia ?? 0;
-    public decimal AmountDue => Math.Max(0, Subtotal - Discount);
+    private VatQuote Totals => VatQuote.Calculate(Subtotal - GiftCredit, Discount, SelectedInvoice?.VatRate ?? 0m);
+    public decimal BeforeTax => Totals.Net;
+    public decimal VatAmount => Totals.Tax;
+    public decimal AmountDue => Totals.Total;
+    public string VatLabel => SelectedInvoice?.VatRate switch
+    {
+        > 0m => $"VAT ({SelectedInvoice.VatRate * 100m:0.##}%)",
+        0m => "Không áp dụng VAT",
+        _ => "VAT"
+    };
+    public bool IsManager => _api.CurrentStaff?.VaiTro?.Trim() == "Quản lý";
+    public VatSettingsViewModel VatEditor { get; }
+    private long _vatVersion;
+    private RestaurantModern.Dialogs.PaymentConfirmDialog? _confirmation;
+
+    public async Task RefreshVatAsync(VatSettings? settings = null)
+    {
+        if (settings != null)
+        {
+            if (settings.Version <= _vatVersion) return;
+            _vatVersion = settings.Version;
+            VatEditor.Receive(settings);
+            if (SelectedInvoice?.VatRate != settings.Rate)
+                _confirmation?.InvalidateVat();
+            NotificationMessage = settings.Enabled
+                ? $"VAT đã đổi thành {settings.RatePercent:0.##}%. Hãy kiểm tra tổng tiền."
+                : "Đã tắt VAT. Hãy kiểm tra tổng tiền.";
+        }
+        else if (VatEditor.IsOpen)
+            await VatEditor.LoadAsync();
+
+        await LoadInvoicesAsync(null);
+    }
     public RelayCommand TogglePromosCommand { get; }
     public RelayCommand ApplyPromoCommand { get; }
     public RelayCommand ToggleHighlightCommand { get; }
@@ -110,7 +146,8 @@ public class PaymentViewModel : ViewModelBase
             Offers = offers;
         }
         foreach (var property in new[] { nameof(Offers), nameof(Highlights), nameof(HasOffers), nameof(CanAddPromo),
-            nameof(AppliedGift), nameof(HasGift), nameof(Subtotal), nameof(Discount), nameof(AmountDue) })
+            nameof(AppliedGift), nameof(HasGift), nameof(GiftCredit), nameof(HasGiftCredit),
+            nameof(GiftLabel), nameof(DiscountLabel), nameof(Subtotal), nameof(Discount), nameof(BeforeTax), nameof(VatLabel), nameof(VatAmount), nameof(AmountDue) })
             OnPropertyChanged(property);
         CalculateChange();
     }
@@ -315,6 +352,7 @@ public class PaymentViewModel : ViewModelBase
     {
         _api = api;
         _navigate = navigate;
+        VatEditor = new(api, settings => RefreshVatAsync(settings));
 
         TogglePromosCommand = new RelayCommand(() => ShowPromos = !ShowPromos);
         ToggleHighlightCommand = new RelayCommand(p =>
@@ -356,6 +394,12 @@ public class PaymentViewModel : ViewModelBase
             return Task.CompletedTask;
         }
 
+        if (invoice.HoaDonID > 0 && invoice.VatRate == null)
+        {
+            NotificationMessage = "Chưa tải được thuế suất. Vui lòng mở lại hóa đơn.";
+            return Task.CompletedTask;
+        }
+
         bool cashMethod = PaymentMethod == "Tiền mặt";
         if (cashMethod && (!TryParseCash(out var cash) || cash < AmountDue))
         {
@@ -365,15 +409,17 @@ public class PaymentViewModel : ViewModelBase
 
         var request = new RestaurantShared.DTOs.CheckoutRequest(
             invoice.HoaDonID, PaymentMethod, cashMethod ? CustomerCash : 0, invoice.PhuThu, Discount,
-            VatRate: 0m, MaKM: (_quote?.DiscountPromo ?? _quote?.GiftPromo)?.MaKM, TongDuKien: AmountDue,
+            VatRate: invoice.VatRate, MaKM: (_quote?.DiscountPromo ?? _quote?.GiftPromo)?.MaKM, TongDuKien: AmountDue,
             MaKMTang: _selectedCodes.Count == 2 ? _quote?.GiftPromo?.MaKM : null);
         bool isDemo = invoice.HoaDonID <= 0;
         var confirmation = new RestaurantModern.Dialogs.PaymentConfirmDialog(
             invoice, request, ChangeAmount, isDemo,
-            () => SavePaymentAsync(invoice, request, isDemo), AppliedGift);
+            () => SavePaymentAsync(invoice, request, isDemo), AppliedGift, VatAmount);
         var owner = System.Windows.Application.Current.MainWindow;
         if (owner != null && owner.IsVisible) confirmation.Owner = owner;
-        confirmation.ShowDialog();
+        _confirmation = confirmation;
+        try { confirmation.ShowDialog(); }
+        finally { _confirmation = null; }
         return Task.CompletedTask;
     }
 
@@ -459,6 +505,7 @@ public class PaymentViewModel : ViewModelBase
                         NgayLap = b.ThoiGianVao,
                         NhanVienLap = !string.IsNullOrWhiteSpace(b.TenNhanVien) ? b.TenNhanVien : "Phục vụ",
                         TongTienHang = b.TongTienHang,
+                        VatRate = b.VatRate,
                         ThueVAT = b.ThueVAT,
                         GiamGia = b.GiamGia,
                         PhuThu = b.PhuThu,
@@ -534,6 +581,7 @@ public class PaymentViewModel : ViewModelBase
                     if (detailRes.Bill != null)
                     {
                         invoice.TongTienHang = detailRes.Bill.TongTienHang;
+                        invoice.VatRate = detailRes.Bill.VatRate;
                         invoice.ThueVAT = detailRes.Bill.ThueVAT;
                         invoice.GiamGia = detailRes.Bill.GiamGia;
                         invoice.PhuThu = detailRes.Bill.PhuThu;

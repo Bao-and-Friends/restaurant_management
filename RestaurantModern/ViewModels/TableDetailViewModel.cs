@@ -39,13 +39,17 @@ public class TableDetailViewModel : ViewModelBase
         private set
         {
             if (SetProperty(ref _currentBill, value))
+            {
+                OnPropertyChanged(nameof(VatLabel));
                 NotifyStateProperties();
+            }
         }
     }
 
     public ObservableCollection<OrderDetailItem> OrderItems { get; } = [];
 
     public decimal SubTotal { get => _subTotal; set => SetProperty(ref _subTotal, value); }
+    public string VatLabel => CurrentBill?.VatRate is > 0m ? $"VAT ({CurrentBill.VatRate * 100m:0.##}%): " : "VAT: ";
     public decimal Vat { get => _vat; set => SetProperty(ref _vat, value); }
     public decimal Discount { get => _discount; set => SetProperty(ref _discount, value); }
     public decimal GrandTotal { get => _grandTotal; set => SetProperty(ref _grandTotal, value); }

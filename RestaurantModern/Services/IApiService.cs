@@ -20,6 +20,7 @@ public interface IApiService
     event Action<TableStatusNotification>? TableStatusChanged;
     event Action<OrderNotice>? NewOrder;
     event Action<int>? OrderRead;
+    event Action<VatSettings>? VatChanged;
     event Action? PromotionsChanged;
     event Action<BillOrderUpdatedNotification>? BillOrderUpdated;
     event Action? DishCatalogChanged;
@@ -77,6 +78,8 @@ public interface IApiService
     Task<ApiResponse> UpdatePromotionAsync(int id, CreatePromotionRequest request);
     Task<ApiResponse> DeletePromotionAsync(int id);
     Task<ApiResponse> SetPromotionPausedAsync(int id, bool paused);
+    Task<VatSettings> GetVatSettingsAsync();
+    Task<VatSettingsResponse> UpdateVatSettingsAsync(VatSettings settings);
     Task<ApiResponse> CreatePromotionAsync(CreatePromotionRequest request);
     Task<IReadOnlyList<PromotionDto>> GetPromotionsAsync();
     Task<CheckoutResponse> CheckoutAsync(CheckoutRequest request);

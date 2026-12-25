@@ -4,6 +4,7 @@
 -- ========================================================
 
 -- 1. Xóa tin nhắn nội bộ và quản lý kho
+DROP TABLE IF EXISTS CAUHINH_HETHONG;
 DROP TABLE IF EXISTS TINNHAN;
 DROP TABLE IF EXISTS CHITIET_NHAPKHO;
 DROP TABLE IF EXISTS PHIEUNHAP_KHO;

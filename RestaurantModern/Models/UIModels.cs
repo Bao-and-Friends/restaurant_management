@@ -176,6 +176,7 @@ public class InvoiceItemModel : ISearchSuggestion
         string.Equals(TrangThai?.Trim(), "Đã thanh toán", StringComparison.OrdinalIgnoreCase)
         && !string.IsNullOrWhiteSpace(TenThuNgan) ? TenThuNgan.Trim() : "—";
     public decimal TongTienHang { get; set; }
+    public decimal? VatRate { get; set; }
     public decimal ThueVAT { get; set; }
     public decimal GiamGia { get; set; }
     public decimal PhuThu { get; set; }

@@ -15,6 +15,7 @@ public class SignalRService
     public event Action<TableStatusNotification>? TableStatusChanged;
     public event Action<OrderNotice>? NewOrder;
     public event Action<int>? OrderRead;
+    public event Action<VatSettings>? VatChanged;
     public event Action? PromotionsChanged;
     public event Action<BillOrderUpdatedNotification>? BillOrderUpdated;
     public event Action? DishCatalogChanged;
@@ -64,6 +65,7 @@ public class SignalRService
         connection.On<TableStatusNotification>("TableStatusChanged", n => TableStatusChanged?.Invoke(n));
         connection.On<OrderNotice>("NewOrder", n => NewOrder?.Invoke(n));
         connection.On<int>("OrderRead", id => OrderRead?.Invoke(id));
+        connection.On<VatSettings>("VatChanged", settings => VatChanged?.Invoke(settings));
         connection.On<bool>("PromotionsChanged", _ => PromotionsChanged?.Invoke());
         connection.On<BillOrderUpdatedNotification>("BillOrderUpdated", n => BillOrderUpdated?.Invoke(n));
         connection.On("DishCatalogChanged", () => DishCatalogChanged?.Invoke());

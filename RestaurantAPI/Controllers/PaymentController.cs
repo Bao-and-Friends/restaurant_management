@@ -61,5 +61,19 @@ namespace RestaurantAPI.Controllers
             => await billService.SetPromotionPausedAsync(id, paused)
                 ? Ok(new ApiResponse(true, paused ? "Đã tạm ngưng mã." : "Đã kích hoạt lại mã."))
                 : Conflict(new ApiResponse(false, "Mã đã thay đổi, hết hạn hoặc hết lượt."));
+
+        [Authorize(Roles = "Quản lý,Thu ngân")]
+        [HttpGet("vat")]
+        [ResponseCache(NoStore = true)]
+        public async Task<IActionResult> GetVat() => Ok(await billService.GetVatSettingsAsync());
+
+        [Authorize(Roles = "Quản lý")]
+        [HttpPut("vat")]
+        public async Task<IActionResult> UpdateVat([FromBody] VatSettings settings)
+        {
+            var result = await billService.UpdateVatSettingsAsync(settings);
+            return result.Match(value => Ok(new VatSettingsResponse(true, "Đã lưu cấu hình VAT.", value)),
+                errors => this.Problem(errors));
+        }
     }
 }

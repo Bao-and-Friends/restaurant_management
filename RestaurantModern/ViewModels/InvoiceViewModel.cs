@@ -74,6 +74,7 @@ public class InvoiceViewModel : ViewModelBase
         NhanVienLap = !string.IsNullOrWhiteSpace(b.TenNhanVien) ? b.TenNhanVien : "Nhân viên",
         TenThuNgan = b.TenThuNgan,
         TongTienHang = b.TongTienHang,
+        VatRate = b.VatRate,
         ThueVAT = b.ThueVAT,
         GiamGia = b.GiamGia,
         PhuThu = b.PhuThu,
@@ -119,7 +120,8 @@ public class InvoiceViewModel : ViewModelBase
     }
 
     private static bool PaymentChanged(InvoiceItemModel previous, InvoiceItemModel current) =>
-        previous.TrangThai != current.TrangThai || previous.TenThuNgan != current.TenThuNgan;
+        previous.TrangThai != current.TrangThai || previous.TenThuNgan != current.TenThuNgan ||
+        previous.ThueVAT != current.ThueVAT || previous.TongTien != current.TongTien;
 
     private async Task ViewDetailAsync(object? parameter)
     {

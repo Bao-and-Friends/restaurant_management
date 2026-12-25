@@ -343,5 +343,17 @@ namespace RestaurantAPI.DAO.Implement
                 GhiChu = ghiChu
             }, session.Transaction);
         }
+
+        // Trong checkout giữ khóa đọc đến khi chốt giao dịch, kể cả khi quản lý đổi VAT đồng thời.
+        public Task<VatSettings> GetVatSettingsAsync() => session.Connect.QuerySingleAsync<VatSettings>(@"
+            SELECT BatVAT AS Enabled, ThueSuatVAT AS RatePercent, PhienBan AS Version
+            FROM dbo.CAUHINH_HETHONG WITH (HOLDLOCK) WHERE CauHinhID=1", transaction: session.Transaction);
+
+        public Task<VatSettings?> UpdateVatSettingsAsync(VatSettings settings) =>
+            session.Connect.QuerySingleOrDefaultAsync<VatSettings>(@"
+                UPDATE dbo.CAUHINH_HETHONG
+                SET BatVAT=@Enabled, ThueSuatVAT=@RatePercent, PhienBan=PhienBan+1
+                OUTPUT INSERTED.BatVAT AS Enabled, INSERTED.ThueSuatVAT AS RatePercent, INSERTED.PhienBan AS Version
+                WHERE CauHinhID=1 AND PhienBan=@Version", settings, session.Transaction);
     }
 }

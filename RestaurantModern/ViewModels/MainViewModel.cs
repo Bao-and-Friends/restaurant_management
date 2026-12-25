@@ -96,6 +96,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.BillOrderUpdated += OnBillOrderUpdated;
         _api.NewOrder += OnNewOrder;
         _api.OrderRead += OnOrderRead;
+        _api.VatChanged += OnVatChanged;
         _api.PromotionsChanged += OnPromotionsChanged;
         _api.DishCatalogChanged += OnDishCatalogChanged;
         _api.NewAccountCreated += OnNewAccountCreated;
@@ -203,6 +204,21 @@ public class MainViewModel : ViewModelBase, IDisposable
     private void OnOrderRead(int id)
         => Application.Current?.Dispatcher.InvokeAsync(() => { if (!_disposed) Inbox.ReceiveRead(id); });
 
+    private void OnVatChanged(VatSettings settings)
+    {
+        Application.Current?.Dispatcher.InvokeAsync(async () =>
+        {
+            if (!_disposed) await RefreshVatAsync(settings);
+        });
+    }
+
+    private Task RefreshVatAsync(VatSettings? settings = null) => CurrentViewModel switch
+    {
+        PaymentViewModel payment => payment.RefreshVatAsync(settings),
+        InvoiceViewModel invoices => invoices.LoadInvoicesAsync(),
+        _ => RefreshTableViewAsync()
+    };
+
     private void OnPromotionsChanged()
     {
         Application.Current?.Dispatcher.InvokeAsync(async () =>
@@ -222,12 +238,12 @@ public class MainViewModel : ViewModelBase, IDisposable
             if (connected)
             {
                 _ = Inbox.RefreshAsync();
-                OnPromotionsChanged();
+                if (CurrentViewModel is PromoViewModel) OnPromotionsChanged();
             }
             if (CurrentViewModel is ChatViewModel chat)
                 chat.OnRealtimeConnectionChanged(connected);
             else if (connected)
-                await RefreshTableViewAsync();
+                await RefreshVatAsync();
         });
     }
 
@@ -262,6 +278,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         _api.BillOrderUpdated -= OnBillOrderUpdated;
         _api.NewOrder -= OnNewOrder;
         _api.OrderRead -= OnOrderRead;
+        _api.VatChanged -= OnVatChanged;
         _api.PromotionsChanged -= OnPromotionsChanged;
         _api.DishCatalogChanged -= OnDishCatalogChanged;
         _api.NewAccountCreated -= OnNewAccountCreated;

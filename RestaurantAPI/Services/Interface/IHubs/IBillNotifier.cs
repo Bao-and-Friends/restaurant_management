@@ -9,5 +9,6 @@ namespace RestaurantAPI.Services.Interface.IHubs
         Task NotifyNewOrderAsync(OrderNotice notice);
         Task NotifyOrderReadAsync(string userId, int id);
         Task NotifyPromotionsChangedAsync();
+        Task NotifyVatChangedAsync(VatSettings settings);
     }
 }

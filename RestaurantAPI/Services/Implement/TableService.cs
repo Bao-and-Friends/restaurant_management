@@ -8,11 +8,23 @@ using RestaurantShared.Models.SQLData;
 namespace RestaurantAPI.Services.Implement
 {
     public class TableService(ITableRepository tableRepo, IReservationRepository reservations,
-        IUnitOfWork uow, IBillNotifier notifier) : ITableService
+        IUnitOfWork uow, IBillNotifier notifier, IBillRepository billRepo) : ITableService
     {
         public async Task<IEnumerable<TableDATA>> GetAllTablesAsync()
         {
-            return await tableRepo.GetAllTablesAsync();
+            var tables = (await tableRepo.GetAllTablesAsync()).ToList();
+            await PreviewVatAsync(tables);
+            return tables;
+        }
+
+        private async Task PreviewVatAsync(IEnumerable<TableDATA> tables)
+        {
+            VatSettings? settings = null;
+            foreach (var table in tables.Where(t => t.CheckIn.HasValue))
+            {
+                settings ??= await billRepo.GetVatSettingsAsync();
+                table.TongTienTamTinh = VatQuote.Calculate(table.TongTienTamTinh, 0, settings.Rate).Total;
+            }
         }
 
         public async Task<ErrorOr<Success>> ReserveTableAsync(int banId, int nhanVienId, ReserveTableRequest request)
@@ -128,6 +140,7 @@ namespace RestaurantAPI.Services.Implement
             if (updated is null)
                 return Error.Conflict("Table.UpdateFail", "Không thể cập nhật bàn. Kiểm tra lại sức chứa so với số khách đã đặt.");
 
+            await PreviewVatAsync([updated]);
             return updated;
         }
 

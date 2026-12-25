@@ -24,5 +24,7 @@ namespace RestaurantAPI.Services.Interface
         Task<ErrorOr<Success>> UpdatePromotionAsync(int id, CreatePromotionRequest request);
         Task<bool> DeletePromotionAsync(int id);
         Task<bool> SetPromotionPausedAsync(int id, bool paused);
+        Task<VatSettings> GetVatSettingsAsync();
+        Task<ErrorOr<VatSettings>> UpdateVatSettingsAsync(VatSettings settings);
     }
 }

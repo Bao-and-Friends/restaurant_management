@@ -28,6 +28,8 @@ namespace RestaurantShared.Models.SQLData
         public decimal TongTienHang { get; set; }
         public decimal PhuThu { get; set; }
         public decimal GiamGia { get; set; }
+        // Chỉ trả thuế suất dự kiến cho hóa đơn đang mở.
+        public decimal? VatRate { get; set; }
         public decimal ThueVAT { get; set; }
         public decimal TongThanhToan { get; set; }
         public string TrangThai { get; set; } = "Chưa thanh toán";

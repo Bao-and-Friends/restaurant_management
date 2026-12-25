@@ -45,5 +45,8 @@ namespace RestaurantAPI.Services.Hubs
             try { await clients.SendAsync(name, data); }
             catch (Exception ex) { logger.LogError(ex, "Không gửi được SignalR {Event}", name); }
         }
+
+        public Task NotifyVatChangedAsync(VatSettings settings) =>
+            SendAsync(hubContext.Clients.All, "VatChanged", settings);
     }
 }

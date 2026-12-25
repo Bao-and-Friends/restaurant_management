@@ -8,7 +8,8 @@ public record CheckoutRequest(
     decimal TienKhachDua = 0,
     decimal PhuThu = 0,
     decimal GiamGia = 0,
-    decimal VatRate = 0.08m,
+    // Tỷ lệ đã xem trước (0.08 = 8%). Server luôn dùng cấu hình trong transaction.
+    decimal? VatRate = null,
     string? MaGiaoDich = null,
     string? GhiChu = null,
     string? MaKM = null,

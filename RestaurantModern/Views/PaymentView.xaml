@@ -21,6 +21,13 @@
                 <StackPanel Grid.Row="0" Margin="0,0,0,14">
                     <TextBlock Text="Hóa đơn chờ thanh toán" FontSize="16" FontWeight="Bold"/>
                     <TextBlock Text="Chọn bàn cần thu tiền thanh toán" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="12" Margin="0,2,0,0"/>
+                    <Button Click="OpenVatSettings_Click" Style="{StaticResource SecondaryButton}" Height="36" Margin="0,12,0,0"
+                            Visibility="{Binding IsManager, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding CanEditPayment}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="%" FontWeight="Bold" Foreground="#1261BE" Margin="0,0,8,0"/>
+                            <TextBlock Text="Cấu hình VAT"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <ListBox Grid.Row="1" IsEnabled="{Binding CanEditPayment}" ItemsSource="{Binding PendingInvoices}"
@@ -162,10 +169,26 @@
                             <TextBlock DockPanel.Dock="Right" Text="{Binding Subtotal, StringFormat='{}{0:N0} đ'}"/>
                             <TextBlock Text="Tạm tính"/>
                         </DockPanel>
+                        <DockPanel Margin="0,0,0,6" Visibility="{Binding HasGiftCredit, Converter={StaticResource BoolToVis}}">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding GiftCredit, StringFormat='−{0:N0} đ'}" Foreground="{StaticResource Brush.Status.Empty}"/>
+                            <TextBlock Text="{Binding GiftLabel}" TextTrimming="CharacterEllipsis" ToolTip="{Binding AppliedGift}" Margin="0,0,6,0"/>
+                        </DockPanel>
                         <DockPanel Margin="0,0,0,12">
                             <TextBlock DockPanel.Dock="Right" Text="{Binding Discount, StringFormat='−{0:N0} đ'}" Foreground="{StaticResource Brush.Status.Empty}"/>
-                            <TextBlock Text="Giảm giá"/>
+                            <TextBlock Text="{Binding DiscountLabel}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DiscountLabel}" Margin="0,0,6,0"/>
                         </DockPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding BeforeTax, StringFormat='{}{0:N0} đ'}" FontWeight="SemiBold"/>
+                            <TextBlock Text="Tiền trước thuế"/>
+                        </DockPanel>
+                        <Border Background="#EDF5FF" CornerRadius="8" Padding="9,8" Margin="0,0,0,12" ToolTip="Thuế suất do quản lý cấu hình">
+                            <DockPanel TextElement.Foreground="#1261BE" TextElement.FontWeight="SemiBold">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding VatAmount, StringFormat='{}{0:N0} đ'}" Margin="6,0,0,0"/>
+                                <Path DockPanel.Dock="Left" Data="M3,7 V4 A4,4 0 0 1 11,4 V7 M1,7 H13 V16 H1 Z M7,10 V13"
+                                      Stroke="#1261BE" StrokeLineJoin="Round" StrokeThickness="1.5" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding VatLabel}" TextWrapping="Wrap"/>
+                            </DockPanel>
+                        </Border>
                         <TextBlock Text="TỔNG TIỀN PHẢI THU" FontSize="12" FontWeight="Bold"/>
                         <TextBlock Text="{Binding AmountDue, StringFormat='{}{0:N0} đ'}" Foreground="{StaticResource Brush.Accent.Primary}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0"/>
                     </StackPanel>

@@ -46,6 +46,12 @@ public class ApiService : IApiService
         remove => _signalR.OrderRead -= value;
     }
 
+    public event Action<VatSettings>? VatChanged
+    {
+        add => _signalR.VatChanged += value;
+        remove => _signalR.VatChanged -= value;
+    }
+
     public event Action? PromotionsChanged
     {
         add => _signalR.PromotionsChanged += value;
@@ -736,6 +742,16 @@ public class ApiService : IApiService
     private Task<ApiResponse> SavePromotionAsync(Func<Task<HttpResponseMessage>> call)
         => SendTypedActionAsync(call, message => new ApiResponse(false, message),
             "Chỉ quản lý được cập nhật khuyến mãi.", checkWriteOutcome: true);
+
+    public async Task<VatSettings> GetVatSettingsAsync()
+    {
+        using var response = await _http.GetAsync("api/payment/vat");
+        return await HandleResponse<VatSettings>(response);
+    }
+
+    public Task<VatSettingsResponse> UpdateVatSettingsAsync(VatSettings settings)
+        => SendTypedActionAsync(() => _http.PutAsJsonAsync("api/payment/vat", settings),
+            message => new VatSettingsResponse(false, message), "Chỉ quản lý được cấu hình VAT.", checkWriteOutcome: true);
 
     public Task<ApiResponse> CreatePromotionAsync(CreatePromotionRequest request)
         => SendTypedActionAsync(

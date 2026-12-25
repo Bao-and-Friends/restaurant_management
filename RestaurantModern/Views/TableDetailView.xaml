@@ -139,7 +139,7 @@
                         <StackPanel Orientation="Horizontal" Margin="0,0,20,4">
                             <TextBlock Text="Tiền hàng: " Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
                             <TextBlock Text="{Binding SubTotal, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" FontSize="13" Margin="0,0,18,0"/>
-                            <TextBlock Text="VAT: " Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
+                            <TextBlock Text="{Binding VatLabel}" Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
                             <TextBlock Text="{Binding Vat, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" FontSize="13" Margin="0,0,18,0"/>
                             <TextBlock Text="Giảm giá: " Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13"/>
                             <TextBlock Text="{Binding Discount, StringFormat='{}{0:N0} đ'}" FontWeight="Bold" FontSize="13"/>
