@@ -170,7 +170,7 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <Popup x:Name="InboxPopup" PlacementTarget="{Binding ElementName=Bell}" StaysOpen="False"
-                               IsOpen="{Binding IsChecked, ElementName=Bell, Mode=TwoWay}" Opened="Inbox_Opened"
+                               IsOpen="{Binding IsChecked, ElementName=Bell, Mode=TwoWay}" Opened="Inbox_Opened" Closed="Inbox_Closed"
                                Placement="Bottom" HorizontalOffset="-326" VerticalOffset="8" AllowsTransparency="True">
                             <Border Width="370" Background="White" BorderBrush="{StaticResource Brush.Border}"
                                     BorderThickness="1" Padding="12" CornerRadius="14">

@@ -10,6 +10,7 @@ namespace RestaurantModern.ViewModels;
 public class InvoiceViewModel : ViewModelBase
 {
     private readonly IApiService _api;
+    private readonly OrderInboxViewModel _inbox;
     private readonly Action<string, object?> _navigate;
     private readonly List<InvoiceItemModel> _allInvoices = [];
 
@@ -51,9 +52,10 @@ public class InvoiceViewModel : ViewModelBase
     public RelayCommand OpenTablesCommand { get; }
     public AsyncRelayCommand ViewDetailCommand { get; }
 
-    public InvoiceViewModel(IApiService api, Action<string, object?> navigate)
+    public InvoiceViewModel(IApiService api, Action<string, object?> navigate, OrderInboxViewModel inbox)
     {
         _api = api;
+        _inbox = inbox;
         _navigate = navigate;
 
         FilterCommand = new RelayCommand(p => { if (p is string f) SelectedFilter = f; });
@@ -127,10 +129,13 @@ public class InvoiceViewModel : ViewModelBase
     {
         if (parameter is not InvoiceItemModel row) return;
 
+        var noticeId = _inbox.UnreadNoticeId(row.HoaDonID);
         var invoice = row.HoaDonID > 0 ? await GetDetailAsync(row.HoaDonID) : row;
         if (invoice == null) return;
 
         var dialog = new InvoicePreview(invoice, GetDetailAsync);
+        if (noticeId is int id)
+            dialog.ContentRendered += async (_, _) => await _inbox.MarkReadAsync(id);
         var owner = System.Windows.Application.Current.MainWindow;
         if (owner != null && owner.IsVisible) dialog.Owner = owner;
         _preview = dialog;

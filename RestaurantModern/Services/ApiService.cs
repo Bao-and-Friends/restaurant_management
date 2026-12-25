@@ -717,6 +717,9 @@ public class ApiService : IApiService
     public Task<BillWithDetailsResponse> AddOrderItemsAsync(int hoaDonId, List<OrderItemRequest> items)
         => SendBillRequestAsync(() => _http.PostAsJsonAsync($"api/bill/{hoaDonId}/items", new AddOrderItemsRequest(items)), isWrite: true);
 
+    public Task<BillWithDetailsResponse> UpdateOrderQuantitiesAsync(int hoaDonId, IReadOnlyList<OrderQuantityChange> changes)
+        => SendBillRequestAsync(() => _http.PutAsJsonAsync($"api/bill/{hoaDonId}/items/quantities", changes), isWrite: true);
+
     public Task<BillWithDetailsResponse> UpdateOrderItemAsync(int chiTietId, UpdateOrderItemRequest request)
         => SendBillRequestAsync(() => _http.PutAsJsonAsync($"api/bill/items/{chiTietId}", request), isWrite: true);
 

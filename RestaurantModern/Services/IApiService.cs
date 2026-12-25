@@ -71,6 +71,7 @@ public interface IApiService
     Task<BillWithDetailsResponse> GetActiveBillByTableAsync(int banId);
     Task<BillWithDetailsResponse> GetBillDetailsAsync(int hoaDonId);
     Task<BillWithDetailsResponse> AddOrderItemsAsync(int hoaDonId, List<OrderItemRequest> items);
+    Task<BillWithDetailsResponse> UpdateOrderQuantitiesAsync(int hoaDonId, IReadOnlyList<OrderQuantityChange> changes);
     Task<BillWithDetailsResponse> UpdateOrderItemAsync(int chiTietId, UpdateOrderItemRequest request);
     Task<BillWithDetailsResponse> RemoveOrderItemAsync(int chiTietId, string? lyDo = null);
     Task<IReadOnlyList<ActivityLogDto>> GetActivityLogsAsync();

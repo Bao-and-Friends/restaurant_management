@@ -27,6 +27,12 @@ public partial class MainWindow : Window
         _vm.StockAlerts.Changed += OnStockAlert;
         Loaded += async (_, _) => await Task.WhenAll(_vm.StockAlerts.RefreshAsync(), _vm.Inbox.RefreshAsync());
         Activated += (_, _) => ShowPendingAlert();
+        Closing += async (_, e) =>
+        {
+            if (!_api.IsLoggedIn || _vm.CurrentViewModel is not TableDetailViewModel { HasPendingQuantities: true }) return;
+            e.Cancel = true;
+            if (await _vm.SavePendingOrderAsync()) await Dispatcher.InvokeAsync(Close);
+        };
         Closed += (_, _) =>
         {
             _vm.StockAlerts.Changed -= OnStockAlert;
@@ -36,7 +42,13 @@ public partial class MainWindow : Window
         };
     }
 
-    private async void Inbox_Opened(object sender, EventArgs e) => await _vm.Inbox.RefreshAsync();
+    private async void Inbox_Opened(object sender, EventArgs e)
+    {
+        _vm.Inbox.SetOpen(true);
+        await _vm.Inbox.RefreshAsync();
+    }
+
+    private void Inbox_Closed(object sender, EventArgs e) => _vm.Inbox.SetOpen(false);
 
     private void OrderCountdown_Loaded(object sender, RoutedEventArgs e)
     {

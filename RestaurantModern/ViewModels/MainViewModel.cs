@@ -33,10 +33,8 @@ public class MainViewModel : ViewModelBase, IDisposable
         get => _selectedNavItem;
         set
         {
-            if (SetProperty(ref _selectedNavItem, value) && value != null)
-            {
+            if (value != null && value != _selectedNavItem)
                 Navigate(value.Tag, null);
-            }
         }
     }
 
@@ -70,7 +68,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         };
     }
 
-    public RelayCommand LogoutCommand { get; }
+    public AsyncRelayCommand LogoutCommand { get; }
     public RelayCommand NavigateCommand { get; }
 
     public MainViewModel(IApiService api, Action onLogout)
@@ -80,8 +78,9 @@ public class MainViewModel : ViewModelBase, IDisposable
         StockAlerts = new(api);
         Inbox = new(api);
 
-        LogoutCommand = new RelayCommand(() =>
+        LogoutCommand = new AsyncRelayCommand(async () =>
         {
+            if (!await SavePendingOrderAsync()) return;
             Dispose();
             _api.Logout();
             _onLogout();
@@ -285,6 +284,7 @@ public class MainViewModel : ViewModelBase, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        if (CurrentViewModel is TableDetailViewModel detail) detail.CancelQuantityDelay();
         _api.TableStatusChanged -= OnTableStatusChanged;
         _api.BillOrderUpdated -= OnBillOrderUpdated;
         _api.NewOrder -= OnNewOrder;
@@ -326,8 +326,24 @@ public class MainViewModel : ViewModelBase, IDisposable
             NavItems.Add(item);
     }
 
-    public void Navigate(string tag, object? parameter)
+    public async Task<bool> SavePendingOrderAsync()
     {
+        if (CurrentViewModel is TableDetailViewModel detail && !await detail.FlushQuantitiesAsync())
+            return false;
+        return !_disposed;
+    }
+
+    public async void Navigate(string tag, object? parameter)
+    {
+        if (CurrentViewModel is TableDetailViewModel { HasPendingQuantities: true } detail)
+        {
+            if (!await SavePendingOrderAsync() || (tag == "payment" && !detail.CanRequestPayment))
+            {
+                OnPropertyChanged(nameof(SelectedNavItem));
+                return;
+            }
+            if (tag == "payment") parameter = detail.Table;
+        }
         if (!IsNavTagAllowed(tag))
         {
             if (tag.Equals("payment", StringComparison.OrdinalIgnoreCase) && parameter is TableItem tableItem)
@@ -377,7 +393,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             case "invoices":
                 ActivePageTitle = "Quản lý hóa đơn";
                 ActivePageSubtitle = "Lịch sử hóa đơn, chứng từ thanh toán và xuất hóa đơn.";
-                CurrentViewModel = new InvoiceViewModel(_api, Navigate);
+                CurrentViewModel = new InvoiceViewModel(_api, Navigate, Inbox);
                 break;
             case "menu":
                 ActivePageTitle = "Quản lý thực đơn";

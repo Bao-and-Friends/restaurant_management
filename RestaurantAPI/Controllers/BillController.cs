@@ -54,6 +54,18 @@ namespace RestaurantAPI.Controllers
             );
         }
 
+        [HttpPut("{hoaDonId:int}/items/quantities")]
+        public async Task<IActionResult> UpdateQuantities(int hoaDonId, [FromBody] List<OrderQuantityChange> changes)
+        {
+            var staff = await this.ResolveStaffIdAsync(staffRepo);
+            if (staff.IsError) return this.Problem(staff.Errors);
+
+            var result = await billService.UpdateOrderQuantitiesAsync(hoaDonId, staff.Value, changes);
+            return result.Match(
+                data => Ok(new BillWithDetailsResponse(true, "Đã cập nhật số lượng.", data.Bill, data.Items)),
+                errors => this.Problem(errors));
+        }
+
         [HttpPut("items/{chiTietId:int}")]
         public async Task<IActionResult> UpdateOrderItem(int chiTietId, [FromBody] UpdateOrderItemRequest request)
         {

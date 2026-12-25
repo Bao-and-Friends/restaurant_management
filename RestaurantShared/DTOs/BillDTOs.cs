@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using RestaurantShared.Models.SQLData;
 
 namespace RestaurantShared.DTOs
@@ -18,6 +19,9 @@ namespace RestaurantShared.DTOs
 
     // Yêu cầu sửa số lượng / ghi chú món đã gọi
     public record UpdateOrderItemRequest(int SoLuong, string? GhiChu = null, string? LyDo = null);
+
+    // Số lượng lúc bắt đầu chỉnh giúp phát hiện thay đổi từ máy khác trong lúc gom thao tác.
+    public record OrderQuantityChange(int ChiTietID, int SoLuongCu, [property: JsonRequired] int SoLuong);
 
     // Kết quả trả về hóa đơn kèm danh sách chi tiết món
     public record BillWithDetailsResponse(

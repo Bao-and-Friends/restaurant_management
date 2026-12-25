@@ -4,6 +4,7 @@ public sealed class OrderNotice
 {
     public int LichSuID { get; init; }
     public int HoaDonID { get; init; }
+    public string MaHoaDon { get; init; } = "";
     public string TenBan { get; init; } = "";
     public DateTime ThoiGian { get; init; }
     public bool IsRead { get; init; }

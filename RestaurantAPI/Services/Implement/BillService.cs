@@ -345,23 +345,46 @@ namespace RestaurantAPI.Services.Implement
             return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "AddItems");
         }
 
-        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> UpdateOrderItemAsync(
-            int chiTietId, int nhanVienId, UpdateOrderItemRequest request)
+        public Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> UpdateOrderItemAsync(
+            int chiTietId, int nhanVienId, UpdateOrderItemRequest request) =>
+            ChangeItemAsync(chiTietId, nhanVienId, request, "UpdateItem");
+
+        public Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> RemoveOrderItemAsync(
+            int chiTietId, int nhanVienId, string? lyDo) =>
+            ChangeItemAsync(chiTietId, nhanVienId, new(0, LyDo: lyDo), "RemoveItem");
+
+        private async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> ChangeItemAsync(
+            int chiTietId, int nhanVienId, UpdateOrderItemRequest request, string action)
         {
             if (chiTietId <= 0)
                 return Error.Validation("Bill.InvalidOrderItemId", "ChiTietID không hợp lệ!");
-
             if (request.SoLuong < 0)
                 return Error.Validation("Bill.InvalidQuantity", "Số lượng món không được nhỏ hơn 0!");
 
-            var existing = await billDetailRepo.GetOrderItemByIdAsync(chiTietId);
-            if (existing is null)
+            var item = await billDetailRepo.GetOrderItemByIdAsync(chiTietId);
+            if (item is null)
                 return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
 
-            int hoaDonId = existing.HoaDonID;
-            BillDATA? bill;
-            string? normalizedReason = string.IsNullOrWhiteSpace(request.LyDo) ? null : request.LyDo.Trim();
+            return await ApplyQuantitiesAsync(item.HoaDonID, nhanVienId,
+                [new(chiTietId, item.SoLuong, request.SoLuong)], request, action);
+        }
 
+        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> UpdateOrderQuantitiesAsync(
+            int hoaDonId, int nhanVienId, IReadOnlyList<OrderQuantityChange> changes)
+        {
+            if (hoaDonId <= 0 || changes is not { Count: > 0 } ||
+                changes.Any(c => c == null || c.ChiTietID <= 0 || c.SoLuongCu <= 0 || c.SoLuong < 0) ||
+                changes.DistinctBy(c => c.ChiTietID).Count() != changes.Count)
+                return Error.Validation("Bill.InvalidQuantities", "Danh sách điều chỉnh món không hợp lệ.");
+
+            return await ApplyQuantitiesAsync(hoaDonId, nhanVienId, changes, null, "UpdateItem");
+        }
+
+        private async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> ApplyQuantitiesAsync(
+            int hoaDonId, int nhanVienId, IReadOnlyList<OrderQuantityChange> changes,
+            UpdateOrderItemRequest? single, string action)
+        {
+            BillDATA? bill;
             OrderNotice? notice = null;
             bool stockChanged = false;
             await uow.BeginTransactionAsync();
@@ -373,104 +396,70 @@ namespace RestaurantAPI.Services.Implement
                 if (!IsOpenBill(bill))
                     return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể điều chỉnh món!");
 
-                existing = await billDetailRepo.GetOrderItemByIdAsync(chiTietId);
-                if (existing is null)
-                    return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
+                var items = (await billDetailRepo.GetBillDetailsAsync(hoaDonId)).ToDictionary(i => i.ChiTietID);
+                if (changes.Any(c => !items.TryGetValue(c.ChiTietID, out var item) || item.SoLuong != c.SoLuongCu))
+                    return Error.Conflict("Bill.ItemChanged", "Số lượng món đã thay đổi ở máy khác. Vui lòng kiểm tra lại hóa đơn.");
 
-                if (request.SoLuong > existing.SoLuong)
+                var increases = changes.Where(c => c.SoLuong > c.SoLuongCu)
+                    .Select(c => new OrderedPortions(c.ChiTietID, items[c.ChiTietID].MonID, c.SoLuongCu, c.SoLuong - c.SoLuongCu))
+                    .ToList();
+                var dishIds = increases.Select(i => i.MonID).Distinct().ToList();
+                if (dishIds.Count > 0)
                 {
-                    var dish = (await dishRepo.GetDishesForOrderingAsync([existing.MonID])).SingleOrDefault();
-                    if (dish is null)
-                        return Error.NotFound("Dish.NotFound", $"Không tìm thấy món '{existing.TenMon}'!");
-                    if (!DishDATA.IsAvailableForOrdering(dish.TrangThai))
-                        return DishUnavailable(dish);
-                    stockChanged = await recipes.ConsumeAsync(hoaDonId,
-                        [new(chiTietId, existing.MonID, existing.SoLuong, request.SoLuong - existing.SoLuong)]);
-                }
-                else if (request.SoLuong < existing.SoLuong)
-                    stockChanged = await recipes.ReturnAsync(hoaDonId, chiTietId, request.SoLuong);
-
-                string? normalizedNote = request.GhiChu is null
-                    ? existing.GhiChu
-                    : (string.IsNullOrWhiteSpace(request.GhiChu) ? null : request.GhiChu.Trim());
-                if (request.SoLuong == 0)
-                    await billDetailRepo.DeleteOrderItemAsync(chiTietId);
-                else
-                    await billDetailRepo.UpdateOrderItemAsync(chiTietId, request.SoLuong, normalizedNote, refreshTime: false);
-
-                if (request.SoLuong != existing.SoLuong)
-                {
-                    var activity = await RecordQuantityAsync(bill, nhanVienId, existing, request.SoLuong, normalizedNote, normalizedReason);
-                    if (request.SoLuong > existing.SoLuong) notice = activity;
+                    var dishes = await dishRepo.GetDishesForOrderingAsync(dishIds);
+                    if (dishes.Count != dishIds.Count)
+                        return Error.NotFound("Dish.NotFound", "Không tìm thấy món cần tăng số lượng.");
+                    foreach (var dish in dishes)
+                        if (!DishDATA.IsAvailableForOrdering(dish.TrangThai)) return DishUnavailable(dish);
                 }
 
-                await billRepo.RecalculateBillTotalsAsync(bill.HoaDonID);
+                // Hoàn trước rồi mới trừ để các món dùng chung nguyên liệu được tính trong cùng giao dịch.
+                await recipes.LockOrderStockAsync(changes.Select(c => items[c.ChiTietID].MonID).Distinct().ToList());
+                foreach (var c in changes.Where(c => c.SoLuong < c.SoLuongCu))
+                    stockChanged |= await recipes.ReturnAsync(hoaDonId, c.ChiTietID, c.SoLuong);
+                if (increases.Count > 0)
+                    stockChanged |= await recipes.ConsumeAsync(hoaDonId, increases);
+
+                var lines = new List<OrderLineChange>();
+                foreach (var c in changes)
+                {
+                    var item = items[c.ChiTietID];
+                    string? note = single?.GhiChu is null ? item.GhiChu
+                        : string.IsNullOrWhiteSpace(single.GhiChu) ? null : single.GhiChu.Trim();
+                    if (c.SoLuong == 0)
+                        await billDetailRepo.DeleteOrderItemAsync(c.ChiTietID);
+                    else if (c.SoLuong != item.SoLuong || note != item.GhiChu)
+                        await billDetailRepo.UpdateOrderItemAsync(c.ChiTietID, c.SoLuong, note, refreshTime: false);
+
+                    if (c.SoLuong != item.SoLuong)
+                        lines.Add(new(item.MonID, item.TenMon, item.SoLuong, c.SoLuong, item.DonGia, note));
+                }
+
+                if (lines.Count > 0)
+                {
+                    string label = increases.Count == lines.Count ? "Tăng số lượng món"
+                        : increases.Count > 0 ? "Điều chỉnh số lượng món"
+                        : lines.All(l => l.After == 0) ? "Xóa món" : "Giảm số lượng món";
+                    var reason = string.IsNullOrWhiteSpace(single?.LyDo) ? null : single.LyDo.Trim();
+                    var activity = await adjustmentLogRepo.RecordOrderAsync(hoaDonId, nhanVienId, label,
+                        new(bill.TenBan ?? "Mang về", bill.TongTienHang, lines), reason);
+                    if (increases.Count > 0) notice = activity;
+                }
+                await billRepo.RecalculateBillTotalsAsync(hoaDonId);
                 await uow.CommitAsync();
             }
             catch (InsufficientStockException)
             {
                 return Error.Conflict("Stock.Insufficient", "Không đủ nguyên liệu. Vui lòng kiểm tra lại số lượng món.");
             }
-            catch (Exception ex)
-            {
-                return Error.Failure("Bill.UpdateOrderItemFailed", $"Lỗi khi cập nhật món: {ex.Message}");
-            }
             finally
             {
                 await uow.RollbackAsync();
             }
+
             if (notice != null) await billNotifier.NotifyNewOrderAsync(notice);
             if (stockChanged) await dishNotifier.NotifyDishCatalogChangedAsync();
-
-            return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "UpdateItem");
-        }
-
-        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> RemoveOrderItemAsync(
-            int chiTietId, int nhanVienId, string? lyDo)
-        {
-            if (chiTietId <= 0)
-                return Error.Validation("Bill.InvalidOrderItemId", "ChiTietID không hợp lệ!");
-
-            var existing = await billDetailRepo.GetOrderItemByIdAsync(chiTietId);
-            if (existing is null)
-                return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
-
-            int hoaDonId = existing.HoaDonID;
-            BillDATA? bill;
-            string? normalizedReason = string.IsNullOrWhiteSpace(lyDo) ? null : lyDo.Trim();
-
-            bool stockChanged = false;
-            await uow.BeginTransactionAsync();
-            try
-            {
-                bill = await billRepo.GetBillByIdAsync(hoaDonId, lockForUpdate: true);
-                if (bill is null)
-                    return Error.NotFound("Bill.NotFound", "Không tìm thấy hóa đơn chứa món này!");
-                if (!IsOpenBill(bill))
-                    return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể điều chỉnh món!");
-
-                existing = await billDetailRepo.GetOrderItemByIdAsync(chiTietId);
-                if (existing is null)
-                    return Error.NotFound("Bill.OrderItemNotFound", $"Không tìm thấy chi tiết món có ID = {chiTietId}!");
-
-                stockChanged = await recipes.ReturnAsync(hoaDonId, chiTietId, 0);
-                await billDetailRepo.DeleteOrderItemAsync(chiTietId);
-                await RecordQuantityAsync(bill, nhanVienId, existing, 0, existing.GhiChu, normalizedReason);
-
-                await billRepo.RecalculateBillTotalsAsync(bill.HoaDonID);
-                await uow.CommitAsync();
-            }
-            catch (Exception ex)
-            {
-                return Error.Failure("Bill.RemoveOrderItemFailed", $"Lỗi khi xóa món: {ex.Message}");
-            }
-            finally
-            {
-                await uow.RollbackAsync();
-            }
-            if (stockChanged) await dishNotifier.NotifyDishCatalogChangedAsync();
-
-            return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "RemoveItem");
+            return await ReloadAndNotifyOrderUpdatedAsync(hoaDonId, bill.BanID, action);
         }
 
         private static Error DishUnavailable(DishDATA dish)
@@ -770,15 +759,6 @@ namespace RestaurantAPI.Services.Implement
             ));
 
             return (updatedBill, updatedItems);
-        }
-
-        private Task<OrderNotice> RecordQuantityAsync(BillDATA bill, int staffId, BillDetailDATA item, int quantity,
-            string? note, string? reason)
-        {
-            string action = quantity == 0 ? "Xóa món" : quantity < item.SoLuong ? "Giảm số lượng món" : "Tăng số lượng món";
-            var line = new OrderLineChange(item.MonID, item.TenMon, item.SoLuong, quantity, item.DonGia, note);
-            return adjustmentLogRepo.RecordOrderAsync(bill.HoaDonID, staffId, action,
-                new(bill.TenBan ?? "Mang về", bill.TongTienHang, [line]), reason);
         }
 
         public Task<IEnumerable<OrderHistoryDto>> GetHistoryAsync(int hoaDonId) => adjustmentLogRepo.GetHistoryAsync(hoaDonId);

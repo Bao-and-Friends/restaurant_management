@@ -16,7 +16,7 @@ public partial class OrderHistoryModal : Window
     private int? _focusId;
     private readonly ObservableCollection<OrderHistoryItem> _rows = [];
     private readonly HashSet<int> _known = [];
-    private bool _loading, _pending;
+    private bool _loading, _pending, _opened;
 
     public OrderHistoryModal(IApiService api, OrderInboxViewModel inbox, int billId, int? focusId)
     {
@@ -62,6 +62,14 @@ public partial class OrderHistoryModal : Window
                 Status.Text = _rows.Count == 0 ? "Chưa có lịch sử gọi món cho hóa đơn này." : "";
                 if (_rows.Count > 0)
                     BillLabel.Text = $"{_rows[0].Entry.MaHoaDon}  ·  {_rows.Count} lượt thay đổi";
+
+                // Chỉ đánh dấu khi đã tải được nội dung. Tự làm mới không đọc hộ lượt mới.
+                if (!_opened)
+                {
+                    _opened = true;
+                    if (_rows.FirstOrDefault(r => r.IsOrder) is { } latest)
+                        await _inbox.MarkReadAsync(latest.Entry.LichSuID);
+                }
             } while (_pending);
         }
         catch (Exception ex) { Status.Text = ViewModelBase.GetRequestError(ex); }
@@ -78,7 +86,8 @@ public partial class OrderHistoryModal : Window
 
     private async void Entry_Expanded(object sender, RoutedEventArgs e)
     {
-        if (sender is Expander { DataContext: OrderHistoryItem { IsOrder: true } item })
+        if (_opened && sender is Expander { DataContext: OrderHistoryItem { IsOrder: true } item } &&
+            _inbox.UnreadNoticeId(_billId) == item.Entry.LichSuID)
             await _inbox.MarkReadAsync(item.Entry.LichSuID);
     }
 }

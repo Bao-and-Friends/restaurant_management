@@ -55,6 +55,9 @@ public class TableDetailViewModel : ViewModelBase
     public decimal GrandTotal { get => _grandTotal; set => SetProperty(ref _grandTotal, value); }
 
     private bool _reloadRequested;
+    private readonly Dictionary<OrderDetailItem, int> _originalQuantities = [];
+    private CancellationTokenSource? _quantityDelay;
+    public bool HasPendingQuantities => _originalQuantities.Count != 0;
 
     public bool IsLoading
     {
@@ -107,8 +110,8 @@ public class TableDetailViewModel : ViewModelBase
     public AsyncRelayCommand CancelSessionCommand { get; }
     public AsyncRelayCommand FinishCleaningCommand { get; }
     public RelayCommand PayCommand { get; }
-    public AsyncRelayCommand IncreaseDishCommand { get; }
-    public AsyncRelayCommand DecreaseDishCommand { get; }
+    public RelayCommand IncreaseDishCommand { get; }
+    public RelayCommand DecreaseDishCommand { get; }
     public AsyncRelayCommand RemoveDishCommand { get; }
 
     public TableDetailViewModel(TableItem table, IApiService api, Action<string, object?> navigate)
@@ -127,22 +130,27 @@ public class TableDetailViewModel : ViewModelBase
             _navigate("payment", Table);
         }, _ => !IsLoading);
 
-        IncreaseDishCommand = new AsyncRelayCommand(async p =>
+        IncreaseDishCommand = new RelayCommand(p =>
         {
             if (p is OrderDetailItem { CanIncreaseQuantity: true, SoLuong: < int.MaxValue } item)
-                await UpdateItemQuantityAsync(item, item.SoLuong + 1);
+                QueueQuantity(item, item.SoLuong + 1);
         }, _ => !IsLoading);
 
-        DecreaseDishCommand = new AsyncRelayCommand(async p =>
+        DecreaseDishCommand = new RelayCommand(p =>
         {
-            if (p is OrderDetailItem item)
-                await UpdateItemQuantityAsync(item, item.SoLuong - 1);
+            if (p is OrderDetailItem { SoLuong: > 0 } item)
+                QueueQuantity(item, item.SoLuong - 1);
         }, _ => !IsLoading);
 
         RemoveDishCommand = new AsyncRelayCommand(async p =>
         {
-            if (p is OrderDetailItem item)
-                await RemoveOrderItemAsync(item);
+            if (p is not OrderDetailItem item || !OrderItems.Contains(item)) return;
+            if (HasPendingQuantities)
+            {
+                QueueQuantity(item, 0);
+                await FlushQuantitiesAsync();
+            }
+            else await RemoveOrderItemAsync(item);
         }, _ => !IsLoading);
 
         OrderItems.CollectionChanged += (_, _) => NotifyStateProperties();
@@ -160,7 +168,7 @@ public class TableDetailViewModel : ViewModelBase
 
     public async Task LoadSessionAsync()
     {
-        if (IsLoading)
+        if (IsLoading || HasPendingQuantities)
         {
             _reloadRequested = true;
             return;
@@ -353,7 +361,7 @@ public class TableDetailViewModel : ViewModelBase
 
     public async Task<bool> AddOrderItemsAsync(IEnumerable<OrderDetailItem> items)
     {
-        if (IsLoading) return false;
+        if (IsLoading || !await FlushQuantitiesAsync()) return false;
 
         var itemList = items.ToList();
         if (itemList.Count == 0) return false;
@@ -419,16 +427,126 @@ public class TableDetailViewModel : ViewModelBase
         return false;
     }
 
-    public Task CommitQuantityAsync(OrderDetailItem item, string text)
+    private void QueueQuantity(OrderDetailItem item, int quantity)
     {
-        if (IsLoading || !OrderItems.Contains(item)) return Task.CompletedTask;
+        if (IsLoading || CurrentBill == null || item.ChiTietID <= 0 || !OrderItems.Contains(item) ||
+            quantity < 0 || quantity == item.SoLuong) return;
 
-        var error = MenuCatalog.ValidateQuantityInput(text, out var quantity);
-        if (error == null) return UpdateItemQuantityAsync(item, quantity);
+        CancelQuantityDelay();
+        _originalQuantities.TryAdd(item, item.SoLuong);
+        item.SoLuong = quantity;
+        if (quantity == _originalQuantities[item]) _originalQuantities.Remove(item);
 
+        IsError = false;
+        if (!HasPendingQuantities)
+        {
+            // Bấm + rồi − về đúng số lượng cũ không tạo request hay lịch sử.
+            RestoreBillTotals();
+            StatusMessage = "Số lượng không thay đổi.";
+            if (_reloadRequested) _ = LoadSessionAsync();
+            return;
+        }
+
+        SubTotal = OrderItems.Sum(x => x.ThanhTien);
+        var quote = VatQuote.Calculate(SubTotal + CurrentBill.PhuThu, Discount, CurrentBill.VatRate ?? 0);
+        Vat = quote.Tax;
+        GrandTotal = quote.Total;
+        StatusMessage = "Số lượng tạm tính. Tự lưu sau 3 giây kể từ lần chỉnh cuối.";
+        _ = SaveAfterDelayAsync();
+    }
+
+    private async Task SaveAfterDelayAsync()
+    {
+        using var delay = new CancellationTokenSource();
+        _quantityDelay = delay;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), delay.Token);
+            if (delay.IsCancellationRequested) return;
+            _quantityDelay = null;
+            await FlushQuantitiesAsync();
+        }
+        catch (OperationCanceledException) when (delay.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(_quantityDelay, delay)) _quantityDelay = null;
+        }
+    }
+
+    public void CancelQuantityDelay()
+    {
+        var delay = _quantityDelay;
+        _quantityDelay = null;
+        delay?.Cancel();
+    }
+
+    public async Task<bool> FlushQuantitiesAsync()
+    {
+        if (!HasPendingQuantities) return true;
+        if (IsLoading || CurrentBill == null) return false;
+        CancelQuantityDelay();
+        IsLoading = true;
+        IsError = false;
+        StatusMessage = "Đang lưu số lượng…";
+        string error;
+        try
+        {
+            var changes = _originalQuantities.Select(pair =>
+                new OrderQuantityChange(pair.Key.ChiTietID, pair.Value, pair.Key.SoLuong)).ToList();
+            var result = await _api.UpdateOrderQuantitiesAsync(CurrentBill.HoaDonID, changes);
+            if (result.IsSuccess && result.Bill != null)
+            {
+                _originalQuantities.Clear();
+                ApplyBillResponse(result);
+                StatusMessage = $"Đã lưu số lượng cho {changes.Count} dòng món.";
+                return true;
+            }
+            error = result.Message ?? "Không thể lưu số lượng món.";
+        }
+        catch (Exception ex) { error = GetRequestError(ex); }
+        finally
+        {
+            if (HasPendingQuantities)
+            {
+                foreach (var (item, original) in _originalQuantities) item.SoLuong = original;
+                _originalQuantities.Clear();
+                RestoreBillTotals();
+                _reloadRequested = false;
+            }
+            IsLoading = false;
+        }
+
+        // Chỉ đọc lại số lượng thật, không gửi lại lệnh ghi nếu chưa biết kết quả.
+        await LoadSessionAsync();
         IsError = true;
-        StatusMessage = $"{item.TenMon}: {error}";
-        return Task.CompletedTask;
+        StatusMessage = error;
+        return false;
+    }
+
+    public async Task CommitQuantityAsync(OrderDetailItem item, string text)
+    {
+        if (IsLoading || !OrderItems.Contains(item)) return;
+        var error = MenuCatalog.ValidateQuantityInput(text, out var quantity);
+        if (error != null)
+        {
+            IsError = true;
+            StatusMessage = $"{item.TenMon}: {error}";
+            return;
+        }
+        if (quantity == item.SoLuong) return;
+        if (!HasPendingQuantities)
+        {
+            await UpdateItemQuantityAsync(item, quantity);
+            return;
+        }
+        if (quantity > item.SoLuong && !item.CanIncreaseQuantity)
+        {
+            IsError = true;
+            StatusMessage = $"'{item.TenMon}' không còn phục vụ. Chỉ có thể giảm số lượng hoặc bỏ món.";
+            return;
+        }
+        QueueQuantity(item, quantity);
+        await FlushQuantitiesAsync();
     }
 
     private async Task UpdateItemQuantityAsync(OrderDetailItem item, int newQty)
@@ -535,20 +653,18 @@ public class TableDetailViewModel : ViewModelBase
             }
         }
 
-        if (res.Bill != null)
-        {
-            SubTotal = res.Bill.TongTienHang;
-            Vat = res.Bill.ThueVAT;
-            Discount = res.Bill.GiamGia;
-            GrandTotal = res.Bill.TongThanhToan;
-            Table.TongTienTamTinh = GrandTotal;
-        }
-        else
-        {
-            RecalculateLocalTotals();
-        }
-
+        RestoreBillTotals();
         NotifyStateProperties();
+    }
+
+    private void RestoreBillTotals()
+    {
+        if (CurrentBill == null) { RecalculateLocalTotals(); return; }
+        SubTotal = CurrentBill.TongTienHang;
+        Vat = CurrentBill.ThueVAT;
+        Discount = CurrentBill.GiamGia;
+        GrandTotal = CurrentBill.TongThanhToan;
+        Table.TongTienTamTinh = GrandTotal;
     }
 
     private void RecalculateLocalTotals()

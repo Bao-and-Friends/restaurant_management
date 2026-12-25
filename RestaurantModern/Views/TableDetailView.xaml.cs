@@ -48,15 +48,16 @@ public partial class TableDetailView : UserControl
             box.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
     }
 
-    private void OrderHistory_Click(object sender, RoutedEventArgs e)
+    private async void OrderHistory_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is TableDetailViewModel { CurrentBill: { } bill } && Window.GetWindow(this) is MainWindow main)
+        if (DataContext is TableDetailViewModel vm && await vm.FlushQuantitiesAsync() &&
+            vm.CurrentBill is { } bill && Window.GetWindow(this) is MainWindow main)
             main.ShowOrderHistory(bill.HoaDonID, main);
     }
 
-    private void OpenOrderModal_Click(object sender, RoutedEventArgs e)
+    private async void OpenOrderModal_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is not TableDetailViewModel vm || vm.IsLoading)
+        if (DataContext is not TableDetailViewModel vm || vm.IsLoading || !await vm.FlushQuantitiesAsync() || !IsLoaded)
             return;
 
         var dlg = new OrderModal(vm.Table.TenBan, vm.GetDishCatalogAsync, vm.AddOrderItemsAsync)
@@ -75,9 +76,9 @@ public partial class TableDetailView : UserControl
         }
     }
 
-    private void OpenTransferModal_Click(object sender, RoutedEventArgs e)
+    private async void OpenTransferModal_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is TableDetailViewModel { IsLoading: false } vm)
+        if (DataContext is TableDetailViewModel { IsLoading: false } vm && await vm.FlushQuantitiesAsync() && IsLoaded)
         {
             var dlg = new TableActionModal(vm.Table.TenBan, vm.Table.SucChua, startInMergeMode: false)
             {
@@ -91,9 +92,9 @@ public partial class TableDetailView : UserControl
         }
     }
 
-    private void OpenMergeModal_Click(object sender, RoutedEventArgs e)
+    private async void OpenMergeModal_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is TableDetailViewModel { IsLoading: false } vm)
+        if (DataContext is TableDetailViewModel { IsLoading: false } vm && await vm.FlushQuantitiesAsync() && IsLoaded)
         {
             var dlg = new TableActionModal(vm.Table.TenBan, vm.Table.SucChua, startInMergeMode: true)
             {
