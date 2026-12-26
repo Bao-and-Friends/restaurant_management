@@ -70,6 +70,9 @@ public interface IApiService
     Task<ApiResponse> FinishCleaningTableAsync(int banId);
     Task<BillWithDetailsResponse> GetActiveBillByTableAsync(int banId);
     Task<BillWithDetailsResponse> GetBillDetailsAsync(int hoaDonId);
+    Task<TakeawayBoard> GetTakeawaysAsync();
+    Task<BillWithDetailsResponse> CreateTakeawayAsync(CreateTakeawayRequest request);
+    Task<BillWithDetailsResponse> ChangeTakeawayAsync(int hoaDonId, string action);
     Task<BillWithDetailsResponse> AddOrderItemsAsync(int hoaDonId, List<OrderItemRequest> items);
     Task<BillWithDetailsResponse> UpdateOrderQuantitiesAsync(int hoaDonId, IReadOnlyList<OrderQuantityChange> changes);
     Task<BillWithDetailsResponse> UpdateOrderItemAsync(int chiTietId, UpdateOrderItemRequest request);

@@ -28,9 +28,8 @@ namespace RestaurantAPI.Services.Implement
         }
 
         // Tạm tính theo cấu hình hiện tại. Chỉ checkout mới chốt tiền thuế vào HOADON.
-        private async Task PreviewVatAsync(IEnumerable<BillDATA> bills)
+        private async Task PreviewVatAsync(IEnumerable<BillDATA> bills, VatSettings? settings = null)
         {
-            VatSettings? settings = null;
             foreach (var bill in bills.Where(IsOpenBill))
             {
                 settings ??= await billRepo.GetVatSettingsAsync();
@@ -243,10 +242,29 @@ namespace RestaurantAPI.Services.Implement
             return Result.Success;
         }
 
-        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> AddOrderItemsAsync(
-            int hoaDonId, int nhanVienId, IReadOnlyList<OrderItemRequest> items)
+        public async Task<TakeawayBoard> GetTakeawaysAsync()
         {
-            if (hoaDonId <= 0)
+            var orders = await billRepo.GetTakeawaysAsync();
+            var vat = await billRepo.GetVatSettingsAsync();
+            await PreviewVatAsync(orders, vat);
+            return new(vat.Rate, orders);
+        }
+
+        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> CreateTakeawayAsync(int nhanVienId, CreateTakeawayRequest request)
+        {
+            if (request.Validate() is string error)
+                return Error.Validation("Takeaway.Invalid", error);
+            return await SaveOrderAsync(0, nhanVienId, request.Items, request);
+        }
+
+        public Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> AddOrderItemsAsync(
+            int hoaDonId, int nhanVienId, IReadOnlyList<OrderItemRequest> items) =>
+            SaveOrderAsync(hoaDonId, nhanVienId, items, null);
+
+        private async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> SaveOrderAsync(
+            int hoaDonId, int nhanVienId, IReadOnlyList<OrderItemRequest> items, CreateTakeawayRequest? takeaway)
+        {
+            if (takeaway == null && hoaDonId <= 0)
                 return Error.Validation("Bill.InvalidId", "HoaDonID không hợp lệ!");
 
             if (items is null || items.Count == 0)
@@ -254,7 +272,7 @@ namespace RestaurantAPI.Services.Implement
 
             for (int i = 0; i < items.Count; i++)
             {
-                if (items[i].MonID <= 0)
+                if (items[i] is null || items[i].MonID <= 0)
                     return Error.Validation("Dish.InvalidId", $"Món thứ {i + 1}: MonID không hợp lệ!");
                 if (items[i].SoLuong <= 0)
                     return Error.Validation("Bill.InvalidQuantity", $"Món thứ {i + 1}: Số lượng phải lớn hơn 0!");
@@ -266,7 +284,15 @@ namespace RestaurantAPI.Services.Implement
             await uow.BeginTransactionAsync();
             try
             {
+                if (takeaway != null)
+                {
+                    hoaDonId = await billRepo.CreateEmptyBillAsync(null, nhanVienId, null,
+                        takeaway.DongGoi ? CreateTakeawayRequest.PackagingFee : 0m);
+                    await billRepo.InsertTakeawayAsync(hoaDonId, takeaway);
+                }
                 bill = await billRepo.GetBillByIdAsync(hoaDonId, lockForUpdate: true);
+                if (takeaway == null && bill?.LoaiDon == "Mang về")
+                    return Error.Conflict("Takeaway.Fixed", "Không thể thêm món vào đơn mang về đã xác nhận.");
                 if (bill is null)
                     return Error.NotFound("Bill.NotFound", $"Không tìm thấy hóa đơn có ID = {hoaDonId}!");
 
@@ -284,6 +310,15 @@ namespace RestaurantAPI.Services.Implement
 
                     if (!DishDATA.IsAvailableForOrdering(dish.TrangThai))
                         return DishUnavailable(dish);
+                }
+
+                if (takeaway != null)
+                {
+                    var vat = await billRepo.GetVatSettingsAsync();
+                    var amount = items.Sum(i => dishMap[i.MonID].DonGia * i.SoLuong);
+                    if (VatQuote.Calculate(amount + bill.PhuThu, 0, vat.Rate).Total != takeaway.TongDuKien)
+                        return Error.Conflict("Takeaway.TotalChanged", "Giá hoặc VAT đã thay đổi. Vui lòng kiểm tra lại tổng tiền.");
+                    await activityLog.WriteAsync(nhanVienId, "Mang về", "Tạo đơn", bill.MaHoaDon);
                 }
 
                 await recipes.LockOrderStockAsync(distinctMonIds);
@@ -327,6 +362,11 @@ namespace RestaurantAPI.Services.Implement
                     new(bill.TenBan ?? "Mang về", bill.TongTienHang, lines));
                 await uow.CommitAsync();
             }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (takeaway != null &&
+                ex.Number is 2601 or 2627 && ex.Message.Contains("UQ_DON_MANGVE_YEUCAU", StringComparison.OrdinalIgnoreCase))
+            {
+                return Error.Conflict("Takeaway.Duplicate", "Đơn đã được ghi nhận. Vui lòng kiểm tra danh sách mang về.");
+            }
             catch (InsufficientStockException)
             {
                 return Error.Conflict("Stock.Insufficient", "Không đủ nguyên liệu. Vui lòng kiểm tra lại số lượng món.");
@@ -339,10 +379,11 @@ namespace RestaurantAPI.Services.Implement
             {
                 await uow.RollbackAsync();
             }
+            if (takeaway != null) await billNotifier.NotifyActivityLogChangedAsync();
             if (notice != null) await billNotifier.NotifyNewOrderAsync(notice);
             if (stockChanged) await dishNotifier.NotifyDishCatalogChangedAsync();
 
-            return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, "AddItems");
+            return await ReloadAndNotifyOrderUpdatedAsync(bill.HoaDonID, bill.BanID, takeaway == null ? "AddItems" : "TakeawayCreated");
         }
 
         public Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> UpdateOrderItemAsync(
@@ -395,6 +436,9 @@ namespace RestaurantAPI.Services.Implement
                     return Error.NotFound("Bill.NotFound", "Không tìm thấy hóa đơn chứa món này!");
                 if (!IsOpenBill(bill))
                     return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể điều chỉnh món!");
+
+                if (bill.LoaiDon == "Mang về")
+                    return Error.Conflict("Takeaway.Fixed", "Không thể sửa món của đơn mang về đã xác nhận.");
 
                 var items = (await billDetailRepo.GetBillDetailsAsync(hoaDonId)).ToDictionary(i => i.ChiTietID);
                 if (changes.Any(c => !items.TryGetValue(c.ChiTietID, out var item) || item.SoLuong != c.SoLuongCu))
@@ -561,6 +605,9 @@ namespace RestaurantAPI.Services.Implement
 
                 if (!IsOpenBill(bill))
                     return Error.Conflict("Bill.AlreadyClosed", $"Hóa đơn '{bill.MaHoaDon}' đã '{bill.TrangThai}', không thể thanh toán lại!");
+
+                if (bill.LoaiDon == "Mang về" && request.PhuThu != bill.PhuThu)
+                    return Error.Conflict("Takeaway.Fee", "Phí đóng gói không khớp với đơn mang về.");
 
                 items = await billDetailRepo.GetBillDetailsAsync(hoaDonId);
                 if (items.Count == 0)
@@ -799,5 +846,51 @@ namespace RestaurantAPI.Services.Implement
             await billNotifier.NotifyVatChangedAsync(saved);
             return saved;
         }
+
+        public async Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> ChangeTakeawayAsync(
+            int hoaDonId, int nhanVienId, string action)
+        {
+            var status = action switch
+            {
+                "ready" => TakeawayDto.Ready,
+                "deliver" => TakeawayDto.Delivered,
+                "cancel" => TakeawayDto.Cancelled,
+                _ => null
+            };
+            if (status == null) return Error.Validation("Takeaway.Action", "Thao tác không hợp lệ.");
+
+            bool stockChanged = false;
+            await uow.BeginTransactionAsync();
+            try
+            {
+                // Dùng cùng khóa với checkout để thanh toán và hủy không thể cùng thành công.
+                var bill = await billRepo.GetBillByIdAsync(hoaDonId, lockForUpdate: true);
+                if (bill?.LoaiDon != "Mang về")
+                    return Error.NotFound("Takeaway.NotFound", "Không tìm thấy đơn mang về.");
+                if (status == TakeawayDto.Delivered && bill.TrangThai != "Đã thanh toán")
+                    return Error.Conflict("Takeaway.Unpaid", "Vui lòng thanh toán trước khi giao món.");
+                if (status == TakeawayDto.Cancelled && !IsOpenBill(bill))
+                    return Error.Conflict("Takeaway.Closed", "Chỉ được hủy đơn chưa thanh toán.");
+                if (bill.TrangThai == "Đã hủy" || !await billRepo.TransitionTakeawayAsync(hoaDonId, status))
+                    return Error.Conflict("Takeaway.Changed", "Trạng thái đơn không cho phép thao tác này. Hãy kiểm tra lại.");
+
+                if (status == TakeawayDto.Cancelled)
+                {
+                    var lines = await billDetailRepo.GetBillDetailsAsync(hoaDonId);
+                    await recipes.LockOrderStockAsync(lines.Select(i => i.MonID).Distinct().ToList());
+                    foreach (var line in lines)
+                        stockChanged |= await recipes.ReturnAsync(hoaDonId, line.ChiTietID, 0);
+                    await billRepo.CancelBillAsync(hoaDonId, null);
+                }
+                await activityLog.WriteAsync(nhanVienId, "Mang về", status, bill.MaHoaDon);
+                await uow.CommitAsync();
+            }
+            finally { await uow.RollbackAsync(); }
+
+            await billNotifier.NotifyActivityLogChangedAsync();
+            if (stockChanged) await dishNotifier.NotifyDishCatalogChangedAsync();
+            return await ReloadAndNotifyOrderUpdatedAsync(hoaDonId, 0, $"Takeaway:{action}");
+        }
+
     }
 }

@@ -9,6 +9,7 @@ namespace RestaurantModern.ViewModels;
 
 public class TableManagementViewModel : ViewModelBase
 {
+    public TakeawayViewModel Takeaways { get; }
     private readonly IApiService _api;
     private readonly Action<string, object?> _navigate;
     private readonly List<TableItem> _allTables = [];
@@ -95,6 +96,8 @@ public class TableManagementViewModel : ViewModelBase
     {
         _api = api;
         _navigate = navigate;
+        Takeaways = new(api, navigate);
+        _ = Takeaways.LoadAsync();
 
         FilterCommand = new RelayCommand(p => { if (p is string s) SelectedFilter = s; });
         AreaCommand = new RelayCommand(p => { if (p is string s) SelectedArea = s; });

@@ -62,7 +62,7 @@ public partial class InvoicePreview : Window
         Line(isRealBill ? "HÓA ĐƠN THANH TOÁN" : "PHIẾU HÓA ĐƠN – DEMO", true, true);
         Line("----------------------------------------", false, true);
         Line($"Mã hóa đơn: {Invoice.MaHD}");
-        Line($"Bàn: {Invoice.TenBan}");
+        Line(Invoice.BanID == 0 && Invoice.HoaDonID > 0 ? "Đơn mang về" : $"Bàn: {Invoice.TenBan}");
         Line($"Ngày lập: {Invoice.NgayLap:dd/MM/yyyy HH:mm}");
         Line($"Người lập: {Invoice.NhanVienLap}");
         Line($"Thu ngân: {Invoice.ThuNganHienThi}");
@@ -86,7 +86,7 @@ public partial class InvoicePreview : Window
         if (isRealBill)
         {
             Line($"Tiền hàng: {Invoice.TongTienHang:N0} đ");
-            if (Invoice.PhuThu > 0) Line($"Phụ thu: {Invoice.PhuThu:N0} đ");
+            if (Invoice.PhuThu > 0) Line($"{(Invoice.BanID == 0 ? "Phí đóng gói" : "Phụ thu")}: {Invoice.PhuThu:N0} đ");
             if (Invoice.GiamGia > 0) Line($"Giảm giá: -{Invoice.GiamGia:N0} đ");
             if (Invoice.ThueVAT > 0)
             {

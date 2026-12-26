@@ -13,6 +13,13 @@ public partial class TableManagementView : UserControl
         InitializeComponent();
     }
 
+    private void CreateTakeaway_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not TableManagementViewModel { Takeaways: { IsReady: true, IsBusy: false } board }) return;
+        var dialog = new OrderModal(board) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true) board.IsSelected = true;
+    }
+
     private void ReserveTable_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: TableItem { CanReserve: true } table } &&

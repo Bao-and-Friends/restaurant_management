@@ -15,7 +15,7 @@ namespace RestaurantAPI.DAO.Implement
                 hd.LoaiDon,
                 hd.KhachHangID,
                 b.MaBan,
-                b.TenBan,
+                CASE WHEN hd.LoaiDon = N'Mang về' THEN CONCAT(N'Mang về · ', hd.MaHoaDon) ELSE b.TenBan END AS TenBan,
                 hd.NhanVienID,
                 nv.HoTen AS TenNhanVien,
                 pt.NhanVienID AS ThuNganID,
@@ -72,7 +72,7 @@ namespace RestaurantAPI.DAO.Implement
                 query, new { HoaDonID = hoaDonId }, session.Transaction);
         }
 
-        public async Task<int> CreateEmptyBillAsync(int banId, int nhanVienId, string? ghiChu)
+        public async Task<int> CreateEmptyBillAsync(int? banId, int nhanVienId, string? ghiChu, decimal phuThu = 0)
         {
             // Chèn mã tạm bằng NEWID() để đảm bảo UNIQUE trước khi sinh MaHoaDon từ IDENTITY
             string query = @"
@@ -83,12 +83,13 @@ namespace RestaurantAPI.DAO.Implement
                     TongTienHang, PhuThu, GiamGia, ThueVAT, TongThanhToan, TrangThai, GhiChu
                 )
                 VALUES (
-                    @TempCode, @BanID, @NhanVienID, N'Tại bàn', GETDATE(),
-                    0, 0, 0, 0, 0, N'Chưa thanh toán', @GhiChu
+                    @TempCode, @BanID, @NhanVienID, IIF(@BanID IS NULL, N'Mang về', N'Tại bàn'), GETDATE(),
+                    0, @PhuThu, 0, 0, 0, N'Chưa thanh toán', @GhiChu
                 );
 
                 DECLARE @NewId int = CAST(SCOPE_IDENTITY() AS int);
                 DECLARE @MaHoaDon varchar(20) = CASE
+                    WHEN @BanID IS NULL THEN 'MV' + IIF(@NewId < 1000, RIGHT('000' + CAST(@NewId AS varchar(16)), 3), CAST(@NewId AS varchar(16)))
                     WHEN @NewId < 10000 THEN 'HD' + RIGHT('0000' + CAST(@NewId AS varchar(16)), 4)
                     ELSE 'HD' + CAST(@NewId AS varchar(16))
                 END;
@@ -98,7 +99,7 @@ namespace RestaurantAPI.DAO.Implement
 
             return await session.Connect.ExecuteScalarAsync<int>(
                 query,
-                new { BanID = banId, NhanVienID = nhanVienId, GhiChu = ghiChu },
+                new { BanID = banId, NhanVienID = nhanVienId, GhiChu = ghiChu, PhuThu = phuThu },
                 session.Transaction);
         }
 
@@ -356,5 +357,46 @@ namespace RestaurantAPI.DAO.Implement
                 SET BatVAT=@Enabled, ThueSuatVAT=@RatePercent, PhienBan=PhienBan+1
                 OUTPUT INSERTED.BatVAT AS Enabled, INSERTED.ThueSuatVAT AS RatePercent, INSERTED.PhienBan AS Version
                 WHERE CauHinhID=1 AND PhienBan=@Version", settings, session.Transaction);
+
+        public Task InsertTakeawayAsync(int hoaDonId, CreateTakeawayRequest request) =>
+            session.Connect.ExecuteAsync(@"
+                INSERT dbo.DON_MANGVE (HoaDonID, MaYeuCau, TenKhach, SoDienThoai, GhiChuBep)
+                VALUES (@hoaDonId, @MaYeuCau, NULLIF(@name, N''), NULLIF(@phone, ''), NULLIF(@note, N''))",
+                new { hoaDonId, request.MaYeuCau, name = request.TenKhach?.Trim(),
+                    phone = request.NormalizedPhone(), note = request.GhiChuBep?.Trim() }, session.Transaction);
+
+        public async Task<List<TakeawayDto>> GetTakeawaysAsync()
+        {
+            // Ngày kinh doanh theo giờ Việt Nam, kể cả khi SQL Server chạy UTC.
+            var query = $@"
+                SELECT h.*, t.TenKhach, t.SoDienThoai, t.GhiChuBep, t.TrangThaiGiao, t.TaoLuc, t.KetThucLuc,
+                       d.ChiTietID, d.HoaDonID, d.MonID, m.TenMon, d.SoLuong, d.DonGia, d.SoLuong * d.DonGia AS ThanhTien
+                FROM ({BillSelectSql}) h
+                JOIN dbo.DON_MANGVE t ON t.HoaDonID = h.HoaDonID
+                JOIN CHITIET_HOADON d ON d.HoaDonID = h.HoaDonID
+                JOIN MONAN m ON m.MonID = d.MonID
+                WHERE h.LoaiDon = N'Mang về' AND (t.KetThucLuc IS NULL OR t.KetThucLuc >=
+                    TODATETIMEOFFSET(CONVERT(datetime2, CONVERT(date, SWITCHOFFSET(SYSDATETIMEOFFSET(), '+07:00'))), '+07:00'))
+                ORDER BY t.TaoLuc, h.HoaDonID, d.ChiTietID";
+            var orders = new Dictionary<int, TakeawayDto>();
+            await session.Connect.QueryAsync<TakeawayDto, BillDetailDATA, TakeawayDto>(query, (order, item) =>
+            {
+                orders.TryAdd(order.HoaDonID, order);
+                var current = orders[order.HoaDonID];
+                current.Items.Add(item);
+                return current;
+            }, transaction: session.Transaction, splitOn: "ChiTietID");
+            return orders.Values.ToList();
+        }
+
+        public async Task<bool> TransitionTakeawayAsync(int hoaDonId, string status) =>
+            await session.Connect.ExecuteAsync(@"
+                UPDATE dbo.DON_MANGVE SET TrangThaiGiao = @status,
+                    KetThucLuc = CASE WHEN @status = N'Sẵn sàng nhận' THEN NULL ELSE SYSDATETIMEOFFSET() END
+                WHERE HoaDonID = @hoaDonId AND KetThucLuc IS NULL AND
+                    ((@status = N'Sẵn sàng nhận' AND TrangThaiGiao = N'Đang chuẩn bị')
+                     OR (@status = N'Đã giao' AND TrangThaiGiao = N'Sẵn sàng nhận')
+                     OR @status = N'Đã hủy')", new { hoaDonId, status }, session.Transaction) == 1;
+
     }
 }

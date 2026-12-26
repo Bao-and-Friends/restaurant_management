@@ -66,10 +66,25 @@ public partial class MainWindow : Window
         if (sender is Button { DataContext: OrderNoticeItem item }) _vm.Inbox.Dismiss(item);
     }
 
-    private void OrderDetails_Click(object sender, RoutedEventArgs e)
+    private async void OrderDetails_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: OrderNoticeItem item }) return;
         Bell.IsChecked = false;
+        if (item.IsTakeaway)
+        {
+            if (!await _vm.SavePendingOrderAsync()) return;
+            _vm.Navigate("tables", "takeaway");
+            if (_vm.CurrentViewModel is not TableManagementViewModel tables) return;
+            var board = tables.Takeaways;
+            await board.EnsureLoadedAsync();
+            if (!IsLoaded || _vm.CurrentViewModel != tables) return;
+            var ticket = board.Active.Concat(board.History).FirstOrDefault(t => t.Order.HoaDonID == item.Notice.HoaDonID);
+            if (ticket != null)
+            {
+                TakeawayDetailsModal.ShowDetails(this, board, ticket);
+                return;
+            }
+        }
         ShowOrderHistory(item.Notice.HoaDonID, this, item.Notice.LichSuID);
     }
 

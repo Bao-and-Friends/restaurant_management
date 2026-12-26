@@ -26,6 +26,7 @@ DROP TABLE IF EXISTS dbo.LICHSU_DIEUCHINH;
 
 -- 3. Xóa chi tiết hóa đơn và hóa đơn
 DROP TABLE IF EXISTS dbo.CHITIET_HOADON;
+DROP TABLE IF EXISTS dbo.DON_MANGVE;
 DROP TABLE IF EXISTS dbo.HOADON;
 
 -- Database nâng cấp từ main còn giữ hai bảng cũ tham chiếu MONAN và BAN.

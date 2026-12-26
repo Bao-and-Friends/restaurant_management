@@ -94,6 +94,7 @@ namespace RestaurantAPI.Controllers
             );
         }
 
+        [Authorize(Roles = "Quản lý,Thu ngân")]
         [HttpPost("{hoaDonId:int}/checkout")]
         public async Task<IActionResult> Checkout(int hoaDonId, [FromBody] CheckoutRequest request)
         {
@@ -132,5 +133,31 @@ namespace RestaurantAPI.Controllers
                 ? Ok(new ApiResponse(true, "Đã đọc."))
                 : NotFound(new ApiResponse(false, "Không tìm thấy thông báo."));
         }
+
+        [HttpGet("takeaways")]
+        public async Task<IActionResult> Takeaways() => Ok(await billService.GetTakeawaysAsync());
+
+        [HttpPost("takeaways")]
+        public async Task<IActionResult> CreateTakeaway([FromBody] CreateTakeawayRequest request)
+        {
+            var staff = await this.ResolveStaffIdAsync(staffRepo);
+            if (staff.IsError) return this.Problem(staff.Errors);
+            var result = await billService.CreateTakeawayAsync(staff.Value, request);
+            return result.Match(
+                data => Ok(new BillWithDetailsResponse(true, "Đã tạo đơn mang về.", data.Bill, data.Items)),
+                errors => this.Problem(errors));
+        }
+
+        [HttpPut("takeaways/{hoaDonId:int}/{actionName}")]
+        public async Task<IActionResult> ChangeTakeaway(int hoaDonId, string actionName)
+        {
+            var staff = await this.ResolveStaffIdAsync(staffRepo);
+            if (staff.IsError) return this.Problem(staff.Errors);
+            var result = await billService.ChangeTakeawayAsync(hoaDonId, staff.Value, actionName);
+            return result.Match(
+                data => Ok(new BillWithDetailsResponse(true, "Đã cập nhật đơn mang về.", data.Bill, data.Items)),
+                errors => this.Problem(errors));
+        }
+
     }
 }

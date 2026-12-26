@@ -76,7 +76,7 @@
                               ToolTip="Tìm theo tên hoặc mã món" TextChanged="SearchDish_TextChanged"/>
                 <StackPanel>
                     <TextBlock x:Name="TxtModalTitle" Text="Gọi món · Bàn 02" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brush.Text.Dark}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="Chọn món ăn từ thực đơn để bổ sung vào phiên phục vụ của bàn." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,3,0,0"/>
+                    <TextBlock x:Name="TxtSubtitle" Text="Chọn món ăn từ thực đơn để bổ sung vào phiên phục vụ của bàn." Foreground="{StaticResource Brush.Text.Secondary}" FontSize="13" Margin="0,3,0,0"/>
                 </StackPanel>
             </DockPanel>
 
@@ -246,11 +246,36 @@
                             <TextBlock x:Name="TxtOrderStatus" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"
                                        Foreground="{StaticResource Brush.Status.Danger}"
                                        Text="Có món không còn phục vụ hoặc thiếu nguyên liệu. Vui lòng giảm số lượng hoặc bỏ món."/>
+                            <StackPanel x:Name="PickupFields" Visibility="Collapsed">
+                                <TextBlock Text="Thông tin nhận món · Không bắt buộc" FontWeight="Bold" FontSize="12" Margin="0,0,0,6"/>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,5,0">
+                                        <TextBlock Text="Tên khách" Margin="0,0,0,3"/>
+                                        <TextBox x:Name="CustomerName" Height="34" MaxLength="40" ToolTip="Để trống cho khách lẻ"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="5,0,0,0">
+                                        <TextBlock Text="Số điện thoại" Margin="0,0,0,3"/>
+                                        <TextBox x:Name="Phone" Height="34" MaxLength="15" ToolTip="Số điện thoại nhận món"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
                             <TextBlock Text="Ghi chú cho bếp" FontWeight="Bold" FontSize="12" Foreground="{StaticResource Brush.Text.Dark}" Margin="0,0,0,4"/>
                             <TextBox x:Name="TxtOrderNotes" Height="36" ToolTip="Ít cay, không hành, làm nhanh..." Margin="0,0,0,12"/>
 
+                            <StackPanel x:Name="PickupSummary" Visibility="Collapsed">
+                                <CheckBox x:Name="Packaging" Margin="0,0,0,8"/>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Tiền món"/>
+                                    <TextBlock x:Name="FoodAmount" HorizontalAlignment="Right"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock x:Name="VatLabel"/>
+                                    <TextBlock x:Name="VatAmount" HorizontalAlignment="Right"/>
+                                </DockPanel>
+                            </StackPanel>
                             <DockPanel Margin="0,0,0,14">
-                                <TextBlock Text="Tổng tiền tạm tính:" FontWeight="Bold" FontSize="14" Foreground="{StaticResource Brush.Text.Dark}"/>
+                                <TextBlock x:Name="TotalLabel" Text="Tổng tiền tạm tính:" FontWeight="Bold" FontSize="14" Foreground="{StaticResource Brush.Text.Dark}"/>
                                 <TextBlock x:Name="TxtTotalAmount" Text="0 đ" FontWeight="Bold" FontSize="16" Foreground="{StaticResource Brush.Accent.Primary}" HorizontalAlignment="Right"/>
                             </DockPanel>
 

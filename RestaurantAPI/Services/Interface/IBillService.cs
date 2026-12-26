@@ -28,5 +28,9 @@ namespace RestaurantAPI.Services.Interface
         Task<bool> SetPromotionPausedAsync(int id, bool paused, int nhanVienId);
         Task<VatSettings> GetVatSettingsAsync();
         Task<ErrorOr<VatSettings>> UpdateVatSettingsAsync(VatSettings settings, int nhanVienId);
+        Task<TakeawayBoard> GetTakeawaysAsync();
+        Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> CreateTakeawayAsync(int nhanVienId, CreateTakeawayRequest request);
+        Task<ErrorOr<(BillDATA Bill, List<BillDetailDATA> Items)>> ChangeTakeawayAsync(int hoaDonId, int nhanVienId, string action);
+
     }
 }

@@ -25,7 +25,7 @@ BEGIN
     INSERT INTO @ExpectedTables VALUES
         ('CAUHINH_HETHONG'),('NHANVIEN'),('TAIKHOAN'),('CA_LAMVIEC'),('PHANCONG_CA'),('BAN'),
         ('KHACHHANG'),('DATBAN'),('DANHMUCMON'),('MONAN'),('KHUYENMAI'),
-        ('HOADON'),('CHITIET_HOADON'),('LICHSU_DIEUCHINH'),('THONGBAO_DADOC'),('PHUONGTHUCTHANHTOAN'),
+        ('HOADON'),('DON_MANGVE'),('CHITIET_HOADON'),('LICHSU_DIEUCHINH'),('THONGBAO_DADOC'),('PHUONGTHUCTHANHTOAN'),
         ('THANHTOAN'),('NHATKY_HOATDONG'),('DINHLUONG_MONAN'),('BIENDONG_KHO'),('NGUYENLIEU'),('PHIEUNHAP_KHO'),
         ('CHITIET_NHAPKHO'),('TINNHAN');
 
@@ -1051,6 +1051,26 @@ BEGIN
     );
     CREATE INDEX IX_BIENDONG_KHO_CHITIET ON dbo.BIENDONG_KHO(ChiTietID, DenPhan);
     CREATE INDEX IX_BIENDONG_KHO_LAN ON dbo.BIENDONG_KHO(MaLan, NguyenLieuID) INCLUDE (ThayDoi);
+END;
+
+IF OBJECT_ID(N'dbo.DON_MANGVE', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.DON_MANGVE
+    (
+        HoaDonID int NOT NULL CONSTRAINT PK_DON_MANGVE PRIMARY KEY,
+        MaYeuCau uniqueidentifier NOT NULL CONSTRAINT UQ_DON_MANGVE_YEUCAU UNIQUE,
+        TenKhach nvarchar(40) NULL,
+        SoDienThoai varchar(10) NULL,
+        GhiChuBep nvarchar(100) NULL,
+        TrangThaiGiao nvarchar(30) NOT NULL DEFAULT N'Đang chuẩn bị',
+        TaoLuc datetimeoffset NOT NULL DEFAULT SYSDATETIMEOFFSET(),
+        KetThucLuc datetimeoffset NULL,
+        CONSTRAINT FK_DON_MANGVE_HOADON FOREIGN KEY (HoaDonID) REFERENCES dbo.HOADON(HoaDonID),
+        CONSTRAINT CK_DON_MANGVE_TRANGTHAI CHECK (
+            (TrangThaiGiao IN (N'Đang chuẩn bị', N'Sẵn sàng nhận') AND KetThucLuc IS NULL) OR
+            (TrangThaiGiao IN (N'Đã giao', N'Đã hủy') AND KetThucLuc IS NOT NULL))
+    );
+    CREATE INDEX IX_DON_MANGVE_KETTHUC ON dbo.DON_MANGVE(KetThucLuc, TaoLuc);
 END;
 
 IF OBJECT_ID(N'dbo.THONGBAO_DADOC', N'U') IS NULL

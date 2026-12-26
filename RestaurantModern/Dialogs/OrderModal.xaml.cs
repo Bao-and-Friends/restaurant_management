@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using RestaurantModern.Models;
+using RestaurantModern.ViewModels;
+using RestaurantShared.DTOs;
 using RestaurantModern.Services;
 using RestaurantModern.Styles;
 using RestaurantModern.ViewModels.Common;
@@ -13,7 +15,9 @@ namespace RestaurantModern.Dialogs;
 public partial class OrderModal : Window
 {
     private readonly Func<Task<DishCatalogResult>> _loadDishes;
-    private readonly Func<IEnumerable<OrderDetailItem>, Task<bool>> _submitOrder;
+    private readonly Func<IEnumerable<OrderDetailItem>, Task<bool>>? _submitOrder;
+    private readonly TakeawayViewModel? _takeaway;
+    private readonly Guid _requestId = Guid.NewGuid();
     private MenuCatalog _catalog = MenuCatalog.Empty;
     private int _currentCategoryId;
     private HwndSource? _windowSource;
@@ -28,12 +32,43 @@ public partial class OrderModal : Window
     public ObservableCollection<OrderDetailItem> SelectedItems { get; } = [];
 
     public OrderModal(string tableName, Func<Task<DishCatalogResult>> loadDishes,
-                      Func<IEnumerable<OrderDetailItem>, Task<bool>> submitOrder)
+                      Func<IEnumerable<OrderDetailItem>, Task<bool>> submitOrder) : this(loadDishes)
+    {
+        _submitOrder = submitOrder;
+        TxtModalTitle.Text = $"Gọi món · {tableName}";
+    }
+
+    public OrderModal(TakeawayViewModel board) : this(board.GetDishesAsync)
+    {
+        _takeaway = board;
+        Title = TxtModalTitle.Text = "Tạo đơn mang về";
+        TxtSubtitle.Text = "Chọn món và điền thông tin nhận món nếu có.";
+        BtnConfirm.Content = "Tạo đơn";
+        ButtonProgress.SetBusyText(BtnConfirm, "Đang tạo đơn…");
+        TotalLabel.Text = "Phải thu";
+        TxtOrderNotes.MaxLength = 100;
+        PickupFields.Visibility = PickupSummary.Visibility = Visibility.Visible;
+        Packaging.Content = $"Thêm phí đóng gói · {CreateTakeawayRequest.PackagingFee:N0} đ";
+        Packaging.Checked += (_, _) => UpdateSummary();
+        Packaging.Unchecked += (_, _) => UpdateSummary();
+        board.PropertyChanged += BoardChanged;
+        board.CatalogChanged += OnDishCatalogChanged;
+        Closed += (_, _) =>
+        {
+            board.PropertyChanged -= BoardChanged;
+            board.CatalogChanged -= OnDishCatalogChanged;
+        };
+    }
+
+    private void BoardChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TakeawayViewModel.VatRate)) UpdateSummary();
+    }
+
+    private OrderModal(Func<Task<DishCatalogResult>> loadDishes)
     {
         _loadDishes = loadDishes;
-        _submitOrder = submitOrder;
         InitializeComponent();
-        TxtModalTitle.Text = $"Gọi món · {tableName}";
 
         LstSelectedItems.ItemsSource = SelectedItems;
         SelectedItems.CollectionChanged += (_, _) => UpdateSummary();
@@ -342,6 +377,15 @@ public partial class OrderModal : Window
         var totalQty = SelectedItems.Sum(x => (long)x.SoLuong);
         var totalMoney = SelectedItems.Sum(x => x.ThanhTien);
         TxtTotalItems.Text = $"{totalQty} món";
+        if (_takeaway != null)
+        {
+            PickupFields.IsEnabled = Packaging.IsEnabled = !_isConfirming;
+            FoodAmount.Text = $"{totalMoney:N0} đ";
+            var quote = Quote(totalMoney);
+            VatLabel.Text = $"VAT ({_takeaway.VatRate * 100:0.##}%)";
+            VatAmount.Text = $"{quote.Tax:N0} đ";
+            totalMoney = quote.Total;
+        }
         TxtTotalAmount.Text = $"{totalMoney:N0} đ";
     }
 
@@ -352,9 +396,25 @@ public partial class OrderModal : Window
         Close();
     }
 
+    private VatQuote Quote(decimal amount) => VatQuote.Calculate(
+        amount + (Packaging.IsChecked == true ? CreateTakeawayRequest.PackagingFee : 0), 0, _takeaway!.VatRate);
+
     private async void Confirm_Click(object sender, RoutedEventArgs e)
     {
         if (_isConfirming || !_catalogReady || SelectedItems.Count == 0 || _quantityErrors.Count != 0) return;
+
+        CreateTakeawayRequest? draft = null;
+        if (_takeaway != null)
+        {
+            draft = new(_requestId, CustomerName.Text, Phone.Text, TxtOrderNotes.Text, Packaging.IsChecked == true,
+                SelectedItems.Select(i => new OrderItemRequest(i.MonID, i.SoLuong)).ToList(),
+                Quote(SelectedItems.Sum(i => i.ThanhTien)).Total);
+            if (draft.Validate() is string error)
+            {
+                ShowCatalogStatus(error);
+                return;
+            }
+        }
 
         _isConfirming = true;
         try
@@ -363,6 +423,25 @@ public partial class OrderModal : Window
             if (!await RefreshDishesAsync() || _priceChanged || SelectedItems.Count == 0 ||
                 !_catalog.UpdateAvailability(SelectedItems)) return;
 
+            if (_takeaway != null && draft != null)
+            {
+                if (draft.TongDuKien != Quote(SelectedItems.Sum(i => i.ThanhTien)).Total)
+                {
+                    ShowCatalogStatus("Tổng tiền đã thay đổi. Vui lòng kiểm tra lại.");
+                    return;
+                }
+                var response = await _takeaway.CreateAsync(draft);
+                if (!response.IsSuccess)
+                {
+                    await RefreshDishesAsync();
+                    ShowCatalogStatus(response.Message ?? "Chưa xác nhận được đơn mang về.");
+                    return;
+                }
+                _isConfirming = false;
+                DialogResult = true;
+                return;
+            }
+
             var note = TxtOrderNotes.Text.Trim();
             foreach (var item in SelectedItems)
             {
@@ -370,7 +449,7 @@ public partial class OrderModal : Window
                     item.GhiChu = note;
             }
 
-            if (!await _submitOrder(SelectedItems))
+            if (!await _submitOrder!(SelectedItems))
             {
                 await RefreshDishesAsync();
                 ShowCatalogStatus("Chưa xác nhận thêm món. Hãy kiểm tra hóa đơn và tồn kho trước khi thử lại.");

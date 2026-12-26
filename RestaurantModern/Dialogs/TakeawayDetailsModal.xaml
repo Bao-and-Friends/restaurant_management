@@ -1,0 +1,67 @@
+<Window x:Class="RestaurantModern.Dialogs.TakeawayDetailsModal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Chi tiết đơn mang về" Width="540" Height="610" MinWidth="490" MinHeight="420"
+        WindowStartupLocation="CenterOwner" Background="White">
+    <DockPanel Margin="24">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Message}" TextWrapping="Wrap" Foreground="{StaticResource Brush.Status.Danger}"/>
+        <ProgressBar DockPanel.Dock="Top" Style="{StaticResource RequestProgressBar}" Margin="0,0,0,8"
+                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+        <DockPanel DataContext="{Binding Current}">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Order.MaHoaDon, StringFormat='Đơn mang về · {0}'}" FontSize="22" FontWeight="Bold"/>
+                <DockPanel Margin="0,12,0,2">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Order.TrangThaiGiao}" Foreground="{StaticResource Brush.Status.Reserved}" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="16" TextWrapping="Wrap"/>
+                </DockPanel>
+                <TextBlock Text="{Binding Order.SoDienThoai}"/>
+                <TextBlock Text="{Binding TimeLabel}" Margin="0,4,0,12" Foreground="{StaticResource Brush.Text.Secondary}"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <Separator Margin="0,12"/>
+                <DockPanel><TextBlock Text="Tiền món"/><TextBlock HorizontalAlignment="Right" Text="{Binding Order.TongTienHang, StringFormat='{}{0:N0} đ'}"/></DockPanel>
+                <DockPanel Margin="0,6"><TextBlock Text="Phí đóng gói"/><TextBlock HorizontalAlignment="Right" Text="{Binding Order.PhuThu, StringFormat='{}{0:N0} đ'}"/></DockPanel>
+                <DockPanel><TextBlock Text="Giảm giá"/><TextBlock HorizontalAlignment="Right" Text="{Binding Order.GiamGia, StringFormat='{}{0:N0} đ'}"/></DockPanel>
+                <DockPanel Margin="0,6"><TextBlock Text="{Binding VatLabel}"/><TextBlock HorizontalAlignment="Right" Text="{Binding Order.ThueVAT, StringFormat='{}{0:N0} đ'}"/></DockPanel>
+                <DockPanel Margin="0,6">
+                    <TextBlock Text="{Binding TotalLabel}" FontWeight="Bold" FontSize="16"/>
+                    <TextBlock HorizontalAlignment="Right" FontSize="19" FontWeight="Bold" Foreground="{StaticResource Brush.Accent.Primary}"
+                               Text="{Binding Order.TongThanhToan, StringFormat='{}{0:N0} đ'}"/>
+                </DockPanel>
+                <DockPanel>
+                    <TextBlock Text="{Binding Payment}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Order.PhuongThucThanhToan}" HorizontalAlignment="Right"/>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0"
+                            IsEnabled="{Binding DataContext.CanAct, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <Button Content="Hủy đơn" Tag="cancel" Click="Action_Click" Style="{StaticResource SecondaryButton}"
+                            Foreground="{StaticResource Brush.Status.Danger}" Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}"/>
+                    <Button Content="Báo sẵn sàng" Tag="ready" Click="Action_Click" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Height="40"
+                            Background="{StaticResource Brush.Status.Reserved}" Visibility="{Binding CanPrepare, Converter={StaticResource BoolToVis}}"/>
+                    <Button Content="Thanh toán" Tag="pay" Click="Action_Click" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Height="40"
+                            Visibility="{Binding CanPay, Converter={StaticResource BoolToVis}}"/>
+                    <Button Content="Giao món" Tag="deliver" Click="Action_Click" Style="{StaticResource PrimaryButton}" Height="40"
+                            Background="{StaticResource Brush.Status.Empty}" Visibility="{Binding CanDeliver, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+            </StackPanel>
+            <Border Background="#F8FAFC" CornerRadius="10" Padding="12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Order.Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,4">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ThanhTien, StringFormat='{}{0:N0} đ'}" Margin="10,0,0,0"/>
+                                        <TextBlock Text="{Binding SoLuong, StringFormat='{}{0} × '}" FontWeight="Bold"/>
+                                        <TextBlock Text="{Binding TenMon}" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding Order.GhiChuBep}" Margin="0,10,0,0" FontStyle="Italic" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </DockPanel>
+    </DockPanel>
+</Window>

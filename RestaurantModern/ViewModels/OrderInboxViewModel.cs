@@ -8,8 +8,9 @@ namespace RestaurantModern.ViewModels;
 public sealed class OrderNoticeItem(OrderNotice notice) : ViewModelBase
 {
     public OrderNotice Notice { get; } = notice;
-    public string Title => $"New Order · {Notice.TenBan}";
-    public string Message => $"Bạn có đơn gọi món mới từ {Notice.TenBan}.";
+    public bool IsTakeaway => Notice.MaHoaDon.StartsWith("MV", StringComparison.Ordinal);
+    public string Title => IsTakeaway ? $"Đơn mang về · {Notice.MaHoaDon}" : $"New Order · {Notice.TenBan}";
+    public string Message => IsTakeaway ? "Bạn có đơn mang về mới." : $"Bạn có đơn gọi món mới từ {Notice.TenBan}.";
     public string Caption => $"{Notice.MaHoaDon}  ·  {Notice.ThoiGian:HH:mm:ss  dd/MM}  ·  {(Unread ? "Chưa đọc" : "Đã đọc")}";
     private bool _unread = !notice.IsRead, _top;
     public bool Unread

@@ -28,6 +28,7 @@ namespace RestaurantAPI.Controllers
                 errors => this.Problem(errors));
         }
 
+        [Authorize(Roles = "Quản lý,Thu ngân")]
         [HttpPost("checkout")]
         public async Task<IActionResult> Checkout([FromBody] CheckoutRequest request)
         {

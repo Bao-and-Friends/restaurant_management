@@ -67,6 +67,12 @@ public class PaymentViewModel : ViewModelBase
         { HoaDonID: <= 0 } demo => demo.TongTien + demo.GiamGia,
         var bill => bill.TongTienHang + bill.PhuThu
     };
+    public bool IsTakeaway => SelectedInvoice is { BanID: 0, HoaDonID: > 0 };
+    public bool FromTakeaway { get; }
+    public RelayCommand ExactCashCommand { get; }
+    public decimal PackagingFee => IsTakeaway ? SelectedInvoice!.PhuThu : 0m;
+    public bool HasPackagingFee => PackagingFee > 0;
+    public decimal FoodSubtotal => Subtotal - PackagingFee;
     public decimal Discount => _quote?.Discount ?? SelectedInvoice?.GiamGia ?? 0;
     private VatQuote Totals => VatQuote.Calculate(Subtotal - GiftCredit, Discount, SelectedInvoice?.VatRate ?? 0m);
     public decimal BeforeTax => Totals.Net;
@@ -147,7 +153,7 @@ public class PaymentViewModel : ViewModelBase
         }
         foreach (var property in new[] { nameof(Offers), nameof(Highlights), nameof(HasOffers), nameof(CanAddPromo),
             nameof(AppliedGift), nameof(HasGift), nameof(GiftCredit), nameof(HasGiftCredit),
-            nameof(GiftLabel), nameof(DiscountLabel), nameof(Subtotal), nameof(Discount), nameof(BeforeTax), nameof(VatLabel), nameof(VatAmount), nameof(AmountDue) })
+            nameof(GiftLabel), nameof(DiscountLabel), nameof(Subtotal), nameof(FoodSubtotal), nameof(PackagingFee), nameof(HasPackagingFee), nameof(Discount), nameof(BeforeTax), nameof(VatLabel), nameof(VatAmount), nameof(AmountDue) })
             OnPropertyChanged(property);
         CalculateChange();
     }
@@ -281,6 +287,7 @@ public class PaymentViewModel : ViewModelBase
         {
             if (SetProperty(ref _selectedInvoice, value))
             {
+                OnPropertyChanged(nameof(IsTakeaway));
                 _catalog.Clear();
                 ShowPromos = false;
                 PromoInput = "";
@@ -348,7 +355,7 @@ public class PaymentViewModel : ViewModelBase
     public AsyncRelayCommand CompletePaymentCommand { get; }
     public RelayCommand BackToTablesCommand { get; }
 
-    public PaymentViewModel(IApiService api, Action<string, object?> navigate, TableItem? preselectedTable = null)
+    public PaymentViewModel(IApiService api, Action<string, object?> navigate, TableItem? preselectedTable = null, int? takeawayId = null)
     {
         _api = api;
         _navigate = navigate;
@@ -362,7 +369,9 @@ public class PaymentViewModel : ViewModelBase
         ApplyPromoCommand = new RelayCommand(p => ChooseOffer(p as Offer ?? Offers.FirstOrDefault(o =>
             o.Code.Equals(PromoInput.Trim(), StringComparison.OrdinalIgnoreCase))));
         SelectMethodCommand = new RelayCommand(p => { if (p is string m) PaymentMethod = m; });
-        BackToTablesCommand = new RelayCommand(() => _navigate("tables", null));
+        FromTakeaway = takeawayId.HasValue;
+        ExactCashCommand = new RelayCommand(() => CashInput = AmountDue.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
+        BackToTablesCommand = new RelayCommand(() => _navigate("tables", takeawayId.HasValue ? "takeaway" : null));
         CompletePaymentCommand = new AsyncRelayCommand(CompletePaymentAsync, () => CanEditPayment);
         CompletePaymentCommand.PropertyChanged += (_, args) =>
         {
@@ -374,7 +383,7 @@ public class PaymentViewModel : ViewModelBase
                 _ = RefreshOffersAsync();
         };
 
-        _ = LoadInvoicesAsync(preselectedTable);
+        _ = LoadInvoicesAsync(preselectedTable, takeawayId);
     }
 
     private Task CompletePaymentAsync()
@@ -420,6 +429,11 @@ public class PaymentViewModel : ViewModelBase
         _confirmation = confirmation;
         try { confirmation.ShowDialog(); }
         finally { _confirmation = null; }
+        if (FromTakeaway && !isDemo && invoice.BanID == 0 && invoice.TrangThai == "Đã thanh toán")
+        {
+            _reloadInvoices = false;
+            _navigate("tables", invoice);
+        }
         return Task.CompletedTask;
     }
 
@@ -443,9 +457,12 @@ public class PaymentViewModel : ViewModelBase
                 }
 
                 invoice.TenThuNgan = result.Bill?.TenThuNgan;
+                invoice.TongTien = result.Bill?.TongThanhToan ?? invoice.TongTien;
                 // Tải lại khi hộp thoại đóng, kể cả khi chưa nhận được thông báo SignalR.
                 _reloadInvoices = true;
-                successMessage = $"Đã thanh toán thành công {invoice.MaHD} ({invoice.TenBan}). Trạng thái bàn chuyển sang Chờ Dọn.";
+                successMessage = invoice.BanID == 0
+                    ? $"Đã thu tiền đơn mang về {invoice.MaHD}. Kiểm tra trạng thái trước khi giao món."
+                    : $"Đã thanh toán thành công {invoice.MaHD} ({invoice.TenBan}). Trạng thái bàn chuyển sang Chờ Dọn.";
             }
             catch (Exception)
             {
@@ -462,7 +479,7 @@ public class PaymentViewModel : ViewModelBase
         NotificationMessage = successMessage;
     }
 
-    public async Task LoadInvoicesAsync(TableItem? preselectedTable)
+    public async Task LoadInvoicesAsync(TableItem? preselectedTable, int? takeawayId = null)
     {
         if (IsLoading || CompletePaymentCommand.IsExecuting)
         {
@@ -501,7 +518,7 @@ public class PaymentViewModel : ViewModelBase
                         HoaDonID = b.HoaDonID,
                         BanID = b.BanID,
                         MaHD = b.MaHoaDon,
-                        TenBan = !string.IsNullOrWhiteSpace(b.TenBan) ? b.TenBan : (b.BanID > 0 ? $"Bàn {b.BanID:D2}" : "Mang về"),
+                        TenBan = b.BanID == 0 ? "Mang về" : b.TenBan ?? $"Bàn {b.BanID:D2}",
                         NgayLap = b.ThoiGianVao,
                         NhanVienLap = !string.IsNullOrWhiteSpace(b.TenNhanVien) ? b.TenNhanVien : "Phục vụ",
                         TongTienHang = b.TongTienHang,
@@ -521,6 +538,13 @@ public class PaymentViewModel : ViewModelBase
                     PendingInvoices.Add(invoice);
             }
 
+            if (takeawayId.HasValue)
+            {
+                SelectedInvoice = PendingInvoices.FirstOrDefault(i => i.BanID == 0 && i.HoaDonID == takeawayId);
+                if (SelectedInvoice == null) NotificationMessage = "Đơn mang về này không còn chờ thanh toán.";
+                return;
+            }
+
             if (preselectedTable != null)
             {
                 var match = PendingInvoices.FirstOrDefault(x =>
@@ -531,7 +555,9 @@ public class PaymentViewModel : ViewModelBase
                 if (match == null) NotificationMessage = "Chưa có hóa đơn chờ thanh toán cho bàn này.";
                 return;
             }
-            SelectedInvoice = PendingInvoices.FirstOrDefault(i => i.HoaDonID == previousId) ?? PendingInvoices.FirstOrDefault();
+            SelectedInvoice = previousId > 0
+                ? PendingInvoices.FirstOrDefault(i => i.HoaDonID == previousId)
+                : FromTakeaway ? null : PendingInvoices.FirstOrDefault();
             if (previousId > 0 && SelectedInvoice?.HoaDonID == previousId)
             {
                 CashInput = previousCash;

@@ -711,6 +711,18 @@ public class ApiService : IApiService
     public Task<BillWithDetailsResponse> GetActiveBillByTableAsync(int banId)
         => SendBillRequestAsync(() => _http.GetAsync($"api/bill/by-table/{banId}"));
 
+    public async Task<TakeawayBoard> GetTakeawaysAsync()
+    {
+        using var response = await _http.GetAsync("api/bill/takeaways");
+        return await HandleResponse<TakeawayBoard>(response);
+    }
+
+    public Task<BillWithDetailsResponse> CreateTakeawayAsync(CreateTakeawayRequest request)
+        => SendBillRequestAsync(() => _http.PostAsJsonAsync("api/bill/takeaways", request), isWrite: true);
+
+    public Task<BillWithDetailsResponse> ChangeTakeawayAsync(int hoaDonId, string action)
+        => SendBillRequestAsync(() => _http.PutAsync($"api/bill/takeaways/{hoaDonId}/{action}", null), isWrite: true);
+
     public Task<BillWithDetailsResponse> GetBillDetailsAsync(int hoaDonId)
         => SendBillRequestAsync(() => _http.GetAsync($"api/bill/{hoaDonId}"));
 

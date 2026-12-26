@@ -129,6 +129,8 @@ public class MainViewModel : ViewModelBase, IDisposable
     private Task RefreshTableViewAsync(int? banId = null) => CurrentViewModel switch
     {
         OverviewViewModel overview => overview.LoadDataAsync(),
+        TableManagementViewModel tables when banId == 0 => tables.Takeaways.LoadAsync(),
+        TableManagementViewModel tables when banId == null => Task.WhenAll(tables.LoadTablesAsync(), tables.Takeaways.LoadAsync()),
         TableManagementViewModel tables => tables.LoadTablesAsync(),
         TableDetailViewModel detail when banId == null || detail.Table.BanID == banId => detail.LoadSessionAsync(),
         _ => Task.CompletedTask
@@ -164,6 +166,8 @@ public class MainViewModel : ViewModelBase, IDisposable
                 await menu.LoadMenuAsync();
             else if (CurrentViewModel is PaymentViewModel payment)
                 await payment.RefreshOffersAsync();
+            else if (CurrentViewModel is TableManagementViewModel tables)
+                tables.Takeaways.RefreshCatalog();
             else if (CurrentViewModel is TableDetailViewModel detail)
                 await detail.LoadSessionAsync();
         });
@@ -309,7 +313,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         {
             new() { Tag = "home", Title = "Tổng quan", Icon = "🏠", Subtitle = "Tình hình nhà hàng tổng quan" },
             new() { Tag = "tables", Title = "Quản lý bàn", Icon = string.Empty, Subtitle = "Theo dõi trạng thái bàn theo thời gian thực" },
-            new() { Tag = "payment", Title = "Thanh toán", Icon = "💳", Subtitle = "Thanh toán hóa đơn bàn đang dùng" },
+            new() { Tag = "payment", Title = "Thanh toán", Icon = "💳", Subtitle = "Thanh toán tại bàn và mang về" },
             new() { Tag = "invoices", Title = "Hóa đơn", Icon = "📄", Subtitle = "Lịch sử hóa đơn và chứng từ thanh toán" },
             new() { Tag = "menu", Title = "Thực đơn", Icon = "🍲", Subtitle = "Danh sách món ăn và giá bán" },
             new() { Tag = "stock", Title = "Quản lý kho", Icon = "📦", Subtitle = "Tồn kho nguyên vật liệu và cảnh báo" },
@@ -375,7 +379,15 @@ public class MainViewModel : ViewModelBase, IDisposable
             case "tables":
                 ActivePageTitle = "Quản lý bàn";
                 ActivePageSubtitle = "Theo dõi trạng thái bàn theo thời gian thực.";
-                CurrentViewModel = new TableManagementViewModel(_api, Navigate);
+                var tables = new TableManagementViewModel(_api, Navigate);
+                tables.Takeaways.Inbox = Inbox;
+                tables.Takeaways.IsSelected = parameter is "takeaway" or InvoiceItemModel;
+                if (parameter is InvoiceItemModel paid)
+                {
+                    tables.Takeaways.Success = $"Đã thu {paid.TongTien:N0} đ cho đơn {paid.MaHD}.";
+                    tables.Takeaways.MarkRead(paid.HoaDonID);
+                }
+                CurrentViewModel = tables;
                 break;
             case "table-detail":
                 if (parameter is TableItem table)
@@ -388,7 +400,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             case "payment":
                 ActivePageTitle = "Thanh toán";
                 ActivePageSubtitle = "Xử lý thanh toán tiền mặt & chuyển khoản VietQR.";
-                CurrentViewModel = new PaymentViewModel(_api, Navigate, parameter as TableItem);
+                CurrentViewModel = new PaymentViewModel(_api, Navigate, parameter as TableItem, parameter as int?);
                 break;
             case "invoices":
                 ActivePageTitle = "Quản lý hóa đơn";

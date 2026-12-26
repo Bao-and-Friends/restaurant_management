@@ -41,6 +41,8 @@ public partial class PaymentConfirmDialog : Window
         if (request.GiamGia > 0) MethodText.Text += $" · Giảm {request.GiamGia:N0} đ";
         if (request.MaKMTang != null) MethodText.Text += $"\nMã {request.MaKMTang}";
         if (gift != null) MethodText.Text += $"\n{gift} · 0 đ";
+        if (invoice.BanID == 0 && request.PhuThu > 0)
+            MethodText.Text += $"\nPhí đóng gói: {request.PhuThu:N0} đ";
         if (request.VatRate > 0)
             MethodText.Text += $"\nTiền trước thuế: {request.TongDuKien - vatAmount:N0} đ\nVAT ({request.VatRate * 100m:0.##}%): {vatAmount:N0} đ";
         else if (request.VatRate == 0)
@@ -49,6 +51,8 @@ public partial class PaymentConfirmDialog : Window
         CashText.Text = method.Contains("Tiền mặt", StringComparison.OrdinalIgnoreCase)
             ? $"Khách đưa: {cash:N0} đ\nTiền thừa: {change:N0} đ"
             : "Đã đối soát giao dịch chuyển khoản ngân hàng / quét mã VietQR.";
+        if (invoice.BanID == 0 && !isDemoOffline)
+            NoteText.Text = "Xác nhận đã nhận tiền. Đơn mang về vẫn chờ giao cho khách.";
         if (isDemoOffline)
             NoteText.Text = "Đang ở chế độ ngoại tuyến; thao tác chưa đồng bộ lên máy chủ.";
     }

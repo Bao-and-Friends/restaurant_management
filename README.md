@@ -16,3 +16,14 @@ Với database trống, chạy `Create_Table.sql` rồi chạy `Insert_Data.sql`
 
 Nếu database đang dùng đã cập nhật, không cần chạy lại script nào.
 Để đặt mật khẩu riêng cho tài khoản demo, truyền hash BCrypt qua `SESSION_CONTEXT(N'DemoPasswordHash')` trong cùng kết nối trước khi chạy `DEMO`.
+
+## Đơn mang về
+
+Trong **Quản lý bàn → Mang về**, tạo đơn với thông tin nhận món tùy chọn. Đơn dùng hóa đơn có `BanID` trống.
+Bảng `DON_MANGVE` lưu thông tin nhận món và trạng thái giao riêng với trạng thái thanh toán.
+Với database đã có dữ liệu nhưng thiếu bảng này, dùng chế độ `MIGRATE` của `Create_Table.sql` sau khi sao lưu, rồi kiểm tra bằng `VERIFY`. Không cần nạp lại dữ liệu mẫu.
+
+- Tạo đơn trừ kho ngay. Hủy đơn chưa thanh toán hoàn kho theo lượng thực tế đã trừ.
+- Quản lý hoặc thu ngân có thể thu tiền trước hoặc sau khi báo sẵn sàng. Chỉ giao đơn đã thu tiền và sẵn sàng.
+- Mã tặng món trừ vào món đã gọi trước. Phần tặng thêm mới trừ kho khi thanh toán. VAT tính sau ưu đãi và bao gồm phí đóng gói nếu có.
+- Lịch sử hôm nay tính theo giờ Việt Nam. Đơn còn chờ giao được giữ lại khi qua ngày.
