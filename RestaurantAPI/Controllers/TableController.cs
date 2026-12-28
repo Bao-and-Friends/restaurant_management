@@ -13,7 +13,8 @@ namespace RestaurantAPI.Controllers
     public class TableController(
         ITableService tableService,
         IBillService billService,
-        IStaffRepository staffRepo) : ControllerBase
+        IStaffRepository staffRepo,
+        IActivityLogRepository activityLog) : ControllerBase
     {
         [HttpGet]
         public async Task<IActionResult> GetAll()
@@ -27,6 +28,13 @@ namespace RestaurantAPI.Controllers
         public async Task<IActionResult> InsertTable([FromBody] AddTableRequest request)
         {
             var result = await tableService.InsertTableAsync(request);
+            if (!result.IsError)
+            {
+                var actor = await this.ResolveStaffIdAsync(staffRepo);
+                if (!actor.IsError)
+                    await activityLog.WriteAsync(actor.Value, "Quản lý bàn", "Thêm bàn mới", $"{result.Value.MaBan} · {result.Value.TenBan} ({result.Value.SucChua} chỗ)");
+            }
+
             return result.Match(
                 table => Ok(new InsertTablesResponse(true, "Tạo bàn thành công!", [table])),
                 errors => this.Problem(errors)
@@ -38,6 +46,13 @@ namespace RestaurantAPI.Controllers
         public async Task<IActionResult> InsertTables([FromBody] List<AddTableRequest> requests)
         {
             var result = await tableService.InsertTablesAsync(requests);
+            if (!result.IsError)
+            {
+                var actor = await this.ResolveStaffIdAsync(staffRepo);
+                if (!actor.IsError)
+                    await activityLog.WriteAsync(actor.Value, "Quản lý bàn", "Thêm nhiều bàn mới", $"Số lượng: {result.Value.Count}");
+            }
+
             return result.Match(
                 tables => Ok(new InsertTablesResponse(true, $"Tạo {tables.Count} bàn thành công!", tables)),
                 errors => this.Problem(errors)
@@ -49,6 +64,13 @@ namespace RestaurantAPI.Controllers
         public async Task<IActionResult> UpdateTable(int banId, [FromBody] UpdateTableRequest request)
         {
             var result = await tableService.UpdateTableAsync(banId, request);
+            if (!result.IsError)
+            {
+                var actor = await this.ResolveStaffIdAsync(staffRepo);
+                if (!actor.IsError)
+                    await activityLog.WriteAsync(actor.Value, "Quản lý bàn", "Cập nhật thông tin bàn", $"{result.Value.MaBan} · {result.Value.TenBan} ({result.Value.SucChua} chỗ)");
+            }
+
             return result.Match(
                 table => Ok(new TableActionResponse(true, "Cập nhật thông tin bàn thành công!", table)),
                 errors => this.Problem(errors)
@@ -60,6 +82,13 @@ namespace RestaurantAPI.Controllers
         public async Task<IActionResult> DeleteTable(int banId)
         {
             var result = await tableService.DeleteTableAsync(banId);
+            if (!result.IsError)
+            {
+                var actor = await this.ResolveStaffIdAsync(staffRepo);
+                if (!actor.IsError)
+                    await activityLog.WriteAsync(actor.Value, "Quản lý bàn", "Xóa bàn ăn", $"BanID={banId}");
+            }
+
             return result.Match(
                 _ => Ok(new ApiResponse(true, "Đã xóa bàn ăn thành công!")),
                 errors => this.Problem(errors)

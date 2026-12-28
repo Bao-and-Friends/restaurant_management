@@ -91,20 +91,4 @@ public partial class TableDetailView : UserControl
             }
         }
     }
-
-    private async void OpenMergeModal_Click(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is TableDetailViewModel { IsLoading: false } vm && await vm.FlushQuantitiesAsync() && IsLoaded)
-        {
-            var dlg = new TableActionModal(vm.Table.TenBan, vm.Table.SucChua, startInMergeMode: true)
-            {
-                Owner = Window.GetWindow(this)
-            };
-
-            if (dlg.ShowDialog() == true)
-            {
-                // Action logged
-            }
-        }
-    }
 }

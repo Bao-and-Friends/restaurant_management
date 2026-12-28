@@ -199,8 +199,7 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button Content="Chuyển bàn" Click="OpenTransferModal_Click" IsEnabled="{Binding CanEditTable}" Style="{StaticResource SecondaryButton}" Width="130" Height="42" Margin="0,4,12,4"/>
-                    <Button Content="Gộp bàn" Click="OpenMergeModal_Click" IsEnabled="{Binding CanEditTable}" Style="{StaticResource SecondaryButton}" Width="120" Height="42" Margin="0,4,12,4"/>
+                    <Button Content="Chuyển / Gộp bàn" Click="OpenTransferModal_Click" IsEnabled="{Binding CanEditTable}" Style="{StaticResource SecondaryButton}" Width="155" Height="42" Margin="0,4,12,4"/>
                     <Button Content="Yêu cầu thanh toán"
                             Command="{Binding PayCommand}"
                             IsEnabled="{Binding CanRequestPayment}"

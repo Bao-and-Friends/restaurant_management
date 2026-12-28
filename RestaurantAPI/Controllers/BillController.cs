@@ -10,7 +10,10 @@ namespace RestaurantAPI.Controllers
     [Authorize]
     [ApiController]
     [Route("api/[controller]")]
-    public class BillController(IBillService billService, IStaffRepository staffRepo) : ControllerBase
+    public class BillController(
+        IBillService billService,
+        IStaffRepository staffRepo,
+        IActivityLogRepository activityLog) : ControllerBase
     {
         [HttpGet]
         public async Task<IActionResult> GetAll()
@@ -48,6 +51,13 @@ namespace RestaurantAPI.Controllers
                 return this.Problem(staffIdResult.Errors);
 
             var result = await billService.AddOrderItemsAsync(hoaDonId, staffIdResult.Value, request.Items);
+            if (!result.IsError)
+            {
+                var bill = result.Value.Bill;
+                string target = bill.BanID > 0 ? (bill.TenBan ?? $"Bàn {bill.BanID}") : "Mang về";
+                await activityLog.WriteAsync(staffIdResult.Value, "Gọi món", "Gọi thêm món", $"{bill.MaHoaDon} ({target}) · +{request.Items.Sum(x => x.SoLuong)} phần");
+            }
+
             return result.Match(
                 data => Ok(new BillWithDetailsResponse(true, "Gọi món thành công!", data.Bill, data.Items)),
                 errors => this.Problem(errors)
@@ -61,6 +71,12 @@ namespace RestaurantAPI.Controllers
             if (staff.IsError) return this.Problem(staff.Errors);
 
             var result = await billService.UpdateOrderQuantitiesAsync(hoaDonId, staff.Value, changes);
+            if (!result.IsError)
+            {
+                var bill = result.Value.Bill;
+                await activityLog.WriteAsync(staff.Value, "Gọi món", "Cập nhật số lượng món", $"{bill.MaHoaDon} · {changes.Count} dòng");
+            }
+
             return result.Match(
                 data => Ok(new BillWithDetailsResponse(true, "Đã cập nhật số lượng.", data.Bill, data.Items)),
                 errors => this.Problem(errors));
@@ -74,6 +90,12 @@ namespace RestaurantAPI.Controllers
                 return this.Problem(staffIdResult.Errors);
 
             var result = await billService.UpdateOrderItemAsync(chiTietId, staffIdResult.Value, request);
+            if (!result.IsError)
+            {
+                var bill = result.Value.Bill;
+                await activityLog.WriteAsync(staffIdResult.Value, "Gọi món", "Điều chỉnh món gọi", $"{bill.MaHoaDon} · ChiTietID={chiTietId}, SL={request.SoLuong}");
+            }
+
             return result.Match(
                 data => Ok(new BillWithDetailsResponse(true, "Cập nhật món thành công!", data.Bill, data.Items)),
                 errors => this.Problem(errors)
@@ -88,6 +110,12 @@ namespace RestaurantAPI.Controllers
                 return this.Problem(staffIdResult.Errors);
 
             var result = await billService.RemoveOrderItemAsync(chiTietId, staffIdResult.Value, lyDo);
+            if (!result.IsError)
+            {
+                var bill = result.Value.Bill;
+                await activityLog.WriteAsync(staffIdResult.Value, "Gọi món", "Xóa món khỏi hóa đơn", $"{bill.MaHoaDon} · ChiTietID={chiTietId}");
+            }
+
             return result.Match(
                 data => Ok(new BillWithDetailsResponse(true, "Xóa món thành công!", data.Bill, data.Items)),
                 errors => this.Problem(errors)
