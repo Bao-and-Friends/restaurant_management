@@ -13,9 +13,6 @@ public class PaymentViewModel : ViewModelBase
 
     private InvoiceItemModel? _selectedInvoice;
     private string _paymentMethod = "Tiền mặt";
-    private string _cashInput = string.Empty;
-    private decimal _customerCash;
-    private decimal _changeAmount;
     private string _notificationMessage = string.Empty;
     private bool _isLoading;
     private bool _isLoadingBillItems;
@@ -69,7 +66,6 @@ public class PaymentViewModel : ViewModelBase
     };
     public bool IsTakeaway => SelectedInvoice is { BanID: 0, HoaDonID: > 0 };
     public bool FromTakeaway { get; }
-    public RelayCommand ExactCashCommand { get; }
     public decimal PackagingFee => IsTakeaway ? SelectedInvoice!.PhuThu : 0m;
     public bool HasPackagingFee => PackagingFee > 0;
     public decimal FoodSubtotal => Subtotal - PackagingFee;
@@ -87,7 +83,7 @@ public class PaymentViewModel : ViewModelBase
     public bool IsManager => _api.CurrentStaff?.VaiTro?.Trim() == "Quản lý";
     public VatSettingsViewModel VatEditor { get; }
     private long _vatVersion;
-    private RestaurantModern.Dialogs.PaymentConfirmDialog? _confirmation;
+    private Action? _invalidateActiveDialog;
 
     public async Task RefreshVatAsync(VatSettings? settings = null)
     {
@@ -97,7 +93,7 @@ public class PaymentViewModel : ViewModelBase
             _vatVersion = settings.Version;
             VatEditor.Receive(settings);
             if (SelectedInvoice?.VatRate != settings.Rate)
-                _confirmation?.InvalidateVat();
+                _invalidateActiveDialog?.Invoke();
             NotificationMessage = settings.Enabled
                 ? $"VAT đã đổi thành {settings.RatePercent:0.##}%. Hãy kiểm tra tổng tiền."
                 : "Đã tắt VAT. Hãy kiểm tra tổng tiền.";
@@ -155,7 +151,6 @@ public class PaymentViewModel : ViewModelBase
             nameof(AppliedGift), nameof(HasGift), nameof(GiftCredit), nameof(HasGiftCredit),
             nameof(GiftLabel), nameof(DiscountLabel), nameof(Subtotal), nameof(FoodSubtotal), nameof(PackagingFee), nameof(HasPackagingFee), nameof(Discount), nameof(BeforeTax), nameof(VatLabel), nameof(VatAmount), nameof(AmountDue) })
             OnPropertyChanged(property);
-        CalculateChange();
     }
 
     private void ChooseOffer(Offer? offer, bool remove = false)
@@ -294,8 +289,6 @@ public class PaymentViewModel : ViewModelBase
                 PromoMessage = "";
                 DisplaySelection([], null);
                 _ = LoadBillItemsAsync(value);
-                CashInput = string.Empty;
-                CalculateChange();
             }
         }
     }
@@ -303,46 +296,7 @@ public class PaymentViewModel : ViewModelBase
     public string PaymentMethod
     {
         get => _paymentMethod;
-        set { if (SetProperty(ref _paymentMethod, value)) CalculateChange(); }
-    }
-
-    public string CashInput
-    {
-        get => _cashInput;
-        set
-        {
-            if (SetProperty(ref _cashInput, value))
-            {
-                CustomerCash = TryParseCash(out var cash) ? cash : 0;
-                CalculateChange();
-            }
-        }
-    }
-
-    private bool TryParseCash(out decimal cash) =>
-        decimal.TryParse(CashInput.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out cash) && cash >= 0;
-
-    public string CashHint => SelectedInvoice == null
-        ? "Chọn hóa đơn trước."
-        : !TryParseCash(out var cash)
-            ? "Nhập số tiền nguyên không dấu phân cách."
-            : cash < AmountDue
-                ? $"Còn thiếu: {AmountDue - cash:N0} đ"
-                : "Số tiền khách đưa đủ.";
-
-    public decimal CustomerCash
-    {
-        get => _customerCash;
-        set
-        {
-            if (SetProperty(ref _customerCash, value)) CalculateChange();
-        }
-    }
-
-    public decimal ChangeAmount
-    {
-        get => _changeAmount;
-        set => SetProperty(ref _changeAmount, value);
+        set => SetProperty(ref _paymentMethod, value);
     }
 
     public string NotificationMessage
@@ -370,7 +324,6 @@ public class PaymentViewModel : ViewModelBase
             o.Code.Equals(PromoInput.Trim(), StringComparison.OrdinalIgnoreCase))));
         SelectMethodCommand = new RelayCommand(p => { if (p is string m) PaymentMethod = m; });
         FromTakeaway = takeawayId.HasValue;
-        ExactCashCommand = new RelayCommand(() => CashInput = AmountDue.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
         BackToTablesCommand = new RelayCommand(() => _navigate("tables", takeawayId.HasValue ? "takeaway" : null));
         CompletePaymentCommand = new AsyncRelayCommand(CompletePaymentAsync, () => CanEditPayment);
         CompletePaymentCommand.PropertyChanged += (_, args) =>
@@ -409,26 +362,93 @@ public class PaymentViewModel : ViewModelBase
             return Task.CompletedTask;
         }
 
-        bool cashMethod = PaymentMethod == "Tiền mặt";
-        if (cashMethod && (!TryParseCash(out var cash) || cash < AmountDue))
+        CheckoutRequest BuildRequest(decimal cashGiven, string? transactionRef) => new(
+            invoice.HoaDonID,
+            PaymentMethod,
+            cashGiven,
+            invoice.PhuThu,
+            Discount,
+            VatRate: invoice.VatRate,
+            MaKM: (_quote?.DiscountPromo ?? _quote?.GiftPromo)?.MaKM,
+            TongDuKien: AmountDue,
+            MaKMTang: _selectedCodes.Count == 2 ? _quote?.GiftPromo?.MaKM : null,
+            MaGiaoDich: transactionRef);
+
+        bool isDemo = invoice.HoaDonID <= 0;
+        var owner = System.Windows.Application.Current.MainWindow;
+
+        // Bước 1: Xuất / In phiếu tạm tính cho khách kiểm tra trước khi thu tiền
+        var previewSnapshot = new InvoiceItemModel
         {
-            NotificationMessage = "Tiền khách đưa không hợp lệ hoặc chưa đủ.";
-            return Task.CompletedTask;
+            HoaDonID = invoice.HoaDonID,
+            BanID = invoice.BanID,
+            MaHD = invoice.MaHD,
+            TenBan = invoice.TenBan,
+            NgayLap = invoice.NgayLap,
+            NhanVienLap = invoice.NhanVienLap,
+            TenThuNgan = _api.CurrentStaff?.HoTen ?? invoice.TenThuNgan,
+            TongTienHang = Subtotal,
+            VatRate = invoice.VatRate,
+            ThueVAT = VatAmount,
+            GiamGia = Discount,
+            PhuThu = invoice.PhuThu,
+            TongTien = AmountDue,
+            PhuongThuc = PaymentMethod,
+            TrangThai = "Chờ thanh toán",
+            BillItems = SelectedBillItems.ToList()
+        };
+        if (!string.IsNullOrWhiteSpace(AppliedGift))
+        {
+            previewSnapshot.BillItems.Add(new OrderDetailItem
+            {
+                TenMon = AppliedGift,
+                SoLuong = 1,
+                DonGia = 0,
+                GhiChu = $"Quà tặng · {_quote?.GiftPromo?.MaKM}"
+            });
         }
 
-        var request = new RestaurantShared.DTOs.CheckoutRequest(
-            invoice.HoaDonID, PaymentMethod, cashMethod ? CustomerCash : 0, invoice.PhuThu, Discount,
-            VatRate: invoice.VatRate, MaKM: (_quote?.DiscountPromo ?? _quote?.GiftPromo)?.MaKM, TongDuKien: AmountDue,
-            MaKMTang: _selectedCodes.Count == 2 ? _quote?.GiftPromo?.MaKM : null);
-        bool isDemo = invoice.HoaDonID <= 0;
-        var confirmation = new RestaurantModern.Dialogs.PaymentConfirmDialog(
-            invoice, request, ChangeAmount, isDemo,
-            () => SavePaymentAsync(invoice, request, isDemo), AppliedGift, VatAmount);
-        var owner = System.Windows.Application.Current.MainWindow;
-        if (owner != null && owner.IsVisible) confirmation.Owner = owner;
-        _confirmation = confirmation;
-        try { confirmation.ShowDialog(); }
-        finally { _confirmation = null; }
+        var preCheckPreview = new RestaurantModern.Dialogs.InvoicePreview(
+            previewSnapshot,
+            _ => Task.FromResult<InvoiceItemModel?>(previewSnapshot),
+            isPrePaymentCheck: true);
+        if (owner != null && owner.IsVisible) preCheckPreview.Owner = owner;
+        if (preCheckPreview.ShowDialog() != true)
+            return Task.CompletedTask;
+
+        // Bước 2: Sau khi khách kiểm tra bill xong mới thu tiền / chờ chuyển khoản và chốt đơn
+        bool isTransfer = PaymentMethod.Contains("Chuyển khoản", StringComparison.OrdinalIgnoreCase);
+
+        if (isTransfer)
+        {
+            var transferDlg = new RestaurantModern.Dialogs.TransferPaymentDialog(
+                invoice,
+                BuildRequest(0m, null),
+                isDemo,
+                txRef => SavePaymentAsync(invoice, BuildRequest(0m, txRef), isDemo),
+                AppliedGift,
+                VatAmount);
+            if (owner != null && owner.IsVisible) transferDlg.Owner = owner;
+            _invalidateActiveDialog = transferDlg.InvalidateVat;
+            try { transferDlg.ShowDialog(); }
+            finally { _invalidateActiveDialog = null; }
+        }
+        else
+        {
+            var confirmDlg = new RestaurantModern.Dialogs.PaymentConfirmDialog(
+                invoice,
+                SelectedBillItems,
+                BuildRequest(0m, null),
+                isDemo,
+                cashGiven => SavePaymentAsync(invoice, BuildRequest(cashGiven, null), isDemo),
+                AppliedGift,
+                VatAmount);
+            if (owner != null && owner.IsVisible) confirmDlg.Owner = owner;
+            _invalidateActiveDialog = confirmDlg.InvalidateVat;
+            try { confirmDlg.ShowDialog(); }
+            finally { _invalidateActiveDialog = null; }
+        }
+
         if (FromTakeaway && !isDemo && invoice.BanID == 0 && invoice.TrangThai == "Đã thanh toán")
         {
             _reloadInvoices = false;
@@ -437,7 +457,7 @@ public class PaymentViewModel : ViewModelBase
         return Task.CompletedTask;
     }
 
-    private async Task SavePaymentAsync(InvoiceItemModel invoice, RestaurantShared.DTOs.CheckoutRequest request, bool isDemo)
+    private async Task<bool> SavePaymentAsync(InvoiceItemModel invoice, RestaurantShared.DTOs.CheckoutRequest request, bool isDemo)
     {
         string successMessage;
         if (isDemo)
@@ -453,11 +473,16 @@ public class PaymentViewModel : ViewModelBase
                 {
                     _reloadInvoices = _api.IsServerConnected;
                     NotificationMessage = result.Message ?? "Thanh toán thất bại.";
-                    return;
+                    System.Windows.MessageBox.Show(NotificationMessage, "Thanh toán thất bại", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+                    return false;
                 }
 
                 invoice.TenThuNgan = result.Bill?.TenThuNgan;
-                invoice.TongTien = result.Bill?.TongThanhToan ?? invoice.TongTien;
+                invoice.TongTienHang = result.Bill?.TongTienHang ?? Subtotal;
+                invoice.ThueVAT = result.Bill?.ThueVAT ?? VatAmount;
+                invoice.GiamGia = result.Bill?.GiamGia ?? Discount;
+                invoice.TongTien = result.Bill?.TongThanhToan ?? AmountDue;
+                invoice.NgayLap = result.Bill?.ThoiGianRa ?? DateTime.Now;
                 // Tải lại khi hộp thoại đóng, kể cả khi chưa nhận được thông báo SignalR.
                 _reloadInvoices = true;
                 successMessage = invoice.BanID == 0
@@ -467,7 +492,8 @@ public class PaymentViewModel : ViewModelBase
             catch (Exception)
             {
                 NotificationMessage = "Chưa xác định được kết quả thanh toán. Hãy kiểm tra hóa đơn trước khi thử lại.";
-                return;
+                System.Windows.MessageBox.Show(NotificationMessage, "Lỗi thanh toán", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+                return false;
             }
         }
 
@@ -477,6 +503,7 @@ public class PaymentViewModel : ViewModelBase
         PendingInvoices.Remove(invoice);
         SelectedInvoice = isDemo ? PendingInvoices.FirstOrDefault() : null;
         NotificationMessage = successMessage;
+        return true;
     }
 
     public async Task LoadInvoicesAsync(TableItem? preselectedTable, int? takeawayId = null)
@@ -499,7 +526,6 @@ public class PaymentViewModel : ViewModelBase
             }
 
             var previousId = SelectedInvoice?.HoaDonID;
-            var previousCash = CashInput;
             var previousCode = PromoInput;
             if (_api.IsServerConnected)
             {
@@ -560,7 +586,6 @@ public class PaymentViewModel : ViewModelBase
                 : FromTakeaway ? null : PendingInvoices.FirstOrDefault();
             if (previousId > 0 && SelectedInvoice?.HoaDonID == previousId)
             {
-                CashInput = previousCash;
                 PromoInput = previousCode;
             }
         }
@@ -630,16 +655,5 @@ public class PaymentViewModel : ViewModelBase
             if (ReferenceEquals(SelectedInvoice, invoice))
                 IsLoadingBillItems = false;
         }
-    }
-
-    private void CalculateChange()
-    {
-        OnPropertyChanged(nameof(CashHint));
-        if (SelectedInvoice == null || PaymentMethod != "Tiền mặt")
-        {
-            ChangeAmount = 0;
-            return;
-        }
-        ChangeAmount = Math.Max(0, CustomerCash - AmountDue);
     }
 }

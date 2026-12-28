@@ -360,26 +360,9 @@
         <ComboBoxItem Content="Chuyển khoản ngân hàng (VietQR)"/>
         <ComboBoxItem Content="Thẻ tín dụng / Ghi nợ"/>
     </ComboBox>
-                <Border Background="{StaticResource Brush.Surface.Subtle}" CornerRadius="10" Padding="12" Margin="0,0,0,12">
-                    <StackPanel>
+                <Border Background="{StaticResource Brush.Surface.Subtle}" CornerRadius="10" Padding="12" Margin="0,0,0,14">
                     <TextBlock Text="{Binding PaymentMethod, StringFormat='Phương thức: {0}'}" FontWeight="Bold"/>
-                    <!--
-                    <TextBlock Text="Giao diện demo, chưa thực hiện giao dịch ngân hàng hoặc lưu thanh toán vào SQL Server." TextWrapping="Wrap" Foreground="{StaticResource Brush.Text.Secondary}" Margin="0,5,0,0"/>
-                    -->
-                    </StackPanel>
                 </Border>
-                <StackPanel Margin="0,0,0,14">
-                    <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding PaymentMethod}" Value="Tiền mặt"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
-                    <TextBlock Text="Tiền khách đưa (VNĐ)" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                    <DockPanel IsEnabled="{Binding CanEditPayment}">
-                        <Button DockPanel.Dock="Right" Command="{Binding ExactCashCommand}" Content="Đưa đủ"
-                                Style="{StaticResource SecondaryButton}" Height="42" Padding="10,6" Margin="6,0,0,0"
-                                Visibility="{Binding IsTakeaway, Converter={StaticResource BoolToVis}}"/>
-                        <TextBox Text="{Binding CashInput, UpdateSourceTrigger=PropertyChanged}" Height="42" ToolTip="Nhập số nguyên không dấu phân cách"/>
-                    </DockPanel>
-                    <TextBlock Text="{Binding CashHint}" Foreground="{StaticResource Brush.Text.Secondary}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                    <TextBlock Text="{Binding ChangeAmount, StringFormat='Tiền thừa: {0:N0} đ'}" Foreground="{StaticResource Brush.Status.Empty}" FontWeight="Bold" FontSize="14" Margin="0,6,0,0"/>
-                </StackPanel>
                 <TextBlock Text="{Binding NotificationMessage}" Foreground="{StaticResource Brush.Text.Dark}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                 <ProgressBar Style="{StaticResource RequestProgressBar}" Margin="0,0,0,8"
                              Visibility="{Binding IsLoadingBillItems, Converter={StaticResource BoolToVis}}"/>

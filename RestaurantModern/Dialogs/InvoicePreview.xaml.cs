@@ -8,15 +8,33 @@ namespace RestaurantModern.Dialogs;
 public partial class InvoicePreview : Window
 {
     private readonly Func<int, Task<InvoiceItemModel?>> _loadDetail;
+    private readonly bool _isPrePaymentCheck;
     private Task<InvoiceItemModel?>? _pendingDetail;
     internal InvoiceItemModel Invoice { get; private set; }
 
-    public InvoicePreview(InvoiceItemModel invoice, Func<int, Task<InvoiceItemModel?>> loadDetail)
+    public InvoicePreview(InvoiceItemModel invoice, Func<int, Task<InvoiceItemModel?>> loadDetail, bool isPrePaymentCheck = false)
     {
         InitializeComponent();
         _loadDetail = loadDetail;
+        _isPrePaymentCheck = isPrePaymentCheck;
         Invoice = invoice;
         HistoryButton.Visibility = invoice.HoaDonID > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_isPrePaymentCheck)
+        {
+            Title = "Phiếu kiểm tra hóa đơn";
+            TitleText.Text = "Phiếu tạm tính • Kiểm tra hóa đơn";
+            SubtitleText.Text = "In phiếu đưa khách kiểm tra món và số tiền trước khi thu tiền.";
+            PrintButton.Content = "In phiếu kiểm tra";
+            PrintButton.Style = (Style)FindResource("SecondaryButton");
+            ProceedButton.Visibility = Visibility.Visible;
+        }
+        else if (invoice.HoaDonID <= 0)
+        {
+            SubtitleText.Text = "Phiếu demo • chưa phải chứng từ thanh toán thực tế";
+            PrintButton.Content = "In phiếu demo";
+        }
+
         ReceiptViewer.Document = CreateReceipt();
     }
 
@@ -59,7 +77,7 @@ public partial class InvoicePreview : Window
             doc.Blocks.Add(paragraph);
         }
         Line("QUẢN LÝ NHÀ HÀNG", true, true);
-        Line(isRealBill ? "HÓA ĐƠN THANH TOÁN" : "PHIẾU HÓA ĐƠN – DEMO", true, true);
+        Line(_isPrePaymentCheck ? "PHIẾU TẠM TÍNH / KIỂM TRA HÓA ĐƠN" : (isRealBill ? "HÓA ĐƠN THANH TOÁN" : "PHIẾU HÓA ĐƠN – DEMO"), true, true);
         Line("----------------------------------------", false, true);
         Line($"Mã hóa đơn: {Invoice.MaHD}");
         Line(Invoice.BanID == 0 && Invoice.HoaDonID > 0 ? "Đơn mang về" : $"Bàn: {Invoice.TenBan}");
@@ -95,11 +113,23 @@ public partial class InvoicePreview : Window
             }
         }
         Line($"TỔNG THANH TOÁN: {Invoice.TongTien:N0} đ", true);
-        Line(isRealBill ? "Cảm ơn quý khách và hẹn gặp lại!" : "Dữ liệu minh họa kiểm thử giao diện.", false, true);
+        Line(_isPrePaymentCheck
+            ? "Vui lòng kiểm tra hóa đơn trước khi thanh toán!"
+            : (isRealBill ? "Cảm ơn quý khách và hẹn gặp lại!" : "Dữ liệu minh họa kiểm thử giao diện."), false, true);
         return doc;
     }
 
-    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+    private void Proceed_Click(object sender, RoutedEventArgs e)
+    {
+        DialogResult = true;
+        Close();
+    }
+
+    private void Close_Click(object sender, RoutedEventArgs e)
+    {
+        DialogResult = false;
+        Close();
+    }
 
     private async void Print_Click(object sender, RoutedEventArgs e)
     {
