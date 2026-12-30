@@ -8,6 +8,7 @@ using RestaurantAPI.Services.Hubs;
 using RestaurantAPI.Services.Implement;
 using RestaurantAPI.Services.Interface;
 using RestaurantAPI.Services.Interface.IHubs;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 
@@ -23,6 +24,7 @@ namespace RestaurantAPI.Services
             services.AddScoped<DbSession>();
             services.AddScoped<ITableRepository, TableRepository>();
             services.AddScoped<IAccountRepository, AccountRepository>();
+            services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             services.AddScoped<IStaffRepository, StaffRepository>();
             services.AddScoped<IDishRepository, DishRepository>();
             services.AddScoped<IBillRepository, BillRepository>();
@@ -36,6 +38,7 @@ namespace RestaurantAPI.Services
             services.AddScoped<IAdjustmentLogRepository, AdjustmentLogRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             // Nghiệp vụ (JWT, Mail, OTP)
+            services.AddSingleton<IAccessTokenBlacklist, MemoryAccessTokenBlacklist>();
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<MailService>();
             services.AddScoped<OTPService>();
@@ -76,6 +79,7 @@ namespace RestaurantAPI.Services
                     ValidateIssuer = true,
                     ValidateAudience = true,
                     ValidateLifetime = true,
+                    ClockSkew = TimeSpan.FromSeconds(30),
                     ValidateIssuerSigningKey = true,
                     ValidIssuer = jwtSettings["Issuer"],
                     ValidAudience = jwtSettings["Audience"],
@@ -93,6 +97,13 @@ namespace RestaurantAPI.Services
                             && context.SecurityToken.ValidTo <= DateTime.UtcNow)
                         {
                             context.Fail("Phiên đăng nhập đã hết hạn.");
+                            return;
+                        }
+                        var jti = context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Jti);
+                        var blacklist = context.HttpContext.RequestServices.GetRequiredService<IAccessTokenBlacklist>();
+                        if (!string.IsNullOrWhiteSpace(jti) && blacklist.IsRevoked(jti))
+                        {
+                            context.Fail("Phiên đăng nhập đã đăng xuất.");
                             return;
                         }
                         var code = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);

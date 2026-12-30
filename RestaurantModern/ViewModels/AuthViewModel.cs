@@ -200,7 +200,7 @@ public class AuthViewModel : ViewModelBase
                     ErrorMessage = res.Message ?? "Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản hoặc mật khẩu.";
                     return;
                 }
-                if (string.IsNullOrWhiteSpace(res.Token) || res.Staff == null || !_api.IsLoggedIn || _api.IsSessionExpired)
+                if (string.IsNullOrWhiteSpace(res.AccessToken) || res.Staff == null || !_api.IsLoggedIn || _api.IsSessionExpired)
                 {
                     _api.Logout();
                     ErrorMessage = "Không thể khởi tạo phiên đăng nhập. Vui lòng thử lại.";

@@ -32,11 +32,11 @@ public class SignalRService
         _hubUrl = hubUrl;
     }
 
-    public async Task StartAsync(Func<string?> tokenProvider)
+    public async Task StartAsync(Func<Task<string?>> tokenProvider)
     {
         await StopAsync();
 
-        if (string.IsNullOrWhiteSpace(tokenProvider()))
+        if (string.IsNullOrWhiteSpace(await tokenProvider()))
             return;
 
         _lifetime = new CancellationTokenSource();
@@ -44,7 +44,7 @@ public class SignalRService
         var connection = new HubConnectionBuilder()
             .WithUrl(_hubUrl, options =>
             {
-                options.AccessTokenProvider = () => Task.FromResult(lifetime.IsCancellationRequested ? null : tokenProvider());
+                options.AccessTokenProvider = async () => lifetime.IsCancellationRequested ? null : await tokenProvider();
                 options.HttpMessageHandlerFactory = handler =>
                 {
                     if (handler is HttpClientHandler clientHandler)
@@ -111,7 +111,7 @@ public class SignalRService
         async Task ConnectAsync(bool retry)
         {
             var delay = TimeSpan.FromSeconds(3);
-            while (!lifetime.IsCancellationRequested && !string.IsNullOrWhiteSpace(tokenProvider()))
+            while (!lifetime.IsCancellationRequested && !string.IsNullOrWhiteSpace(await tokenProvider()))
             {
                 try
                 {

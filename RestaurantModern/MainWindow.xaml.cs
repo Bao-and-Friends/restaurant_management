@@ -39,6 +39,7 @@ public partial class MainWindow : Window
             HideStockAlert();
             _vm.Dispose();
             if (_api.IsLoggedIn) _api.Logout();
+            _api.FlushPendingLogout();
         };
     }
 

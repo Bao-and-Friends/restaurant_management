@@ -3,12 +3,17 @@ using RestaurantAPI.Common;
 using RestaurantAPI.Services.Interface;
 using RestaurantShared.DTOs;
 using System.Data.Common;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 
 namespace RestaurantAPI.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class AuthController(IAuthService authService, ILogger<AuthController> logger) : ControllerBase
+    public class AuthController(
+        IAuthService authService,
+        IAccessTokenBlacklist accessTokenBlacklist,
+        ILogger<AuthController> logger) : ControllerBase
     {
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
@@ -64,6 +69,55 @@ namespace RestaurantAPI.Controllers
                 _ => Ok(new ApiResponse(true, "Đặt lại mật khẩu thành công!")),
                 errors => this.Problem(errors)
             );
+        }
+
+        [HttpPost("refresh")]
+        public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequest request)
+        {
+            try
+            {
+                var result = await authService.RefreshTokenAsync(request.RefreshToken);
+                return result.Match(
+                    loginResponse => Ok(loginResponse),
+                    errors => this.Problem(errors)
+                );
+            }
+            catch (DbException ex)
+            {
+                logger.LogError(ex, "Lỗi truy cập cơ sở dữ liệu trong lúc làm mới token");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    new ApiResponse(false, "Không thể truy cập cơ sở dữ liệu lúc này. Vui lòng thử lại sau."));
+            }
+        }
+
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout([FromBody] RevokeTokenRequest request)
+        {
+            try
+            {
+                if (User.Identity?.IsAuthenticated == true)
+                {
+                    string? jti = User.FindFirstValue(JwtRegisteredClaimNames.Jti);
+                    string? expValue = User.FindFirstValue(JwtRegisteredClaimNames.Exp);
+                    if (!string.IsNullOrWhiteSpace(jti) && long.TryParse(expValue, out long expUnix))
+                    {
+                        DateTime expiresAtUtc = DateTimeOffset.FromUnixTimeSeconds(expUnix).UtcDateTime;
+                        accessTokenBlacklist.Revoke(jti, expiresAtUtc);
+                    }
+                }
+
+                var result = await authService.RevokeTokenAsync(request.RefreshToken);
+                return result.Match(
+                    _ => Ok(new ApiResponse(true, "Đăng xuất thành công!")),
+                    errors => this.Problem(errors)
+                );
+            }
+            catch (DbException ex)
+            {
+                logger.LogError(ex, "Lỗi truy cập cơ sở dữ liệu trong lúc đăng xuất");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    new ApiResponse(false, "Không thể truy cập cơ sở dữ liệu lúc này. Vui lòng thử lại sau."));
+            }
         }
     }
 }

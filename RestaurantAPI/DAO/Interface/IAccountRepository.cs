@@ -9,6 +9,7 @@ namespace RestaurantAPI.DAO.Interface
             IReadOnlyList<string> usernames,
             IReadOnlyList<string> emails);
         Task<AccountDATA?> GetByUsernameAsync(string username);
+        Task<AccountDATA?> GetByIdAsync(int taiKhoanId);
         Task<string?> GetEmailByUsernameAsync(string username);
         Task<bool> UpdatePasswordHashAsync(string username, string passwordHash);
         Task<bool> IsEmailUsedByOtherAsync(string email, int excludeNhanVienId);

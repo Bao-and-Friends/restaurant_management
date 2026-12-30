@@ -19,6 +19,7 @@ public class ApiService : IApiService
 
     public StaffDATA? CurrentStaff { get; private set; }
     public string? Token { get; private set; }
+    public string? RefreshToken { get; private set; }
     public bool IsLoggedIn => CurrentStaff != null;
     public bool IsServerConnected { get; private set; }
     public bool IsRealtimeConnected => _signalR.IsConnected;
@@ -27,6 +28,13 @@ public class ApiService : IApiService
                                     && Token != OfflineToken
                                     && TokenExpiresAt.HasValue
                                     && DateTimeOffset.UtcNow >= TokenExpiresAt.Value;
+    private bool IsTokenExpiringSoon => !string.IsNullOrWhiteSpace(Token)
+                                        && Token != OfflineToken
+                                        && TokenExpiresAt.HasValue
+                                        && DateTimeOffset.UtcNow >= TokenExpiresAt.Value.AddMinutes(-1);
+
+    private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private Task? _pendingLogoutTask;
 
     public event Action<TableStatusNotification>? TableStatusChanged
     {
@@ -157,15 +165,59 @@ public class ApiService : IApiService
         {
             bool isAuthEndpoint = path.Contains("/api/auth/", StringComparison.OrdinalIgnoreCase);
 
-            if (!isAuthEndpoint && owner.IsSessionExpired)
-                owner.NotifySessionExpiredOnce("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+            if (!isAuthEndpoint && owner.IsLoggedIn && owner.Token != OfflineToken)
+            {
+                if (owner.IsTokenExpiringSoon)
+                {
+                    bool refreshed = await owner.TryRefreshTokenAsync(null, cancellationToken);
+                    if (!refreshed && owner.IsSessionExpired)
+                        owner.NotifySessionExpiredOnce("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+                }
 
+                if (!string.IsNullOrWhiteSpace(owner.Token))
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
+            }
+
+            string? sentToken = request.Headers.Authorization?.Parameter;
             var response = await base.SendAsync(request, cancellationToken);
 
             if (!isAuthEndpoint && response.StatusCode == HttpStatusCode.Unauthorized && owner.IsLoggedIn && owner.Token != OfflineToken)
+            {
+                if (await owner.TryRefreshTokenAsync(sentToken, cancellationToken))
+                {
+                    response.Dispose();
+                    using var retryRequest = await CloneHttpRequestMessageAsync(request, owner.Token!);
+                    return await base.SendAsync(retryRequest, cancellationToken);
+                }
+
                 owner.NotifySessionExpiredOnce("Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.");
+            }
 
             return response;
+        }
+
+        private static async Task<HttpRequestMessage> CloneHttpRequestMessageAsync(HttpRequestMessage original, string newAccessToken)
+        {
+            var clone = new HttpRequestMessage(original.Method, original.RequestUri)
+            {
+                Version = original.Version,
+                VersionPolicy = original.VersionPolicy
+            };
+
+            foreach (var header in original.Headers)
+                clone.Headers.TryAddWithoutValidation(header.Key, header.Value);
+
+            clone.Headers.Authorization = new AuthenticationHeaderValue("Bearer", newAccessToken);
+
+            if (original.Content != null)
+            {
+                var bytes = await original.Content.ReadAsByteArrayAsync();
+                clone.Content = new ByteArrayContent(bytes);
+                foreach (var header in original.Content.Headers)
+                    clone.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+
+            return clone;
         }
     }
 
@@ -215,11 +267,19 @@ public class ApiService : IApiService
         return null;
     }
 
-    public Task StartRealtimeAsync() => _signalR.StartAsync(() =>
+    public Task StartRealtimeAsync() => _signalR.StartAsync(async () =>
     {
-        if (!IsSessionExpired) return Token == OfflineToken ? null : Token;
-        NotifySessionExpiredOnce("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
-        return null;
+        if (Token == OfflineToken) return null;
+        if (IsTokenExpiringSoon)
+        {
+            bool refreshed = await TryRefreshTokenAsync();
+            if (!refreshed && IsSessionExpired)
+            {
+                NotifySessionExpiredOnce("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+                return null;
+            }
+        }
+        return Token;
     });
     public Task StopRealtimeAsync() => _signalR.StopAsync();
 
@@ -265,43 +325,124 @@ public class ApiService : IApiService
             if (!res.IsSuccessStatusCode)
             {
                 var errMsg = await ExtractServerErrorMessage(res);
-                return new LoginResponse(false, null, null, errMsg ?? $"Đăng nhập thất bại (Mã: {(int)res.StatusCode}).");
+                return new LoginResponse(false, null, null, null, errMsg ?? $"Đăng nhập thất bại (Mã: {(int)res.StatusCode}).");
             }
 
             var result = await res.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions);
-            if (result != null && result.IsSuccess && !string.IsNullOrWhiteSpace(result.Token))
+            if (result != null && result.IsSuccess && !string.IsNullOrWhiteSpace(result.AccessToken))
             {
-                Token = result.Token;
-                TokenExpiresAt = ParseJwtExpiry(result.Token);
-                _sessionExpiredNotified = false;
-                CurrentStaff = result.Staff;
-                _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+                ApplyAuthTokens(result);
                 IsServerConnected = true;
                 _ = StartRealtimeAsync();
                 return result;
             }
-            return result ?? new LoginResponse(false, null, null, "Phản hồi rỗng từ máy chủ.");
+            return result ?? new LoginResponse(false, null, null, null, "Phản hồi rỗng từ máy chủ.");
         }
         catch (HttpRequestException ex)
         {
             IsServerConnected = false;
-            return new LoginResponse(false, null, null, $"Không thể kết nối đến máy chủ API: {ex.Message}");
+            return new LoginResponse(false, null, null, null, $"Không thể kết nối đến máy chủ API: {ex.Message}");
         }
         catch (Exception ex)
         {
-            return new LoginResponse(false, null, null, ex.Message);
+            return new LoginResponse(false, null, null, null, ex.Message);
+        }
+    }
+
+    private void ApplyAuthTokens(LoginResponse result)
+    {
+        Token = result.AccessToken;
+        if (!string.IsNullOrWhiteSpace(result.RefreshToken))
+            RefreshToken = result.RefreshToken;
+        TokenExpiresAt = ParseJwtExpiry(result.AccessToken!);
+        _sessionExpiredNotified = false;
+        if (result.Staff != null)
+            CurrentStaff = result.Staff;
+        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+    }
+
+    private async Task<bool> TryRefreshTokenAsync(string? failedAccessToken = null, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(RefreshToken) || Token == OfflineToken)
+            return false;
+
+        await _refreshLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (string.IsNullOrWhiteSpace(RefreshToken) || Token == OfflineToken)
+                return false;
+
+            if (failedAccessToken != null && !string.IsNullOrWhiteSpace(Token) && Token != failedAccessToken && !IsTokenExpiringSoon)
+                return true;
+
+            if (failedAccessToken == null && !IsTokenExpiringSoon)
+                return true;
+
+            var res = await _http.PostAsJsonAsync("api/auth/refresh", new RefreshTokenRequest(RefreshToken), cancellationToken);
+            if (!res.IsSuccessStatusCode)
+                return false;
+
+            var result = await res.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, cancellationToken);
+            if (result is { IsSuccess: true } && !string.IsNullOrWhiteSpace(result.AccessToken))
+            {
+                ApplyAuthTokens(result);
+                return true;
+            }
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            _refreshLock.Release();
         }
     }
 
     public void Logout()
     {
+        string? accessTokenToRevoke = Token != OfflineToken ? Token : null;
+        string? refreshTokenToRevoke = RefreshToken;
         Token = null;
+        RefreshToken = null;
         TokenExpiresAt = null;
         _sessionExpiredNotified = false;
         CurrentStaff = null;
         _http.DefaultRequestHeaders.Authorization = null;
         _ = StopRealtimeAsync();
+
+        if (!string.IsNullOrWhiteSpace(refreshTokenToRevoke))
+            _pendingLogoutTask = RevokeOnServerAsync(refreshTokenToRevoke, accessTokenToRevoke);
     }
+
+    public void FlushPendingLogout()
+    {
+        var task = _pendingLogoutTask;
+        if (task == null || task.IsCompleted) return;
+        try
+        {
+            task.Wait(TimeSpan.FromSeconds(3));
+        }
+        catch { }
+    }
+
+    private Task RevokeOnServerAsync(string refreshToken, string? accessToken) => Task.Run(async () =>
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            using var req = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout")
+            {
+                Content = JsonContent.Create(new RevokeTokenRequest(refreshToken))
+            };
+            if (!string.IsNullOrWhiteSpace(accessToken))
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+            await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
+        }
+        catch { }
+    });
 
     public async Task<IEnumerable<TableDATA>> GetTablesAsync()
     {

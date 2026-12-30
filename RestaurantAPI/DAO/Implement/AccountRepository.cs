@@ -43,6 +43,12 @@ namespace RestaurantAPI.DAO.Implement
             return await session.Connect.QueryFirstOrDefaultAsync<AccountDATA>(query, new { Username = username.Trim() }, session.Transaction);
         }
 
+        public async Task<AccountDATA?> GetByIdAsync(int taiKhoanId)
+        {
+            string query = "SELECT TaiKhoanID, NhanVienID, TenDangNhap, MatKhau, Email, TrangThai, NgayTao FROM TAIKHOAN WHERE TaiKhoanID = @TaiKhoanID";
+            return await session.Connect.QueryFirstOrDefaultAsync<AccountDATA>(query, new { TaiKhoanID = taiKhoanId }, session.Transaction);
+        }
+
         public async Task<string?> GetEmailByUsernameAsync(string username)
         {
             string query = "SELECT Email FROM TAIKHOAN WHERE TenDangNhap = @Username";

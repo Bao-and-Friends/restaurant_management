@@ -18,8 +18,10 @@ namespace RestaurantAPI.Services.Implement
     
     public class AuthService(
         IOptions<JwtConfig> config,
-       IAccountRepository AccRepo, 
-       IStaffRepository StaffRepo,
+        IAccountRepository AccRepo,
+        IStaffRepository StaffRepo,
+        IRefreshTokenRepository RefreshTokenRepo,
+        IUnitOfWork unitOfWork,
         IActivityLogRepository activityLog,
         IBillNotifier notifier,
         OTPService otpService,
@@ -49,10 +51,95 @@ namespace RestaurantAPI.Services.Implement
             if (staff is null)
                 return InvalidCredentials;
 
-            string token = GenerateToken(staff, username);
+            string accessToken = GenerateToken(staff, account.TenDangNhap);
+            var (refreshToken, refreshTokenHash) = GenerateRefreshTokenPair();
+            DateTime refreshExpiresAt = DateTime.UtcNow.AddDays(config.Value.RefreshTokenDays);
+
+            await RefreshTokenRepo.InsertAsync(account.TaiKhoanID, refreshTokenHash, refreshExpiresAt);
             await activityLog.WriteAsync(staff.NhanVienID, "Hệ thống", "Đăng nhập thành công vào hệ thống");
             await notifier.NotifyActivityLogChangedAsync();
-            return new LoginResponse(true, token, staff, "Đăng nhập thành công!");
+            return new LoginResponse(true, accessToken, refreshToken, staff, "Đăng nhập thành công!");
+        }
+
+        // 1B. LÀM MỚI ACCESS TOKEN BẰNG REFRESH TOKEN (ROTATION + PHÁT HIỆN TÁI SỬ DỤNG)
+        public async Task<ErrorOr<LoginResponse>> RefreshTokenAsync(string refreshToken)
+        {
+            if (string.IsNullOrWhiteSpace(refreshToken))
+                return Error.Unauthorized("Auth.InvalidRefreshToken", "Refresh token không hợp lệ!");
+
+            string tokenHash = ComputeSha256Hex(refreshToken.Trim());
+            var stored = await RefreshTokenRepo.GetByTokenHashAsync(tokenHash);
+            if (stored is null)
+                return Error.Unauthorized("Auth.InvalidRefreshToken", "Refresh token không hợp lệ!");
+
+            // Nếu token đã bị thu hồi trước đó mà vẫn được gửi lại -> nghi ngờ bị lộ, thu hồi toàn bộ phiên của tài khoản.
+            if (stored.RevokedAt.HasValue)
+            {
+                await RefreshTokenRepo.RevokeAllByAccountIdAsync(stored.TaiKhoanID);
+                return Error.Unauthorized("Auth.RefreshTokenReused", "Phiên đăng nhập đã bị thu hồi để bảo mật. Vui lòng đăng nhập lại!");
+            }
+
+            if (stored.ExpiresAt <= DateTime.UtcNow)
+                return Error.Unauthorized("Auth.RefreshTokenExpired", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!");
+
+            var account = await AccRepo.GetByIdAsync(stored.TaiKhoanID);
+            if (account is null || IsAccountLocked(account.TrangThai))
+            {
+                await RefreshTokenRepo.RevokeAllByAccountIdAsync(stored.TaiKhoanID);
+                return Error.Unauthorized("Auth.AccountInactive", "Tài khoản không còn hoạt động!");
+            }
+
+            var staff = await StaffRepo.GetActiveByIdAsync(account.NhanVienID);
+            if (staff is null)
+            {
+                await RefreshTokenRepo.RevokeAllByAccountIdAsync(stored.TaiKhoanID);
+                return Error.Unauthorized("Auth.StaffInactive", "Nhân viên không còn hoạt động!");
+            }
+
+            string newAccessToken = GenerateToken(staff, account.TenDangNhap);
+            var (newRefreshToken, newRefreshTokenHash) = GenerateRefreshTokenPair();
+            DateTime newExpiresAt = DateTime.UtcNow.AddDays(config.Value.RefreshTokenDays);
+
+            await unitOfWork.BeginTransactionAsync();
+            try
+            {
+                bool rotated = await RefreshTokenRepo.MarkRevokedAndReplacedAsync(stored.RefreshTokenID, newRefreshTokenHash);
+                if (!rotated)
+                {
+                    await unitOfWork.RollbackAsync();
+                    await RefreshTokenRepo.RevokeAllByAccountIdAsync(stored.TaiKhoanID);
+                    return Error.Unauthorized("Auth.RefreshTokenReused", "Refresh token đã được sử dụng trước đó. Vui lòng đăng nhập lại!");
+                }
+
+                await RefreshTokenRepo.InsertAsync(account.TaiKhoanID, newRefreshTokenHash, newExpiresAt);
+                await unitOfWork.CommitAsync();
+            }
+            catch
+            {
+                await unitOfWork.RollbackAsync();
+                throw;
+            }
+
+            return new LoginResponse(true, newAccessToken, newRefreshToken, staff, "Làm mới phiên đăng nhập thành công!");
+        }
+
+        // 1C. THU HỒI REFRESH TOKEN KHI ĐĂNG XUẤT
+        public async Task<ErrorOr<Success>> RevokeTokenAsync(string refreshToken)
+        {
+            if (string.IsNullOrWhiteSpace(refreshToken))
+                return Error.Validation("Auth.MissingRefreshToken", "Thiếu refresh token cần thu hồi!");
+
+            string tokenHash = ComputeSha256Hex(refreshToken.Trim());
+            await RefreshTokenRepo.RevokeByTokenHashAsync(tokenHash);
+            return Result.Success;
+        }
+
+        private static bool IsAccountLocked(string? trangThai)
+        {
+            string? normalized = trangThai?.Trim();
+            return normalized == "0"
+                || string.Equals(normalized, "Bị khóa", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(normalized, "Khóa", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool VerifyPassword(string password, string? storedHash)
@@ -132,6 +219,10 @@ namespace RestaurantAPI.Services.Implement
             if (!isUpdated)
                 return Error.NotFound("Account.NotFound", "Tài khoản không tồn tại hoặc đặt lại mật khẩu thất bại!");
 
+            var account = await AccRepo.GetByUsernameAsync(username);
+            if (account is not null)
+                await RefreshTokenRepo.RevokeAllByAccountIdAsync(account.TaiKhoanID);
+
             return Result.Success;
         }
 
@@ -145,6 +236,7 @@ namespace RestaurantAPI.Services.Implement
 
             var claims = new[]
             {
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
                 new Claim(ClaimTypes.NameIdentifier, staff.MaNV),
                 new Claim("NhanVienID", staff.NhanVienID.ToString()),
                 new Claim(ClaimTypes.Name, username),
@@ -156,11 +248,27 @@ namespace RestaurantAPI.Services.Implement
                 issuer: jwt.Issuer,
                 audience: jwt.Audience,
                 claims: claims,
-                expires: DateTime.UtcNow.AddHours(jwt.ExpiryHours),
+                expires: DateTime.UtcNow.AddMinutes(jwt.AccessTokenMinutes),
                 signingCredentials: creds
             );
 
             return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+
+        private static (string RawToken, string TokenHash) GenerateRefreshTokenPair()
+        {
+            byte[] randomBytes = RandomNumberGenerator.GetBytes(64);
+            string rawToken = Convert.ToBase64String(randomBytes)
+                .Replace('+', '-')
+                .Replace('/', '_')
+                .TrimEnd('=');
+            return (rawToken, ComputeSha256Hex(rawToken));
+        }
+
+        private static string ComputeSha256Hex(string input)
+        {
+            byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+            return Convert.ToHexString(bytes);
         }
 
     }

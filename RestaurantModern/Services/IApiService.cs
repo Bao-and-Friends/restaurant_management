@@ -13,6 +13,7 @@ public interface IApiService
 {
     StaffDATA? CurrentStaff { get; }
     string? Token { get; }
+    string? RefreshToken { get; }
     bool IsLoggedIn { get; }
     bool IsServerConnected { get; }
     bool IsRealtimeConnected { get; }
@@ -41,6 +42,7 @@ public interface IApiService
 
     Task<LoginResponse> LoginAsync(string username, string password);
     void Logout();
+    void FlushPendingLogout();
     Task<IEnumerable<TableDATA>> GetTablesAsync();
     Task<ApiResponse> ReserveTableAsync(int banId, ReserveTableRequest request);
     Task<IEnumerable<StaffDATA>> GetStaffAsync();

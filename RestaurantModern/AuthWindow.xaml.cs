@@ -36,7 +36,11 @@ public partial class AuthWindow : Window
         ForgotUsername.TextChanged += ClearInputError;
         TxtPassword.AddHandler(PasswordBox.PasswordChangedEvent, new RoutedEventHandler(ClearInputError));
         Loaded += (_, _) => LoginUsername.Focus();
-        Closed += (_, _) => _vm.StopOtpTimer();
+        Closed += (_, _) =>
+        {
+            _vm.StopOtpTimer();
+            _api.FlushPendingLogout();
+        };
     }
 
     private void AuthLayout_SizeChanged(object sender, SizeChangedEventArgs e)
